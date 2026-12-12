@@ -116,6 +116,13 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "common.current": "Kasalukuyan",
   "common.since": "Mula",
   "common.permissionDenied": "Hindi pinapayagan ng iyong tungkulin ang aksyong ito.",
+  "pagination.nav": "Pagbabahagi ng pahina",
+  "pagination.previous": "Nakaraan",
+  "pagination.next": "Susunod",
+  "pagination.range": "{from}–{to} ng {total}",
+  "pagination.pageOf": "Pahina {page} ng {totalPages}",
+  "pagination.perPage": "Mga hilera kada pahina",
+  "pagination.noRows": "Walang hilera",
   "login.eyebrow": "Staff access",
   "login.title": "Buksan ang ledger",
   "login.subtitle":

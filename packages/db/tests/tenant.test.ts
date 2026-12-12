@@ -23,10 +23,12 @@ const {
   listAiProviderConfigs,
   listAiRuntimeConfigs,
   listAudit,
+  listAuditPage,
   listMembers,
   listMovements,
   listOrganizations,
   listProducts,
+  listUsersPage,
   resetDatabase,
   revokeMember,
   saveAiProviderConfig,
@@ -199,6 +201,55 @@ describe("platform authority", () => {
         .map((entry) => entry.action)
         .sort(),
     ).toEqual(["test.one", "test.two"]);
+  });
+});
+
+describe("audit and user pagination", () => {
+  it("pages audit entries with a stable order and an empty page beyond the end", () => {
+    const second = createOrganization({ name: "Audit Page Stall", slug: "audit-page-stall" });
+    for (let index = 0; index < 5; index += 1) {
+      writeAudit({
+        orgId: ORG,
+        actor: "Owner",
+        action: `page.${index}`,
+        entity: "test",
+      });
+    }
+    writeAudit({
+      orgId: second.id,
+      actor: "Owner",
+      action: "page.other",
+      entity: "test",
+    });
+
+    const expected = listAudit(ORG, 10).map((entry) => entry.id);
+    const first = listAuditPage(ORG, { page: 1, pageSize: 2 });
+    const secondPage = listAuditPage(ORG, { page: 2, pageSize: 2 });
+    const third = listAuditPage(ORG, { page: 3, pageSize: 2 });
+    expect(first.total).toBe(5);
+    expect([...first.items, ...secondPage.items, ...third.items].map((entry) => entry.id)).toEqual(
+      expected,
+    );
+    expect(third.items).toHaveLength(1);
+    expect(secondPage.total).toBe(5);
+
+    const beyond = listAuditPage(ORG, { page: 9, pageSize: 2 });
+    expect(beyond.items).toEqual([]);
+    expect(beyond.total).toBe(5);
+    expect(listAuditPage(second.id, { page: 1, pageSize: 2 }).total).toBe(1);
+  });
+
+  it("pages platform users by name with a stable tiebreaker", () => {
+    const first = listUsersPage({ page: 1, pageSize: 1 });
+    const second = listUsersPage({ page: 2, pageSize: 1 });
+    expect(first.total).toBeGreaterThanOrEqual(2);
+    expect(first.items).toHaveLength(1);
+    expect(second.items).toHaveLength(1);
+    expect(first.items[0]?.id).not.toBe(second.items[0]?.id);
+
+    const beyond = listUsersPage({ page: 99, pageSize: 1 });
+    expect(beyond.items).toEqual([]);
+    expect(beyond.total).toBe(first.total);
   });
 });
 

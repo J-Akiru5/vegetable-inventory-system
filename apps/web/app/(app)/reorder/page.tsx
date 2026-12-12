@@ -27,7 +27,9 @@ interface ReorderRow {
 export default function ReorderPage() {
   const { t } = useI18n();
   const sync = useSync();
-  const resource = useResource<ProductsResponse>("/api/products", () => api.products());
+  const resource = useResource<ProductsResponse>("/api/products?all=1", () =>
+    api.products({ all: true }),
+  );
   const [copied, setCopied] = useState(false);
 
   const products = resource.data?.products ?? sync.catalog?.products ?? [];

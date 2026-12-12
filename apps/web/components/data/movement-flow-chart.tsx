@@ -44,9 +44,11 @@ function shortDay(value: string): string {
 export function MovementFlowChart({
   movements,
   period,
+  scopeLabel,
 }: {
   movements: Movement[];
   period: number;
+  scopeLabel?: string;
 }) {
   const reduced = usePrefersReducedMotion();
   const chartDays = period === 0 ? 90 : period;
@@ -96,7 +98,7 @@ export function MovementFlowChart({
           </h2>
         </div>
         <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-          Last {chartDays} days · row counts
+          {scopeLabel ?? `Last ${chartDays} days`} · row counts
         </span>
       </div>
 

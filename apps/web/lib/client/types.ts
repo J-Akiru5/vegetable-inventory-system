@@ -95,8 +95,22 @@ export interface DashboardData {
   generatedAt: string;
 }
 
+export interface Pagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  from: number;
+  to: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
 export interface ProductsResponse {
   products: Product[];
+  pagination?: Pagination;
+  categories?: string[];
+  filteredValueCentavos?: number;
 }
 
 export interface ProductDetailResponse {
@@ -111,6 +125,12 @@ export interface SuppliersResponse {
 
 export interface MovementsResponse {
   movements: Movement[];
+  pagination: Pagination;
+}
+
+export interface AuditResponse {
+  entries: AuditEntry[];
+  pagination: Pagination;
 }
 
 export interface ReportsData {
@@ -310,6 +330,11 @@ export interface PlatformUser extends SessionUser {
   updatedAt: string;
   memberships: SessionMembership[];
   platformAdmin: boolean;
+}
+
+export interface PlatformUsersResponse {
+  users: PlatformUser[];
+  pagination?: Pagination;
 }
 
 export interface AiProviderConfig {

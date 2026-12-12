@@ -113,6 +113,13 @@ export const en = {
   "common.current": "Current",
   "common.since": "Since",
   "common.permissionDenied": "Your role does not allow this action.",
+  "pagination.nav": "Pagination",
+  "pagination.previous": "Previous",
+  "pagination.next": "Next",
+  "pagination.range": "{from}–{to} of {total}",
+  "pagination.pageOf": "Page {page} of {totalPages}",
+  "pagination.perPage": "Rows per page",
+  "pagination.noRows": "No rows",
   "login.eyebrow": "Staff access",
   "login.title": "Open the ledger",
   "login.subtitle":

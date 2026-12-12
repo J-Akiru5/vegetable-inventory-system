@@ -116,6 +116,13 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "common.current": "Subong",
   "common.since": "Halin",
   "common.permissionDenied": "Indi gintugutan sang imo tungkulin ini nga aksyon.",
+  "pagination.nav": "Pagbahin-bahin sang pahina",
+  "pagination.previous": "Nakaagi",
+  "pagination.next": "Sunod",
+  "pagination.range": "{from}–{to} sang {total}",
+  "pagination.pageOf": "Pahina {page} sang {totalPages}",
+  "pagination.perPage": "Mga linya kada pahina",
+  "pagination.noRows": "Wala sang linya",
   "login.eyebrow": "Staff access",
   "login.title": "Buksa ang ledger",
   "login.subtitle":

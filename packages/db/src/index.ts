@@ -13,6 +13,7 @@ import {
   trimmed,
   validIso,
 } from "./core";
+import { normalizePageRequest, type PageRequest, type PageResult } from "./pagination";
 import {
   AppError,
   type Catalog,
@@ -35,6 +36,7 @@ import {
 
 export * from "./ai";
 export * from "./core";
+export * from "./pagination";
 export * from "./tenant";
 export * from "./types";
 
@@ -124,7 +126,12 @@ function getProductSummary(orgId: string, id: string): Product {
   return mapProduct(row);
 }
 
-export function listProducts(orgId: string, filter: ProductFilter = {}): Product[] {
+interface SqlFilter {
+  clauses: string[];
+  params: Array<string | number>;
+}
+
+function productFilter(orgId: string, filter: ProductFilter): SqlFilter {
   const clauses: string[] = ["org_id = ?", "is_active = 1"];
   const params: Array<string | number> = [orgId];
   if (filter.q?.trim()) {
@@ -143,12 +150,65 @@ export function listProducts(orgId: string, filter: ProductFilter = {}): Product
     clauses.push("status = ?");
     params.push(filter.status);
   }
+  return { clauses, params };
+}
+
+export function listProducts(orgId: string, filter: ProductFilter = {}): Product[] {
+  const { clauses, params } = productFilter(orgId, filter);
   const rows = getDb()
     .prepare(
-      `SELECT * FROM v_product_stock WHERE ${clauses.join(" AND ")} ORDER BY name COLLATE NOCASE`,
+      `SELECT * FROM v_product_stock WHERE ${clauses.join(" AND ")}
+       ORDER BY name COLLATE NOCASE, sku COLLATE NOCASE, id`,
     )
     .all(...params) as Record<string, unknown>[];
   return rows.map(mapProduct);
+}
+
+export interface ProductPage extends PageResult<Product> {
+  filteredValueCentavos: number;
+  categories: string[];
+}
+
+export function listProductCategories(orgId: string): string[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT DISTINCT category FROM v_product_stock
+       WHERE org_id = ? AND is_active = 1
+       ORDER BY category COLLATE NOCASE`,
+    )
+    .all(orgId) as Array<{ category: string }>;
+  return rows.map((row) => String(row.category));
+}
+
+export function listProductsPage(
+  orgId: string,
+  filter: ProductFilter = {},
+  pageRequest: PageRequest = {},
+): ProductPage {
+  const { page, pageSize, limit, offset } = normalizePageRequest(pageRequest);
+  const { clauses, params } = productFilter(orgId, filter);
+  const where = clauses.join(" AND ");
+  const summary = getDb()
+    .prepare(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(value_centavos), 0) AS value_centavos
+       FROM v_product_stock WHERE ${where}`,
+    )
+    .get(...params) as { total: number; value_centavos: number };
+  const rows = getDb()
+    .prepare(
+      `SELECT * FROM v_product_stock WHERE ${where}
+       ORDER BY name COLLATE NOCASE, sku COLLATE NOCASE, id
+       LIMIT ? OFFSET ?`,
+    )
+    .all(...params, limit, offset) as Record<string, unknown>[];
+  return {
+    items: rows.map(mapProduct),
+    total: int(summary.total),
+    page,
+    pageSize,
+    filteredValueCentavos: int(summary.value_centavos),
+    categories: listProductCategories(orgId),
+  };
 }
 
 export function getProduct(
@@ -174,7 +234,7 @@ export function getProduct(
       `SELECT m.*, p.name AS product_name
        FROM movements m JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
        WHERE m.org_id = ? AND m.product_id = ?
-       ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT 100`,
+       ORDER BY m.occurred_at DESC, m.created_at DESC, m.id DESC LIMIT 100`,
     )
     .all(orgId, id) as Record<string, unknown>[];
   return { product, lots: lots.map(mapLot), movements: movements.map(mapMovement) };
@@ -345,7 +405,7 @@ function filterDate(value: string, endOfDay: boolean): string {
   return new Date(parsed).toISOString();
 }
 
-export function listMovements(orgId: string, filter: MovementFilter = {}): Movement[] {
+function movementFilter(orgId: string, filter: MovementFilter): SqlFilter {
   const clauses: string[] = ["m.org_id = ?"];
   const params: Array<string | number> = [orgId];
   if (filter.type) {
@@ -364,17 +424,50 @@ export function listMovements(orgId: string, filter: MovementFilter = {}): Movem
     clauses.push("m.occurred_at <= ?");
     params.push(filterDate(filter.to, true));
   }
+  return { clauses, params };
+}
+
+export function listMovements(orgId: string, filter: MovementFilter = {}): Movement[] {
+  const { clauses, params } = movementFilter(orgId, filter);
   const limit = Math.min(500, Math.max(1, int(filter.limit ?? 100)));
-  params.push(limit);
   const rows = getDb()
     .prepare(
       `SELECT m.*, p.name AS product_name
        FROM movements m JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
        WHERE ${clauses.join(" AND ")}
-       ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT ?`,
+       ORDER BY m.occurred_at DESC, m.created_at DESC, m.id DESC LIMIT ?`,
     )
-    .all(...params) as Record<string, unknown>[];
+    .all(...params, limit) as Record<string, unknown>[];
   return rows.map(mapMovement);
+}
+
+export function listMovementsPage(
+  orgId: string,
+  filter: MovementFilter = {},
+  pageRequest: PageRequest = {},
+  maxPageSize = 100,
+): PageResult<Movement> {
+  const { page, pageSize, limit, offset } = normalizePageRequest(pageRequest, maxPageSize);
+  const { clauses, params } = movementFilter(orgId, filter);
+  const where = clauses.join(" AND ");
+  const totalRow = getDb()
+    .prepare(`SELECT COUNT(*) AS total FROM movements m WHERE ${where}`)
+    .get(...params) as { total: number };
+  const rows = getDb()
+    .prepare(
+      `SELECT m.*, p.name AS product_name
+       FROM movements m JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       WHERE ${where}
+       ORDER BY m.occurred_at DESC, m.created_at DESC, m.id DESC
+       LIMIT ? OFFSET ?`,
+    )
+    .all(...params, limit, offset) as Record<string, unknown>[];
+  return {
+    items: rows.map(mapMovement),
+    total: int(totalRow.total),
+    page,
+    pageSize,
+  };
 }
 
 function getMovementRow(orgId: string, id: string): Movement {

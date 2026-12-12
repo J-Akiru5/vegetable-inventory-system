@@ -5,6 +5,18 @@ this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Server-side pagination for the movements ledger, inventory, organization audit, platform users and
+  the platform audit trail, with bounded page sizes (25/50/100), total counts, URL-backed page state
+  and one accessible Previous/Next control.
+
+### Changed
+
+- List APIs now return a `pagination` object beside the existing rows. Selectors and worklists that
+  need the complete active set (receive, reorder, platform attach) request `all=1`; the movements
+  `limit` query remains for legacy export callers.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

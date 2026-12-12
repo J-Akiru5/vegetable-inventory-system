@@ -1,5 +1,5 @@
-import { listAudit } from "@vis/db";
-import { jsonError, requireAuth } from "../../../../lib/http";
+import { listAuditPage, paginationMeta } from "@vis/db";
+import { jsonError, parseLegacyLimit, parsePageQuery, requireAuth } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -7,9 +7,16 @@ export async function GET(request: Request) {
   const auth = await requireAuth(request, "manage_settings");
   if (!auth.ok) return auth.response;
   try {
-    const raw = new URL(request.url).searchParams.get("limit");
-    const limit = raw ? Math.min(200, Math.max(1, Number.parseInt(raw, 10) || 50)) : 50;
-    return Response.json({ entries: listAudit(auth.context.orgId as string, limit) });
+    const params = new URL(request.url).searchParams;
+    const usesPagination = params.has("page") || params.has("pageSize");
+    const pageQuery = usesPagination
+      ? parsePageQuery(params)
+      : { page: 1, pageSize: parseLegacyLimit(params.get("limit"), 25, 200) };
+    const result = listAuditPage(auth.context.orgId as string, pageQuery);
+    return Response.json({
+      entries: result.items,
+      pagination: paginationMeta(result.total, result.page, result.pageSize),
+    });
   } catch (error) {
     return jsonError(error);
   }

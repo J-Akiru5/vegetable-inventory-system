@@ -2,35 +2,27 @@
 
 import { RefreshCw, ScrollText } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
-import { api, describeError } from "@/lib/client/api";
+import { PaginationControl } from "@/components/ui/pagination";
+import { api } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/client/format";
-import type { AuditEntry } from "@/lib/client/types";
+import type { AuditResponse } from "@/lib/client/types";
+import { usePaginationParams } from "@/lib/client/use-pagination";
+import { useResource } from "@/lib/client/use-resource";
 
 export default function AuditPage() {
   const { can } = useAuth();
   const { t } = useI18n();
-  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    setError("");
-    try {
-      setEntries((await api.audit(150)).entries);
-    } catch (caught) {
-      setError(describeError(caught));
-      setEntries([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (can("manage_settings")) void load();
-  }, [can, load]);
+  const { page, pageSize, setPage, setPageSize } = usePaginationParams();
+  const resource = useResource<AuditResponse>(
+    `/api/org/audit?page=${page}&pageSize=${pageSize}`,
+    () => api.audit({ page, pageSize }),
+    { enabled: can("manage_settings") },
+  );
 
   if (!can("manage_settings")) {
     return (
@@ -45,6 +37,9 @@ export default function AuditPage() {
     );
   }
 
+  const entries = resource.data?.entries ?? null;
+  const pagination = resource.data?.pagination ?? null;
+
   return (
     <PageEnter>
       <PageHeader
@@ -54,7 +49,7 @@ export default function AuditPage() {
         actions={
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={resource.refresh}
             className="inline-flex h-10 items-center gap-2 rounded border border-line bg-raised px-4 text-sm font-semibold text-ink hover:border-ink/30"
           >
             <RefreshCw size={14} />
@@ -63,12 +58,16 @@ export default function AuditPage() {
         }
       />
 
-      {error ? (
+      {resource.error ? (
         <div className="mt-6">
-          <ErrorPanel title={t("error.generic")} message={error} onRetry={load} />
+          <ErrorPanel
+            title={t("error.generic")}
+            message={resource.error}
+            onRetry={resource.refresh}
+          />
         </div>
       ) : null}
-      {!entries ? <RowsSkeleton rows={6} className="mt-6" /> : null}
+      {!entries && !resource.error ? <RowsSkeleton rows={6} className="mt-6" /> : null}
 
       <Section eyebrow="Audit" title={t("superadmin.auditTitle")} className="mt-7">
         {entries?.length === 0 ? (
@@ -95,6 +94,14 @@ export default function AuditPage() {
             </span>
           </div>
         ))}
+        {pagination ? (
+          <PaginationControl
+            pagination={pagination}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            disabled={resource.loading}
+          />
+        ) : null}
       </Section>
 
       <p className="mt-6 flex items-center gap-2 text-[11px] text-muted">

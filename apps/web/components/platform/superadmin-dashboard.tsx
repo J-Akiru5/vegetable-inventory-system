@@ -23,17 +23,22 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { PageEnter } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
+import { PaginationControl } from "@/components/ui/pagination";
 import { api, describeError } from "@/lib/client/api";
 import { formatDateTime, relativeTime } from "@/lib/client/format";
 import type {
   AiProviderConfig,
   AiProvidersResponse,
+  AuditResponse,
   MemberRole,
   OrganizationSummary,
   PlatformOverview,
   PlatformUser,
+  PlatformUsersResponse,
   SessionMembership,
 } from "@/lib/client/types";
+import { usePaginationParams } from "@/lib/client/use-pagination";
+import { useResource } from "@/lib/client/use-resource";
 import type { MessageKey } from "@/lib/i18n";
 
 type Tab = "overview" | "organizations" | "users" | "ai" | "audit";
@@ -418,7 +423,18 @@ function UsersPanel({
 }) {
   const { t } = useI18n();
   const { session } = useAuth();
-  const [users, setUsers] = useState<PlatformUser[] | null>(null);
+  const { page, pageSize, setPage, setPageSize } = usePaginationParams();
+  const resource = useResource<PlatformUsersResponse>(
+    `/api/platform/users?page=${page}&pageSize=${pageSize}`,
+    () => api.platformUsers({ page, pageSize }),
+  );
+  const directoryResource = useResource<{ users: PlatformUser[] }>(
+    "/api/platform/users?all=1",
+    () => api.platformUserDirectory(),
+  );
+  const users = resource.data?.users ?? null;
+  const pagination = resource.data?.pagination ?? null;
+  const directory = directoryResource.data?.users ?? users ?? [];
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
@@ -442,16 +458,9 @@ function UsersPanel({
 
   const load = useCallback(async () => {
     setError("");
-    try {
-      setUsers((await api.platformUsers()).users);
-    } catch (caught) {
-      setError(describeError(caught));
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+    resource.refresh();
+    directoryResource.refresh();
+  }, [resource.refresh, directoryResource.refresh]);
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
@@ -559,9 +568,9 @@ function UsersPanel({
         </div>
       </div>
 
-      {error ? (
+      {error || resource.error ? (
         <p role="alert" className="border border-beet/25 bg-beet/5 px-3 py-2 text-[12px] text-beet">
-          {error}
+          {error || resource.error}
         </p>
       ) : null}
       {notice ? (
@@ -587,8 +596,8 @@ function UsersPanel({
                 onChange={(event) => setAttachForm({ ...attachForm, userId: event.target.value })}
               >
                 <option value="">{t("superadmin.selectUser")}</option>
-                {users
-                  ?.filter((user) => user.isActive)
+                {directory
+                  .filter((user) => user.isActive)
                   .map((user) => (
                     <option key={user.id} value={user.id}>
                       {user.name} · @{user.username}
@@ -730,7 +739,9 @@ function UsersPanel({
       ) : null}
 
       <div className="border border-line bg-raised">
-        {!users ? <p className="p-4 text-[12px] text-muted">{t("common.loading")}</p> : null}
+        {!users && !resource.error ? (
+          <p className="p-4 text-[12px] text-muted">{t("common.loading")}</p>
+        ) : null}
         {users?.map((user) => {
           const self = user.id === session?.user.id;
           return (
@@ -801,7 +812,74 @@ function UsersPanel({
             </div>
           );
         })}
+        {pagination ? (
+          <PaginationControl
+            pagination={pagination}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            disabled={resource.loading}
+            className="px-4 pb-3"
+          />
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+function PlatformAuditPanel() {
+  const { t } = useI18n();
+  const { page, pageSize, setPage, setPageSize } = usePaginationParams();
+  const resource = useResource<AuditResponse>(
+    `/api/platform/audit?page=${page}&pageSize=${pageSize}`,
+    () => api.platformAudit({ page, pageSize }),
+  );
+  const entries = resource.data?.entries ?? null;
+  const pagination = resource.data?.pagination ?? null;
+
+  return (
+    <div className="mt-6 border border-line bg-raised">
+      {resource.error ? (
+        <p
+          role="alert"
+          className="border-b border-beet/25 bg-beet/5 px-3.5 py-2 text-[12px] text-beet"
+        >
+          {resource.error}
+        </p>
+      ) : null}
+      {!entries && !resource.error ? (
+        <p className="p-4 text-[12px] text-muted">{t("common.loading")}</p>
+      ) : null}
+      {entries?.length === 0 ? (
+        <p className="p-4 text-[12px] text-muted">{t("superadmin.auditTitle")}</p>
+      ) : null}
+      {entries?.map((entry) => (
+        <div
+          key={entry.id}
+          className="grid gap-1 border-b border-line/70 p-3.5 text-[12px] last:border-0 sm:grid-cols-[150px_1fr_auto] sm:items-center"
+        >
+          <span className="font-mono text-[10px] text-muted">
+            {formatDateTime(entry.createdAt)}
+          </span>
+          <span>
+            <span className="font-medium">{entry.actor}</span>{" "}
+            <span className="text-ink-soft">{entry.action}</span>{" "}
+            <span className="text-muted">
+              {entry.entity}
+              {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ""}
+            </span>
+          </span>
+          <span className="text-[10.5px] text-muted">{entry.orgName ?? "Platform"}</span>
+        </div>
+      ))}
+      {pagination ? (
+        <PaginationControl
+          pagination={pagination}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          disabled={resource.loading}
+          className="px-3.5 pb-3"
+        />
+      ) : null}
     </div>
   );
 }
@@ -1136,29 +1214,7 @@ export function SuperadminDashboard() {
         <PlatformAiPanel organizations={organizations} onChanged={load} />
       ) : null}
 
-      {data && tab === "audit" ? (
-        <div className="mt-6 border border-line bg-raised">
-          {data.recentAudit.map((entry) => (
-            <div
-              key={entry.id}
-              className="grid gap-1 border-b border-line/70 p-3.5 text-[12px] last:border-0 sm:grid-cols-[150px_1fr_auto] sm:items-center"
-            >
-              <span className="font-mono text-[10px] text-muted">
-                {formatDateTime(entry.createdAt)}
-              </span>
-              <span>
-                <span className="font-medium">{entry.actor}</span>{" "}
-                <span className="text-ink-soft">{entry.action}</span>{" "}
-                <span className="text-muted">
-                  {entry.entity}
-                  {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ""}
-                </span>
-              </span>
-              <span className="text-[10.5px] text-muted">{entry.orgName ?? "Platform"}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {data && tab === "audit" ? <PlatformAuditPanel /> : null}
 
       <div className="mt-8 flex items-center gap-2 text-[11px] text-muted">
         <CircleAlert size={12} />
