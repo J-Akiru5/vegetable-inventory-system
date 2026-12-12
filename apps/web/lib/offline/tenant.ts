@@ -17,13 +17,15 @@ export function cacheScopeFor(session: CacheSessionIdentity | null): string | nu
 }
 
 export function scopedCacheKey(scope: string | null, key: string): string | null {
-  if (!scope || !key) return null;
-  return `${scope}:${key}`;
+  const value = scope?.trim();
+  if (!value || !key) return null;
+  return `${value}:${key}`;
 }
 
 export function cacheScopePrefix(scope: string | null): string | null {
-  if (!scope) return null;
-  return `${scope}:`;
+  const value = scope?.trim();
+  if (!value) return null;
+  return `${value}:`;
 }
 
 export function isKeyInScope(key: string, scope: string | null): boolean {

@@ -54,6 +54,11 @@ describe("tenant-scoped cache keys", () => {
     expect(isKeyInScope("org-jaro-2:dashboard", "org-jaro")).toBe(false);
     expect(isKeyInScope("user:u1:audit", "user:u1")).toBe(true);
   });
+
+  it("normalizes a padded scope before composing or clearing a key", () => {
+    expect(scopedCacheKey("  org-jaro  ", "dashboard")).toBe("org-jaro:dashboard");
+    expect(isKeyInScope("org-jaro:dashboard", "  org-jaro  ")).toBe(true);
+  });
 });
 
 describe("outbox flush selection", () => {

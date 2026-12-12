@@ -27,7 +27,7 @@
 
 ### Checks
 
-- `vitest run tests/offline-queue.test.ts`: **15/15 passed** (pure queue/tenant/401 helpers).
+- `vitest run tests/offline-queue.test.ts`: **16/16 passed** (pure queue/tenant/401 helpers).
 - Existing `tests/errors.test.ts` + `tests/public-paths.test.ts`: **8/8 passed**.
 - Targeted `tsc --noEmit` over the changed files and their imported modules: **passed** (temp
   tsconfig mapping dependencies to the already-installed workspace; no install performed).
