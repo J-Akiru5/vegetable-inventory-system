@@ -21,10 +21,20 @@ function wait(ms: number): Promise<void> {
   });
 }
 
+async function waitForRoute(path: string, cancelled: () => boolean): Promise<boolean> {
+  const started = Date.now();
+  while (Date.now() - started < TARGET_TIMEOUT_MS) {
+    if (cancelled()) return false;
+    if (window.location.pathname === path) return true;
+    await wait(100);
+  }
+  return window.location.pathname === path;
+}
+
 function visibleTarget(target: string): HTMLElement | null {
   const nodes = Array.from(
     document.querySelectorAll<HTMLElement>(`[data-assistant-target="${target}"]`),
-  ).filter((node) => node.getClientRects().length > 0);
+  ).filter((node) => node.isConnected && node.getClientRects().length > 0);
   if (nodes.length === 0) return null;
   // Prefer the control in the page body over a duplicate nav/sidebar shortcut.
   return nodes.find((node) => !node.closest("aside, nav")) ?? nodes[0];
@@ -45,7 +55,9 @@ async function waitForTarget(
 }
 
 function placeTip(tip: HTMLElement, element: HTMLElement): void {
+  if (!element.isConnected) return;
   const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
   const width = Math.min(Math.max(tip.offsetWidth, 120), window.innerWidth - 16);
   const left = Math.min(Math.max(rect.left, 8), window.innerWidth - width - 8);
   const top = rect.top > 64 ? rect.top - 38 : rect.bottom + 10;
@@ -96,7 +108,11 @@ export function AssistantActionRunner() {
       const route = definition?.route ?? null;
       if (route && window.location.pathname !== route) {
         router.push(route);
-        await wait(160);
+        // Wait for the destination route and its first render before looking
+        // for the target. A fixed 160ms wait can highlight the old page and
+        // leave a tooltip behind after the new page replaces it.
+        if (!(await waitForRoute(route, isCancelled))) return;
+        await wait(250);
       }
       if (isCancelled()) return;
 

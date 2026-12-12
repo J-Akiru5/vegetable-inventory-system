@@ -115,7 +115,10 @@ async function measure(page) {
   const text = await nav.innerText();
   const next = nav.getByRole("button", { name: "Next", exact: true });
   const canPage = await next.isEnabled();
-  await page.screenshot({ path: join(outDir, "pagination-platform-audit-1440.png"), fullPage: true });
+  await page.screenshot({
+    path: join(outDir, "pagination-platform-audit-1440.png"),
+    fullPage: true,
+  });
   results.platform = { errors, auditText: text, canPage, metrics: await measure(page) };
   await context.close();
 }
