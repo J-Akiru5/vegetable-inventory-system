@@ -12,3 +12,5 @@ data/*.db-*
 *.log
 .DS_Store
 Thumbs.db
+
+*.tsbuildinfo
