@@ -64,3 +64,5 @@
 - 2026-12-12: Session revocation and final guards on develop f3cf83d. Schema v3 adds users.session_version (applied to the local dev DB with pnpm db:migrate). Tokens carry the generation; PIN changes invalidate all prior sessions and the active device gets a fresh cookie. Live check: old token 401, new token 200. Members cannot change their own role. Localized generic errors, theme-color prepaint, mobile login heading. Tests 27 DB + 45 web; CI green through f3cf83d.
 
 - 2026-12-12: Final docs commit f49cb6a (session-generation architecture note) passed CI run 48971838123. develop and origin/develop are f49cb6a; main remains 8e28004. Working trees clean; local dev DB is schema v3.
+
+- 2026-12-12: v0.2.0 promoted to main ec1bec2 by explicit owner instruction. Fast-forward from develop; tree hashes matched. Main CI run 48985062920 succeeded. Annotated tag v0.2.0 pushed; GitHub Release published at https://github.com/J-Akiru5/vegetable-inventory-system/releases/tag/v0.2.0 with source archive SHA256 0ec41831b8dffd07ff78afd7f705fe8ac6290ca2e306e661517689539c31b93c. No production database migration or cloud deployment.

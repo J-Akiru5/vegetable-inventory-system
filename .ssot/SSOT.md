@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `f49cb6a`), `ssot` (this branch)
+**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `ec1bec2`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -164,6 +164,9 @@ The read-only API audit found semantic gaps; the contract was clarified, not bro
   is created from `APP_PIN`, views are recreated with `org_id`, and the old tables are dropped. Verified with a
   temporary v0.1.0 database (product, lot, movement, setting preserved; stock projection 5000).
 - **Version:** `0.2.0` in root/package manifests, `VERSION`, image content and health.
+- **Release:** annotated tag `v0.2.0` on `ec1bec2`; GitHub Release published at
+  `https://github.com/J-Akiru5/vegetable-inventory-system/releases/tag/v0.2.0` with source archive SHA256
+  `0ec41831b8dffd07ff78afd7f705fe8ac6290ca2e306e661517689539c31b93c`. Main CI run `48985062920` succeeded.
 
 ## 9. Blockers
 
