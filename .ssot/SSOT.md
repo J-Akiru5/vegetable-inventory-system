@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `2cf86f7`), `feat/supabase-migration` (`29e5f6b`), `ssot` (this branch)
+**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `2cf86f7`), `feat/supabase-migration` (`88a67bc`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -92,7 +92,7 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-037 | Global assistant dock with guided navigation and point-at actions | orchestrator | #21 | done |
 | VIS-038 | Server-side pagination for ledger, inventory, audit and platform lists | orchestrator | #22 | done |
 | VIS-039 | Public advertisement landing page and public routing | orchestrator | #23 | done |
-| VIS-040 | Supabase Auth + Postgres RLS migration | orchestrator | #24 | in progress |
+| VIS-040 | Supabase Auth + Postgres RLS migration (schema/auth/data verified; app refactor pending) | orchestrator | #24 | in progress |
 
 ## 6. API contract
 
