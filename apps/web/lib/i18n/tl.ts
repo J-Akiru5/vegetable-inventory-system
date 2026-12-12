@@ -370,6 +370,12 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "settings.aiDelete": "Burahin",
   "settings.aiStored": "Naka-save ang key na nagtatapos sa {last4}",
   "settings.aiNoKey": "Walang naka-save na key",
+  "settings.aiNoOrg":
+    "Wala pang provider ang organisasyon. Gagamitin ang platform fallback sa ibaba.",
+  "settings.aiNoPlatform":
+    "Walang naka-configure na platform provider. Lokal pa ring sumasagot ang assistant mula sa ledger.",
+  "settings.aiBrowserNote":
+    "Hindi umaabot sa browser ang API key; dumadaan sa lokal na server ang mga request.",
   "settings.aiTestOk": "Gumagana ang koneksyon: {reply}",
   "settings.aiSaved": "Na-save ang provider.",
   "settings.platformFallback": "Platform fallback",

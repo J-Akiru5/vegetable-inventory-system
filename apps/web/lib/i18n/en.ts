@@ -365,6 +365,11 @@ export const en = {
   "settings.aiDelete": "Delete",
   "settings.aiStored": "Key stored ending {last4}",
   "settings.aiNoKey": "No key stored",
+  "settings.aiNoOrg": "No organization provider yet. The platform fallback below is used.",
+  "settings.aiNoPlatform":
+    "No platform provider is configured. The assistant still answers locally from the ledger.",
+  "settings.aiBrowserNote":
+    "The browser never receives the API key; requests go through the local server.",
   "settings.aiTestOk": "Connection works: {reply}",
   "settings.aiSaved": "Provider saved.",
   "settings.platformFallback": "Platform fallback",

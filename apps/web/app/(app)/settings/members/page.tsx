@@ -337,7 +337,7 @@ export default function MembersPage() {
                       </span>
                     ) : null}
                     {member.role === "owner" ? (
-                      <ShieldCheck size={13} className="text-leaf" aria-label="Owner" />
+                      <ShieldCheck size={13} className="text-leaf" aria-label={t("role.owner")} />
                     ) : null}
                   </p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">

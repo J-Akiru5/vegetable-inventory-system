@@ -370,6 +370,11 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "settings.aiDelete": "Panason",
   "settings.aiStored": "Naka-save ang key nga nagatapos sa {last4}",
   "settings.aiNoKey": "Wala naka-save nga key",
+  "settings.aiNoOrg": "Wala pa provider ang organisasyon. Gamiton ang platform fallback sa idalom.",
+  "settings.aiNoPlatform":
+    "Wala naka-configure nga platform provider. Lokal gihapon nagasabat ang assistant halin sa ledger.",
+  "settings.aiBrowserNote":
+    "Indi makaabot sa browser ang API key; nagaagi sa lokal nga server ang mga request.",
   "settings.aiTestOk": "Nagagana ang koneksyon: {reply}",
   "settings.aiSaved": "Na-save ang provider.",
   "settings.platformFallback": "Platform fallback",

@@ -823,7 +823,9 @@ export function SuperadminDashboard() {
                   <div>
                     <p className="flex items-center gap-2 text-[13.5px] font-semibold">
                       {org.name}
-                      <Badge tone={statusTone(org.status)}>{org.status}</Badge>
+                      <Badge tone={statusTone(org.status)}>
+                        {t(`common.${org.status}` as "common.active")}
+                      </Badge>
                     </p>
                     <p className="font-mono text-[10.5px] text-muted">/{org.slug}</p>
                   </div>
@@ -922,8 +924,12 @@ export function SuperadminDashboard() {
                 <div>
                   <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
                     {org.name}
-                    <Badge tone={statusTone(org.status)}>{org.status}</Badge>
-                    <Badge tone="info">{org.plan}</Badge>
+                    <Badge tone={statusTone(org.status)}>
+                      {t(`common.${org.status}` as "common.active")}
+                    </Badge>
+                    <Badge tone="info">
+                      {t(`superadmin.plan.${org.plan}` as "superadmin.plan.stall")}
+                    </Badge>
                   </p>
                   <p className="font-mono text-[10.5px] text-muted">/{org.slug}</p>
                   <p className="mt-1 flex flex-wrap gap-3 text-[11px] text-ink-soft">

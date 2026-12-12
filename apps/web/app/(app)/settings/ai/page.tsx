@@ -397,9 +397,7 @@ export default function AiSettingsPage() {
           </div>
         ))}
         {data && data.organization.length === 0 ? (
-          <p className="py-4 text-[13px] text-ink-soft">
-            No organization provider yet. The platform fallback below is used.
-          </p>
+          <p className="py-4 text-[13px] text-ink-soft">{t("settings.aiNoOrg")}</p>
         ) : null}
       </Section>
 
@@ -409,9 +407,7 @@ export default function AiSettingsPage() {
         className="mt-8"
       >
         {data?.platform.length === 0 ? (
-          <p className="py-2 text-[13px] text-ink-soft">
-            No platform provider is configured. The assistant still answers locally from the ledger.
-          </p>
+          <p className="py-2 text-[13px] text-ink-soft">{t("settings.aiNoPlatform")}</p>
         ) : null}
         {data?.platform.map((config) => (
           <div
@@ -436,7 +432,7 @@ export default function AiSettingsPage() {
 
       <div className="mt-8 flex items-center gap-2 text-[11.5px] text-ink-soft">
         <CircleAlert size={13} className="text-carrot" />
-        The browser never receives the API key; requests go through the local server.
+        {t("settings.aiBrowserNote")}
       </div>
     </PageEnter>
   );
