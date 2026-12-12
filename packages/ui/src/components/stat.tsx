@@ -26,11 +26,11 @@ export function Stat({
           : "text-ink";
   return (
     <div className={cn("border-t border-line pt-3", className)}>
-      <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">{label}</div>
+      <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">{label}</div>
       <div className={cn("mt-1 font-display text-3xl leading-none tracking-[-0.03em]", toneClass)}>
         {value}
       </div>
-      {hint ? <div className="mt-1.5 text-[12px] text-muted">{hint}</div> : null}
+      {hint ? <div className="mt-1.5 text-[12px] text-ink-soft">{hint}</div> : null}
       {children}
     </div>
   );

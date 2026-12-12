@@ -6,7 +6,7 @@ type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 const tones: Record<Tone, string> = {
   neutral: "bg-ink/5 text-ink-soft border-ink/10",
   good: "bg-leaf/10 text-leaf border-leaf/20",
-  warn: "bg-carrot/10 text-carrot border-carrot/25",
+  warn: "bg-carrot/10 text-beet border-carrot/25",
   bad: "bg-beet/10 text-beet border-beet/25",
   info: "bg-sky/30 text-ink-soft border-sky/60",
 };
