@@ -4,11 +4,13 @@ export function StockBar({
   value,
   max,
   status = "ok",
+  label = "Stock level",
   className,
 }: {
   value: number;
   max: number;
   status?: "ok" | "low" | "out";
+  label?: string;
   className?: string;
 }) {
   const safeMax = Math.max(1, max);
@@ -18,6 +20,7 @@ export function StockBar({
     <div
       className={cn("h-1 w-full overflow-hidden rounded-full bg-line/70", className)}
       role="progressbar"
+      aria-label={label}
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}

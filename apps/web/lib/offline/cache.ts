@@ -1,0 +1,90 @@
+// Cache reads/writes are best-effort: a private-mode browser or a denied quota
+// must never break the online path. Callers treat null as "not cached".
+
+import type { CatalogSnapshot } from "@/lib/client/types";
+import { getDb } from "./db";
+
+export interface CachedValue<T> {
+  data: T;
+  updatedAt: number;
+}
+
+export async function cacheGet<T>(key: string): Promise<CachedValue<T> | null> {
+  try {
+    const row = await getDb().apiCache.get(key);
+    if (!row) return null;
+    return { data: row.data as T, updatedAt: row.updatedAt };
+  } catch {
+    return null;
+  }
+}
+
+export async function cachePut(key: string, data: unknown): Promise<void> {
+  try {
+    await getDb().apiCache.put({ key, data, updatedAt: Date.now() });
+  } catch {
+    // Cache is an optimisation, never a requirement.
+  }
+}
+
+export async function cacheRemove(key: string): Promise<void> {
+  try {
+    await getDb().apiCache.delete(key);
+  } catch {
+    // ignore
+  }
+}
+
+export async function cacheClearApi(): Promise<void> {
+  try {
+    await getDb().apiCache.clear();
+  } catch {
+    // ignore
+  }
+}
+
+export async function getCatalogCache(): Promise<CachedValue<CatalogSnapshot> | null> {
+  try {
+    const row = await getDb().catalog.get("current");
+    if (!row) return null;
+    return { data: row.snapshot, updatedAt: row.updatedAt };
+  } catch {
+    return null;
+  }
+}
+
+export async function putCatalogCache(snapshot: CatalogSnapshot): Promise<void> {
+  try {
+    await getDb().catalog.put({ key: "current", snapshot, updatedAt: Date.now() });
+  } catch {
+    // ignore
+  }
+}
+
+export async function getMeta(key: string): Promise<string | number | null> {
+  try {
+    const row = await getDb().meta.get(key);
+    return row?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setMeta(key: string, value: string | number): Promise<void> {
+  try {
+    await getDb().meta.put({ key, value });
+  } catch {
+    // ignore
+  }
+}
+
+export async function clearCaches(): Promise<void> {
+  try {
+    const db = getDb();
+    await db.apiCache.clear();
+    await db.catalog.clear();
+    await db.meta.delete("lastCatalogSync");
+  } catch {
+    // ignore
+  }
+}

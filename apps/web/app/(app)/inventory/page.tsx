@@ -1,0 +1,235 @@
+"use client";
+
+import { Button, cn, EmptyState, Select } from "@vis/ui";
+import { ChevronDown, PackageOpen, Plus, Search, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ProductRow } from "@/components/data/product-row";
+import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
+import { PageEnter, StaggerList } from "@/components/ui/motion";
+import { PageHeader } from "@/components/ui/page-header";
+import { api } from "@/lib/client/api";
+import { formatMoney } from "@/lib/client/format";
+import type { Product, ProductsResponse } from "@/lib/client/types";
+import { useResource } from "@/lib/client/use-resource";
+import { useSync } from "@/lib/offline/sync";
+
+type StatusFilter = "all" | "low" | "out" | "ok";
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "low", label: "Low" },
+  { value: "out", label: "Out" },
+];
+
+export default function InventoryPage() {
+  const sync = useSync();
+  const resource = useResource<ProductsResponse>("/api/products", () => api.products());
+  const currency = sync.catalog?.settings.currency ?? "PHP";
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialQuery = params.get("q");
+    const initialStatus = params.get("status");
+    if (initialQuery) setSearch(initialQuery);
+    if (initialStatus === "low" || initialStatus === "out" || initialStatus === "ok") {
+      setStatus(initialStatus);
+    }
+  }, []);
+
+  const products: Product[] = resource.data?.products ?? sync.catalog?.products ?? [];
+  const fromCatalog = !resource.data && products.length > 0;
+  const categories = Array.from(new Set(products.map((product) => product.category))).sort();
+
+  const query = search.trim().toLowerCase();
+  const filtered = products.filter((product) => {
+    if (
+      query &&
+      !product.name.toLowerCase().includes(query) &&
+      !product.sku.toLowerCase().includes(query)
+    ) {
+      return false;
+    }
+    if (category !== "all" && product.category !== category) return false;
+    if (status !== "all" && product.status !== status) return false;
+    return true;
+  });
+
+  const stockValue = filtered.reduce((sum, product) => sum + product.valueCentavos, 0);
+  const filtersActive = query !== "" || category !== "all" || status !== "all";
+
+  function clearFilters() {
+    setSearch("");
+    setCategory("all");
+    setStatus("all");
+  }
+
+  return (
+    <PageEnter>
+      <PageHeader
+        eyebrow="Stock"
+        title="Inventory"
+        description={
+          products.length > 0
+            ? `${filtered.length} of ${products.length} products · ${formatMoney(stockValue, currency)} at the last count.`
+            : "Every product, its lots and its last known stock."
+        }
+        actions={
+          <Link href="/receive">
+            <Button>
+              <Plus size={15} strokeWidth={2} />
+              Receive stock
+            </Button>
+          </Link>
+        }
+      />
+
+      {fromCatalog ? (
+        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+          Offline view from the cached catalog. Stock figures are the last synced values.
+        </p>
+      ) : null}
+
+      <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search
+            size={15}
+            strokeWidth={1.8}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search name or SKU"
+            aria-label="Search inventory"
+            className="h-10 w-full rounded border border-line bg-raised pl-9 pr-8 text-sm text-ink placeholder:text-ink-soft/75 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-ink-soft hover:bg-paper"
+            >
+              <X size={14} />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Select
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              aria-label="Filter by category"
+              className="h-10 w-40 pr-8"
+            >
+              <option value="all">All categories</option>
+              {categories.map((entry) => (
+                <option key={entry} value={entry}>
+                  {entry}
+                </option>
+              ))}
+            </Select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-soft"
+              aria-hidden="true"
+            />
+          </div>
+
+          <fieldset className="flex rounded border border-line bg-raised p-0.5">
+            <legend className="sr-only">Stock status</legend>
+            {STATUS_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={status === option.value}
+                onClick={() => setStatus(option.value)}
+                className={cn(
+                  "h-8 rounded-sm px-3 text-[12px] font-semibold transition-colors",
+                  status === option.value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </fieldset>
+
+          {filtersActive ? (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              Clear
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {!resource.data && resource.error && products.length === 0 ? (
+        <div className="mt-6">
+          <ErrorPanel
+            title="Inventory did not load"
+            message={resource.error}
+            onRetry={resource.refresh}
+          />
+        </div>
+      ) : null}
+
+      {products.length === 0 && resource.loading ? (
+        <RowsSkeleton rows={6} className="mt-6" />
+      ) : null}
+
+      {products.length === 0 && !resource.loading && !resource.error ? (
+        <div className="mt-6">
+          <EmptyState
+            icon={PackageOpen}
+            title="No products yet"
+            description="Products arrive with the seed data or the first receive. Once a crate is booked in, it appears here."
+            action={
+              <Link href="/receive">
+                <Button>Receive stock</Button>
+              </Link>
+            }
+          />
+        </div>
+      ) : null}
+
+      {products.length > 0 ? (
+        <div className="mt-6">
+          <div className="hidden grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)_170px_120px_110px] gap-4 border-b border-line px-0 py-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-soft lg:grid">
+            <span>Product</span>
+            <span>Category</span>
+            <span>Stock</span>
+            <span>Nearest expiry</span>
+            <span className="text-right">Value</span>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="mt-4">
+              <EmptyPanel
+                title="No matches"
+                description="No product matches this search and filter. Clear them to see the full shelf."
+                action={
+                  <Button variant="secondary" size="sm" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <StaggerList key={`${query}-${category}-${status}-${filtered.length}`}>
+              {filtered.map((product) => (
+                <ProductRow key={product.id} product={product} currency={currency} />
+              ))}
+            </StaggerList>
+          )}
+        </div>
+      ) : null}
+    </PageEnter>
+  );
+}

@@ -13,7 +13,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     <input
       ref={ref}
       className={cn(
-        "h-11 w-full rounded border bg-raised px-3 text-sm text-ink placeholder:text-muted/70 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20",
+        "h-11 w-full rounded border bg-raised px-3 text-sm text-ink placeholder:text-ink-soft/70 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20",
         invalid ? "border-beet" : "border-line",
         className,
       )}
@@ -52,11 +52,11 @@ export function Label({
     <div className="mb-1.5 flex items-baseline justify-between gap-3">
       <label
         htmlFor={htmlFor}
-        className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted"
+        className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft"
       >
         {children}
       </label>
-      {hint ? <span className="text-[11px] text-muted">{hint}</span> : null}
+      {hint ? <span className="text-[11px] text-ink-soft">{hint}</span> : null}
     </div>
   );
 }
