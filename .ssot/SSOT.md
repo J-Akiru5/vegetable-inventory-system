@@ -48,8 +48,8 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | ID | Task | Owner | Issue | Status |
 |---|---|---|---|---|
 | VIS-001 | Bootstrap repo, v0.1.0, SSOT, branches, issues | orchestrator | #2 | done |
-| VIS-002 | Database schema, views, migrations, seed | database | #3 | in progress |
-| VIS-003 | DB repositories and DB tests | database | #3 | in progress |
+| VIS-002 | Database schema, views, migrations, seed | database | #3 | done |
+| VIS-003 | DB repositories and DB tests | database | #3 | done |
 | VIS-004 | PIN auth, session, API middleware | backend | #4 | done |
 | VIS-005 | Read APIs: dashboard, products, suppliers, movements, reports, settings, catalog | backend | #4 | done |
 | VIS-006 | Movement API, idempotency, offline sync endpoint | backend | #5 | done |
