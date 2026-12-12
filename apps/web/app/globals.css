@@ -15,6 +15,18 @@
   --beet: #8c3b57;
   --sky: #bfd8d2;
   --muted: #6f7a6f;
+  --ink-rgb: 20 32 26;
+  --ink-soft-rgb: 51 68 58;
+  --paper-rgb: 244 241 230;
+  --paper-raised-rgb: 255 253 247;
+  --line-rgb: 217 210 190;
+  --leaf-rgb: 47 93 58;
+  --leaf-deep-rgb: 29 59 42;
+  --celery-rgb: 199 227 107;
+  --carrot-rgb: 217 101 59;
+  --beet-rgb: 140 59 87;
+  --sky-rgb: 191 216 210;
+  --muted-rgb: 111 122 111;
 }
 
 * {

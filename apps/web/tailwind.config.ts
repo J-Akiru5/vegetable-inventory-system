@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+const withAlpha = (token: string) => `rgb(var(${token}) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     "./app/**/*.{ts,tsx}",
@@ -9,18 +11,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: "var(--ink)",
-        "ink-soft": "var(--ink-soft)",
-        paper: "var(--paper)",
-        raised: "var(--paper-raised)",
-        line: "var(--line)",
-        leaf: "var(--leaf)",
-        "leaf-deep": "var(--leaf-deep)",
-        celery: "var(--celery)",
-        carrot: "var(--carrot)",
-        beet: "var(--beet)",
-        sky: "var(--sky)",
-        muted: "var(--muted)",
+        ink: withAlpha("--ink-rgb"),
+        "ink-soft": withAlpha("--ink-soft-rgb"),
+        paper: withAlpha("--paper-rgb"),
+        raised: withAlpha("--paper-raised-rgb"),
+        line: withAlpha("--line-rgb"),
+        leaf: withAlpha("--leaf-rgb"),
+        "leaf-deep": withAlpha("--leaf-deep-rgb"),
+        celery: withAlpha("--celery-rgb"),
+        carrot: withAlpha("--carrot-rgb"),
+        beet: withAlpha("--beet-rgb"),
+        sky: withAlpha("--sky-rgb"),
+        muted: withAlpha("--muted-rgb"),
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
