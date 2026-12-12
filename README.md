@@ -66,7 +66,11 @@ require a reason. Corrections are compensating movements, never edits.
 | `pnpm db:migrate`    | Apply the schema                             |
 | `pnpm db:seed`       | Seed products, suppliers, lots and movements |
 | `pnpm db:reset`      | Delete the local database, migrate and seed  |
+| `pnpm db:backup`     | Copy the database into `data/backups/`       |
 | `pnpm lint`          | Biome check                                  |
+| `pnpm qa:screens`    | Capture mobile/desktop screenshots           |
+| `pnpm qa:offline`    | Queue an issue offline and verify one sync   |
+| `pnpm qa:pwa`        | Verify the production service worker         |
 | `pnpm release:check` | Verify version files and changelog agree     |
 
 ## Repo map
