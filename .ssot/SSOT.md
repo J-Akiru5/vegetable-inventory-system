@@ -53,17 +53,17 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-004 | PIN auth, session, API middleware | backend | #4 | done |
 | VIS-005 | Read APIs: dashboard, products, suppliers, movements, reports, settings, catalog | backend | #4 | done |
 | VIS-006 | Movement API, idempotency, offline sync endpoint | backend | #5 | done |
-| VIS-007 | App shell: desktop sidebar, mobile bottom nav, sync status | frontend | #6 | in progress |
-| VIS-008 | Dashboard page + GSAP counters | frontend | #6 | in progress |
-| VIS-009 | Inventory list and product detail | frontend | #7 | in progress |
-| VIS-010 | Receive stock flow | frontend | #7 | in progress |
-| VIS-011 | Issue / waste / adjust flow | frontend | #7 | in progress |
-| VIS-012 | Movements ledger | frontend | #7 | in progress |
-| VIS-013 | Suppliers and reports | frontend | #7 | in progress |
-| VIS-014 | Settings and login polish | frontend | #7 | in progress |
-| VIS-015 | Offline cache, outbox, PWA, service worker | frontend | #8 | in progress |
-| VIS-016 | Design QA, mobile/desktop screenshots, a11y | orchestrator | #9 | queued |
-| VIS-017 | Integration, tests, docs, release prep | orchestrator | #9 | queued |
+| VIS-007 | App shell: desktop sidebar, mobile bottom nav, sync status | frontend | #6 | done |
+| VIS-008 | Dashboard page + GSAP counters | frontend | #6 | done |
+| VIS-009 | Inventory list and product detail | frontend | #7 | done |
+| VIS-010 | Receive stock flow | frontend | #7 | done |
+| VIS-011 | Issue / waste / adjust flow | frontend | #7 | done |
+| VIS-012 | Movements ledger | frontend | #7 | done |
+| VIS-013 | Suppliers and reports | frontend | #7 | done |
+| VIS-014 | Settings and login polish | frontend | #7 | done |
+| VIS-015 | Offline cache, outbox, PWA, service worker | frontend | #8 | done |
+| VIS-016 | Design QA, mobile/desktop screenshots, a11y | orchestrator | #9 | done |
+| VIS-017 | Integration, tests, docs, release prep | orchestrator | #9 | review |
 
 ## 6. API contract
 

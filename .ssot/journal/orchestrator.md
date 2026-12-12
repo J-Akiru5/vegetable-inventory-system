@@ -12,3 +12,21 @@
 - `pnpm build` passes (32s). `pnpm release:check` passes for 0.1.0.
 - Database seeded: 12 products, 3 suppliers, lots and two weeks of movements.
 - Blocker: none. Next: collect agent branches, merge into develop, run DB/API/UI tests, capture QA.
+
+## 2026-12-12 — integration and QA (orchestrator)
+
+- Merged `feat/backend` (`35bad09`), `feat/database` (`41b44af`, follow-up `6c12b60`), `feat/frontend`
+  (`0c1dcdb`, journal `d3e2b47`) into `develop`.
+- Final `develop`: `d4b47c7` plus QA commit (screenshots, offline/PWA harnesses, mobile report fix).
+- Full gate: `pnpm db:reset`, `pnpm test` (17 DB + 21 API), `pnpm typecheck`, `pnpm lint`,
+  `pnpm build`, `pnpm release:check` — all pass.
+- Visual QA: 18 captures at 390×844 and 1440×1000. Found and fixed a 3-column KPI overlap on mobile
+  reports; verified sidebar on desktop and bottom nav on mobile.
+- Offline QA: issue queued with the network off, IndexedDB outbox count 1, online sync drained to 0,
+  stock 7.2 → 6.2 kg. Evidence in `docs/qa/` and `scripts/qa-offline.mjs`.
+- PWA QA: production `next start`, service worker controlled, dashboard rendered after `setOffline`.
+- Contract audit follow-up: single-lot FEFO details, cost authority, settings validation, date filters,
+  product detail cap, catalog positive lots, `idempotent` replay — ratified in SSOT §8a.
+- Issues #3, #4, #5 closed with evidence; #6–#8 closed after frontend integration; #9 remains for
+  release handoff. Main promotion and tag are owner actions.
+
