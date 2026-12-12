@@ -4,17 +4,17 @@ Run after integration, against the seeded database and a production build (or de
 
 ## Screens to capture
 
-| Screen | Mobile 390–500px | Desktop 1440px |
-|---|---|---|
-| Login | form fits, no horizontal scroll | split panel, display type |
-| Dashboard | KPIs stack 2×2, bottom nav fixed | sidebar, 4 KPI columns |
-| Inventory | one-column rows, filters wrap | table-like rows, sticky header |
-| Product detail | lots then movements | two-column ledger |
-| Receive | sticky action above bottom nav | comfortable form width |
-| Waste/adjust | sheet, reason required | side panel or dialog |
-| Movements | cards/rows, filters | table with mono amounts |
-| Reports | stacked sections | charts/bars and tables |
-| Settings | full-width fields | grouped sections |
+| Screen         | Mobile 390–500px                 | Desktop 1440px                 |
+| -------------- | -------------------------------- | ------------------------------ |
+| Login          | form fits, no horizontal scroll  | split panel, display type      |
+| Dashboard      | KPIs stack 2×2, bottom nav fixed | sidebar, 4 KPI columns         |
+| Inventory      | one-column rows, filters wrap    | table-like rows, sticky header |
+| Product detail | lots then movements              | two-column ledger              |
+| Receive        | sticky action above bottom nav   | comfortable form width         |
+| Waste/adjust   | sheet, reason required           | side panel or dialog           |
+| Movements      | cards/rows, filters              | table with mono amounts        |
+| Reports        | stacked sections                 | charts/bars and tables         |
+| Settings       | full-width fields                | grouped sections               |
 
 ## Checks
 
