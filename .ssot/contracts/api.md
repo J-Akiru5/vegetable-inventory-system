@@ -10,8 +10,8 @@ from a request body.
 
 Success: the resource JSON directly.
 Error: `{ "error": { "code": "string", "message": "string", "details"?: unknown } }` with an HTTP status.
-Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `invalid_input`, `not_found`, `insufficient_stock`,
-`conflict`, `idempotency_reuse`, `provider_error`, `server_error`.
+Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `too_many_attempts`, `invalid_input`, `not_found`,
+`insufficient_stock`, `conflict`, `idempotency_reuse`, `provider_error`, `server_error`.
 
 ## Auth and session
 
@@ -21,6 +21,8 @@ Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `invalid_input`, `not_fou
   `409 ambiguous_login`.
 - The first active membership is selected unless `orgSlug` is supplied. Platform-only users receive
   `org: null` and `redirectTo: "/superadmin"`.
+- Five failures per client/account in five minutes return `429 too_many_attempts` with
+  `details.retryAfterSeconds`. Failed attempts are audited.
 
 `POST /api/auth/logout` → `{ ok: true }`, clears the cookie.
 
@@ -266,6 +268,22 @@ username does not exist, then attaches the membership.
 `DELETE /api/org/members?userId=` → `{ ok: true }`. The last owner cannot be removed, and a user cannot remove their
 own membership.
 
+`GET /api/org/members/permissions?userId=` → `{ permissions: MemberPermissionState }`.
+`PATCH /api/org/members/permissions` body `{ userId, permission, state: "default" | "grant" | "revoke" }`
+→ `{ permissions: MemberPermissionState }`.
+
+```ts
+interface MemberPermissionState {
+  membershipId: string; userId: string; role: MemberRole;
+  defaults: Permission[];
+  overrides: Array<{ permission: Permission; state: "grant" | "revoke" }>;
+  effective: Permission[];
+}
+```
+
+`default` removes the override and restores the role default. The last owner cannot have `manage_members`
+revoked.
+
 ## AI providers
 
 Organization routes require `manage_ai`; platform routes require platform admin.
@@ -286,12 +304,19 @@ interface AiProviderConfig {
 ```
 
 Plaintext keys are never returned. `apiKey` is encrypted with AES-256-GCM before storage; `hasKey` and
-`keyLast4` are the only key metadata exposed. `apiKeyEnv` is an optional fallback environment variable name.
+`keyLast4` are the only key metadata exposed. Environment-variable fallback is not used: a provider needs a
+stored key. Public provider URLs must use HTTPS; plain HTTP is accepted only for localhost/private gateways,
+and cloud metadata hosts are rejected.
 
 `POST /api/ai/chat` body `{ messages: Array<{ role: "user" | "assistant", content: string }>, locale?: "en" | "tl" | "hil" }`
 → `{ content, provider, model, local, fallbackReason, notice }`. Requires `use_ai`. The server resolves the
 organization's providers first, then platform providers, and falls back to a deterministic local, data-grounded
 answer when no key is configured or every provider fails.
+
+## Organization audit
+
+`GET /api/org/audit?limit=150` requires `manage_settings` and returns
+`{ entries: AuditEntry[] }` scoped to the active organization.
 
 ## Platform (super admin)
 
@@ -305,6 +330,11 @@ All routes require `platform_admins` authority, not a tenant role.
 - `GET /api/platform/ai?orgId=` lists platform defaults or an organization's rows; `POST`/`PATCH`/`DELETE` mirror
   the organization AI routes and accept `orgId` (null/empty = platform).
 - `POST /api/platform/ai/test?id=&orgId=` tests a configured provider.
+
+## Organization audit
+
+`GET /api/org/audit?limit=150` requires `manage_settings` and returns
+`{ entries: AuditEntry[] }` scoped to the active organization.
 
 ## Health
 

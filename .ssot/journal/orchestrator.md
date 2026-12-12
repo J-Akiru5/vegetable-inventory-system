@@ -54,3 +54,5 @@
 - 2026-12-12: v0.2.0 platform increment. Added multitenancy, RBAC, username/PIN sessions with DB revalidation, super-admin portal, AI assistant with encrypted provider keys and local fallback, light/dark/system themes, and EN/TL/HIL localization. Two demo organizations and five demo accounts seeded. Tenant-scoped offline cache/outbox. Legacy v0.1.0 migration verified in a temporary database. Tests: 25 DB + 28 API; typecheck, lint and build pass; dark/HIL, light/EN super-admin and mobile/TL captures in docs/qa.
 
 - 2026-12-12: v0.2.0 integration verified on develop 89d4e29. CI run 48964157090 succeeded (migrate/seed, lint, typecheck, 25 DB + 29 API tests, release check, build).
+
+- 2026-12-12: Security/UI hardening on develop f095da0. Per-member permission overrides, org audit trail, login throttling, private APP_SECRET setup, AI env-fallback removal, provider URL safety, cross-tenant attach guard, v0.1.0 migration fix, adjust-direction validation, revoked-membership fail-closed, theme/focus/contrast/mobile-header/a11y fixes. Tests 27 DB + 36 API. CI run 48967763384 succeeded.

@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `89d4e29`), `ssot` (this branch)
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `f095da0`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -80,6 +80,10 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-025 | Tenant-scoped offline cache and outbox | orchestrator | #14 | done |
 | VIS-026 | Migration from v0.1.0 data and 0.2.0 version alignment | orchestrator | #18 | done |
 | VIS-027 | 0.2.0 QA: dark/Tagalog/Hiligaynon screenshots, migration proof | orchestrator | #18 | done |
+| VIS-028 | Per-member permission overrides with last-owner lockout guard | orchestrator | #14 | done |
+| VIS-029 | Security hardening: env fallback removal, URL safety, throttling, attach guard, migration fix | orchestrator | #14 | done |
+| VIS-030 | UI audit fixes: focus, mobile overflow, contrast, aria-live, permission links, theme state | orchestrator | #15 | done |
+| VIS-031 | Organization audit trail at `/settings/audit` | orchestrator | #14 | done |
 
 ## 6. API contract
 
@@ -110,6 +114,11 @@ and motion rules are not suggestions. Frontend changes that alter them need an S
 | D13 | Server-side AI proxy | The browser never receives a provider key; the server resolves org then platform providers. |
 | D14 | Deterministic local assistant fallback | The assistant is useful before a key exists and remains honest about not being a provider answer. |
 | D15 | Tenant-scoped offline key prefixes and outbox `orgId` | Prevents cached or queued data from one organization appearing in another. |
+| D16 | No AI env-variable fallback | A tenant-controlled provider URL could otherwise exfiltrate `APP_SECRET`; keys must be stored encrypted. |
+| D17 | HTTPS for public AI base URLs; block metadata hosts | Limits SSRF from tenant-supplied provider URLs; localhost/private HTTP remains for local gateways. |
+| D18 | Login throttling and failed-login audit | A 4-digit local PIN needs rate limiting; five failures per client/account per five minutes. |
+| D19 | Never auto-attach a global account to another tenant | Prevents username/email collision hijacks; only restore a revoked member of the same organization. |
+| D20 | `APP_SECRET` fails closed | The old known default permitted session forgery; `pnpm setup` writes a random secret to `apps/web/.env.local`. |
 
 ## 8a. Contract amendments (2026-12-12, post-audit)
 
