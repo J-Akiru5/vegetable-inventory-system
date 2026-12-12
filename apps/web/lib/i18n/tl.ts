@@ -366,6 +366,17 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "assistant.provider": "Sagot mula kay {provider}",
   "assistant.clear": "Bagong chat",
   "assistant.error": "Hindi makasagot ang assistant. Subukan muli.",
+  "assistant.open": "Buksan ang assistant",
+  "assistant.close": "Isara ang assistant",
+  "assistant.dockHint":
+    "Magtanong — mabubuksan ko ang tamang screen at ituturo ang kontrol na kailangan mo.",
+  "assistant.actionsLabel": "Mga aksyon",
+  "assistant.actionChipOpen": "Buksan ang {target}",
+  "assistant.actionChipPoint": "Ituro ang {target}",
+  "assistant.actionOpening": "Binubuksan ang {target}.",
+  "assistant.actionPointing": "Itinuturo ang {target}.",
+  "assistant.actionMissing": "Hindi ko makita ang {target} sa screen na ito.",
+  "assistant.pointingAt": "Dito: {target}",
   "settings.aiTitle": "Setting ng AI provider",
   "settings.aiDescription":
     "Naka-encrypt ang key at server lang ang gumagamit. Iwanang blangko para panatilihin ang kasalukuyang key.",

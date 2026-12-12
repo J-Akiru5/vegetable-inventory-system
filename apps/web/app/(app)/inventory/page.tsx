@@ -124,6 +124,7 @@ export default function InventoryPage() {
             {can("manage_catalog") ? (
               <Button
                 variant="secondary"
+                data-assistant-target="new-product"
                 onClick={() => setProductSheet({ open: true, product: null })}
               >
                 <Plus size={15} strokeWidth={2} />
@@ -131,7 +132,7 @@ export default function InventoryPage() {
               </Button>
             ) : null}
             {can("record_movements") ? (
-              <Link href="/receive">
+              <Link href="/receive" data-assistant-target="receive-stock">
                 <Button>
                   <ArrowDownToLine size={15} strokeWidth={1.9} />
                   {t("inventory.receiveStock")}
@@ -261,7 +262,7 @@ export default function InventoryPage() {
             description={t("dashboard.noStockBody")}
             action={
               can("record_movements") ? (
-                <Link href="/receive">
+                <Link href="/receive" data-assistant-target="receive-stock">
                   <Button>{t("inventory.receiveStock")}</Button>
                 </Link>
               ) : undefined

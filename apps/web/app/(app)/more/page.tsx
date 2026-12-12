@@ -24,6 +24,7 @@ import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel } from "@/components/ui/feedback";
 import { PageEnter } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
+import { assistantNavTarget } from "@/lib/ai/actions";
 import { formatDateTime, formatQty, relativeTime } from "@/lib/client/format";
 import type { Unit } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
@@ -287,6 +288,7 @@ export default function MorePage() {
                   <Link
                     key={entry.href}
                     href={entry.href}
+                    data-assistant-target={assistantNavTarget(entry.href)}
                     className="flex items-center gap-3 border-b border-line/70 py-3 transition-colors last:border-0 hover:bg-raised/70"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf/10 text-leaf">

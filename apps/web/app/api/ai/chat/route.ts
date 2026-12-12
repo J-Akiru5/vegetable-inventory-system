@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       actor: auth.context.userName,
       action: "assistant.chat",
       entity: "assistant",
-      detail: { provider: reply.provider, local: reply.local },
+      detail: { provider: reply.provider, local: reply.local, actions: reply.actions.length },
     });
     return Response.json(reply);
   } catch (error) {

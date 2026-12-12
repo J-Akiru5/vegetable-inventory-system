@@ -1,6 +1,8 @@
 // Client-side mirror of the frozen API contract (.ssot/contracts/api.md).
 // Do not invent fields here; if the contract changes, the coordinator changes it first.
 
+import type { AssistantAction } from "../ai/actions";
+
 export type Unit = "kg" | "g" | "piece" | "crate" | "bunch";
 export type MovementType = "receive" | "issue" | "waste" | "adjust" | "return";
 export type StockStatus = "ok" | "low" | "out";
@@ -349,6 +351,7 @@ export interface AiProvidersResponse {
 
 export interface AssistantReply {
   content: string;
+  actions: AssistantAction[];
   provider: string;
   model: string | null;
   local: boolean;
