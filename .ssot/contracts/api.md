@@ -31,8 +31,10 @@ Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `too_many_attempts`, `inv
 `POST /api/auth/org` body `{ orgId: string }` → `{ ok: true, session: SessionData }`, rotates the cookie to that
 membership. Returns `403` when the user is not an active member.
 
-`PATCH /api/auth/profile` body `{ currentPin, newPin }` → `{ ok: true, session: SessionData }`. The current PIN is
-required; both values are 4–8 digits. The session token stays valid, but the next login uses the new PIN.
+`PATCH /api/auth/profile` body `{ currentPin, newPin }` → `{ ok: true, session: SessionData }`, and sets a fresh
+`vis_session` cookie. The current PIN is required; both values are 4–8 digits. A PIN change increments the
+account's session generation, so every token issued before the change becomes invalid. The caller receives a
+new token for the current device.
 
 ```ts
 type MemberRole = "owner" | "admin" | "manager" | "staff" | "viewer";
@@ -325,6 +327,13 @@ answer when no key is configured or every provider fails.
 `{ entries: AuditEntry[] }` scoped to the active organization.
 
 ## Platform (super admin)
+
+`POST /api/platform/memberships` body `{ userId, orgId, role }` → `{ member }`. Attaches an existing
+account to an organization (or updates its role). Requires platform authority.
+
+`DELETE /api/platform/memberships?userId=&orgId=` → `{ ok: true }`. Detaches the membership; the last
+owner of an organization cannot be detached, and a platform admin cannot detach their own active
+membership. Both operations write platform audit entries.
 
 All routes require `platform_admins` authority, not a tenant role.
 

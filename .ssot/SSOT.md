@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `25c048c`), `ssot` (this branch)
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `f3cf83d`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -85,6 +85,9 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-030 | UI audit fixes: focus, mobile overflow, contrast, aria-live, permission links, theme state | orchestrator | #15 | done |
 | VIS-031 | Organization audit trail at `/settings/audit` | orchestrator | #14 | done |
 | VIS-032 | Self-service PIN change and owner/admin member PIN reset | orchestrator | #14 | done |
+| VIS-033 | EN/TL/HIL dictionary parity test and final localization | orchestrator | #15 | done |
+| VIS-034 | Platform attach/detach of existing accounts across organizations | orchestrator | #14 | done |
+| VIS-035 | Session-generation revocation on PIN change (schema v3) | orchestrator | #14 | done |
 
 ## 6. API contract
 
@@ -120,6 +123,7 @@ and motion rules are not suggestions. Frontend changes that alter them need an S
 | D18 | Login throttling and failed-login audit | A 4-digit local PIN needs rate limiting; five failures per client/account per five minutes. |
 | D19 | Never auto-attach a global account to another tenant | Prevents username/email collision hijacks; only restore a revoked member of the same organization. |
 | D20 | `APP_SECRET` fails closed | The old known default permitted session forgery; `pnpm setup` writes a random secret to `apps/web/.env.local`. |
+| D21 | Session generation in the signed token | A PIN change increments `users.session_version`; old tokens fail DB revalidation. The active device gets a fresh cookie. |
 
 ## 8a. Contract amendments (2026-12-12, post-audit)
 
