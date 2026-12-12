@@ -15,6 +15,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,6 +32,7 @@ import type {
   OrganizationSummary,
   PlatformOverview,
   PlatformUser,
+  SessionMembership,
 } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -421,6 +423,13 @@ function UsersPanel({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const [attachForm, setAttachForm] = useState({
+    userId: "",
+    orgId: "",
+    role: "staff" as MemberRole,
+  });
   const [form, setForm] = useState({
     name: "",
     username: "",
@@ -475,6 +484,45 @@ function UsersPanel({
     }
   }
 
+  async function attachMember(event: React.FormEvent) {
+    event.preventDefault();
+    if (!attachForm.userId || !attachForm.orgId) return;
+    setAttaching(true);
+    setError("");
+    setNotice("");
+    try {
+      await api.attachPlatformMembership(attachForm.userId, attachForm.orgId, attachForm.role);
+      setNotice(t("superadmin.attached"));
+      setAttachForm({ userId: "", orgId: "", role: "staff" });
+      setAttachOpen(false);
+      await load();
+      onChanged();
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setAttaching(false);
+    }
+  }
+
+  async function detachMember(user: PlatformUser, membership: SessionMembership) {
+    if (!window.confirm(t("superadmin.detachConfirm", { org: membership.orgName }))) {
+      return;
+    }
+    setBusy(user.id);
+    setError("");
+    setNotice("");
+    try {
+      await api.detachPlatformMembership(user.id, membership.orgId);
+      setNotice(t("superadmin.detached"));
+      await load();
+      onChanged();
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function toggle(
     user: PlatformUser,
     patch: { isActive?: boolean; platformAdmin?: boolean },
@@ -494,15 +542,21 @@ function UsersPanel({
 
   return (
     <div className="mt-6 space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-[70ch] text-[12px] text-ink-soft">
           Platform administrators can manage every organization. Tenant roles stay scoped to their
           own organization.
         </p>
-        <Button onClick={() => setOpen((value) => !value)}>
-          <UserPlus size={15} />
-          {t("superadmin.createUser")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setAttachOpen((value) => !value)}>
+            <Building2 size={15} />
+            {t("superadmin.attachExisting")}
+          </Button>
+          <Button onClick={() => setOpen((value) => !value)}>
+            <UserPlus size={15} />
+            {t("superadmin.createUser")}
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -511,7 +565,78 @@ function UsersPanel({
         </p>
       ) : null}
       {notice ? (
-        <p className="border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf">{notice}</p>
+        <p
+          role="status"
+          className="border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf"
+        >
+          {notice}
+        </p>
+      ) : null}
+
+      {attachOpen ? (
+        <form onSubmit={attachMember} className="border border-line bg-raised p-4">
+          <p className="max-w-[70ch] text-[11.5px] leading-relaxed text-ink-soft">
+            {t("superadmin.attachHint")}
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div>
+              <Label htmlFor="attach-user">{t("superadmin.selectUser")}</Label>
+              <Select
+                id="attach-user"
+                value={attachForm.userId}
+                onChange={(event) => setAttachForm({ ...attachForm, userId: event.target.value })}
+              >
+                <option value="">{t("superadmin.selectUser")}</option>
+                {users
+                  ?.filter((user) => user.isActive)
+                  .map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name} · @{user.username}
+                    </option>
+                  ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="attach-org">{t("superadmin.assignOrg")}</Label>
+              <Select
+                id="attach-org"
+                value={attachForm.orgId}
+                onChange={(event) => setAttachForm({ ...attachForm, orgId: event.target.value })}
+              >
+                <option value="">{t("superadmin.noOrg")}</option>
+                {organizations.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    {org.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="attach-role">{t("members.role")}</Label>
+              <Select
+                id="attach-role"
+                value={attachForm.role}
+                onChange={(event) =>
+                  setAttachForm({ ...attachForm, role: event.target.value as MemberRole })
+                }
+              >
+                {ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {t(`role.${role}` as MessageKey)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="mt-3 flex gap-2">
+            <Button type="submit" disabled={attaching || !attachForm.userId || !attachForm.orgId}>
+              {t("superadmin.attach")}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setAttachOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </form>
       ) : null}
 
       {open ? (
@@ -634,9 +759,21 @@ function UsersPanel({
               </div>
               <div className="flex flex-wrap gap-1">
                 {user.memberships.map((membership) => (
-                  <Badge key={membership.orgId} tone="neutral">
+                  <span
+                    key={membership.orgId}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2 py-0.5 text-[10.5px] text-ink-soft"
+                  >
                     {membership.orgName} · {t(`role.${membership.role}` as MessageKey)}
-                  </Badge>
+                    <button
+                      type="button"
+                      disabled={busy === user.id || (self && membership.orgId === session?.org?.id)}
+                      onClick={() => void detachMember(user, membership)}
+                      aria-label={`${t("superadmin.detach")} ${user.name} · ${membership.orgName}`}
+                      className="rounded-full p-0.5 text-muted transition-colors hover:bg-beet/10 hover:text-beet disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <X size={10} />
+                    </button>
+                  </span>
                 ))}
                 {user.memberships.length === 0 ? (
                   <span className="text-[11px] text-muted">{t("superadmin.noOrg")}</span>

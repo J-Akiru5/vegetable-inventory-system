@@ -35,7 +35,12 @@ import {
 } from "../../app/api/org/members/permissions/route";
 import { POST as memberPinPost } from "../../app/api/org/members/pin/route";
 import { GET as membersGet } from "../../app/api/org/members/route";
+import {
+  DELETE as platformMembershipDelete,
+  POST as platformMembershipPost,
+} from "../../app/api/platform/memberships/route";
 import { GET as platformOverviewGet } from "../../app/api/platform/overview/route";
+import { GET as platformUsersGet } from "../../app/api/platform/users/route";
 import { GET as productGet, PATCH as productPatch } from "../../app/api/products/[id]/route";
 import { GET as productsGet, POST as productsPost } from "../../app/api/products/route";
 import { GET as reportsGet } from "../../app/api/reports/route";
@@ -72,6 +77,12 @@ function putRequest(path: string, body: unknown, cookie?: string): Request {
 
 function patchRequest(path: string, body: unknown, cookie?: string): Request {
   return bodyRequest("PATCH", path, body, cookie);
+}
+
+function deleteRequest(path: string, cookie?: string): Request {
+  const headers = new Headers();
+  if (cookie) headers.set("cookie", cookie);
+  return new Request(`http://localhost${path}`, { method: "DELETE", headers });
 }
 
 function postRequestFromIp(path: string, body: unknown, ip: string): Request {
@@ -869,5 +880,65 @@ describe("member PIN reset", () => {
       postRequest("/api/org/members/pin", { userId: viewer.userId, pin: "8642" }, sessionCookie),
     );
     expect(restored.status).toBe(200);
+  });
+});
+
+describe("platform membership management", () => {
+  it("attaches an existing account to another organization and detaches it", async () => {
+    const target = createOrganization({ name: "Attach Target", slug: "attach-target" });
+    const attached = await platformMembershipPost(
+      postRequest(
+        "/api/platform/memberships",
+        { userId: DEFAULT_ADMIN_USER_ID, orgId: target.id, role: "manager" },
+        platformCookie,
+      ),
+    );
+    expect(attached.status).toBe(201);
+    expect((await attached.json()).member.role).toBe("manager");
+
+    const users = await (
+      await platformUsersGet(getRequest("/api/platform/users", platformCookie))
+    ).json();
+    const admin = users.users.find((user: { id: string }) => user.id === DEFAULT_ADMIN_USER_ID);
+    expect(admin.memberships).toContainEqual(
+      expect.objectContaining({ orgId: target.id, role: "manager" }),
+    );
+
+    const detached = await platformMembershipDelete(
+      deleteRequest(
+        `/api/platform/memberships?userId=${DEFAULT_ADMIN_USER_ID}&orgId=${target.id}`,
+        platformCookie,
+      ),
+    );
+    expect(detached.status).toBe(200);
+  });
+
+  it("refuses to detach the last owner and denies tenant users", async () => {
+    const target = createOrganization({ name: "Owner Target", slug: "owner-target" });
+    const attached = await platformMembershipPost(
+      postRequest(
+        "/api/platform/memberships",
+        { userId: DEFAULT_ADMIN_USER_ID, orgId: target.id, role: "owner" },
+        platformCookie,
+      ),
+    );
+    expect(attached.status).toBe(201);
+
+    const denied = await platformMembershipDelete(
+      deleteRequest(
+        `/api/platform/memberships?userId=${DEFAULT_ADMIN_USER_ID}&orgId=${target.id}`,
+        platformCookie,
+      ),
+    );
+    expect(denied.status).toBe(409);
+
+    const tenantAttempt = await platformMembershipPost(
+      postRequest(
+        "/api/platform/memberships",
+        { userId: DEFAULT_ADMIN_USER_ID, orgId: target.id, role: "owner" },
+        sessionCookie,
+      ),
+    );
+    expect(tenantAttempt.status).toBe(403);
   });
 });

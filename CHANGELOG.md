@@ -24,6 +24,8 @@ this project adheres to Semantic Versioning.
   owner.
 - Super-admin portal at `/superadmin`: organization overview, suspend/activate/archive, create
   organizations and users, platform AI providers, and the audit trail.
+- Super-admin can attach an existing account to another organization and detach it; the last owner cannot be
+  detached, and every change is audited.
 - AI assistant at `/assistant`, grounded in the current organization's ledger. Provider/model/base
   URL/API key are configurable per organization or platform-wide.
 - Encrypted provider keys (AES-256-GCM) with a last-four hint; plaintext keys never reach the browser.

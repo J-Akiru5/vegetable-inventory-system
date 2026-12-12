@@ -86,6 +86,12 @@ export const platformUserCreateSchema = z.object({
   platformAdmin: z.boolean().optional(),
 });
 
+export const platformMembershipSchema = z.object({
+  userId: z.string().trim().min(1),
+  orgId: z.string().trim().min(1),
+  role: z.enum(["owner", "admin", "manager", "staff", "viewer"]),
+});
+
 export const platformUserPatchSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1).max(80).optional(),

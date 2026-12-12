@@ -466,6 +466,16 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "superadmin.createUser": "Gumawa ng user",
   "superadmin.platformAdmin": "Platform admin",
   "superadmin.assignOrg": "I-assign sa organisasyon",
+  "superadmin.attachExisting": "I-attach sa organisasyon",
+  "superadmin.attachHint":
+    "Bigyan ng access ang existing account sa ibang organisasyon. Mananatili ang mga kasalukuyang membership.",
+  "superadmin.selectUser": "Account",
+  "superadmin.attach": "I-attach",
+  "superadmin.attached": "Na-attach.",
+  "superadmin.detach": "I-detach",
+  "superadmin.detachConfirm":
+    "Alisin ang account na ito sa {org}? Mananatili ang data ng organisasyon.",
+  "superadmin.detached": "Na-detach.",
   "superadmin.noOrg": "Walang organisasyon",
   "superadmin.auditTitle": "Kamakailang aktibidad",
   "superadmin.aiTitle": "Provider chain",

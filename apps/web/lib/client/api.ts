@@ -252,6 +252,15 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
+  attachPlatformMembership: (userId: string, orgId: string, role: MemberRole) =>
+    request<{ member: Member }>("/api/platform/memberships", {
+      method: "POST",
+      body: JSON.stringify({ userId, orgId, role }),
+    }),
+  detachPlatformMembership: (userId: string, orgId: string) =>
+    request<{ ok: true }>(`/api/platform/memberships${query({ userId, orgId })}`, {
+      method: "DELETE",
+    }),
   platformAiProviders: (orgId?: string) =>
     request<AiProvidersResponse>(`/api/platform/ai${query({ orgId })}`),
   savePlatformAiProvider: (input: AiProviderDraft) =>

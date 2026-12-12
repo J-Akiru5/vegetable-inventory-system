@@ -459,6 +459,16 @@ export const en = {
   "superadmin.createUser": "Create user",
   "superadmin.platformAdmin": "Platform admin",
   "superadmin.assignOrg": "Assign to organization",
+  "superadmin.attachExisting": "Attach to organization",
+  "superadmin.attachHint":
+    "Give an existing account access to another organization. The account keeps its current memberships.",
+  "superadmin.selectUser": "Account",
+  "superadmin.attach": "Attach",
+  "superadmin.attached": "Attached.",
+  "superadmin.detach": "Detach",
+  "superadmin.detachConfirm":
+    "Remove this account from {org}? The organization's data stays intact.",
+  "superadmin.detached": "Detached.",
   "superadmin.noOrg": "No organization",
   "superadmin.auditTitle": "Recent platform activity",
   "superadmin.aiTitle": "Provider chain",

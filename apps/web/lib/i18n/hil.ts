@@ -465,6 +465,16 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "superadmin.createUser": "Maghimo user",
   "superadmin.platformAdmin": "Platform admin",
   "superadmin.assignOrg": "I-assign sa organisasyon",
+  "superadmin.attachExisting": "I-attach sa organisasyon",
+  "superadmin.attachHint":
+    "Hatagi sang access ang existing account sa iban nga organisasyon. Magapabilin ang kasalukuyan nga mga membership.",
+  "superadmin.selectUser": "Account",
+  "superadmin.attach": "I-attach",
+  "superadmin.attached": "Na-attach.",
+  "superadmin.detach": "I-detach",
+  "superadmin.detachConfirm":
+    "Tangtangon ini nga account sa {org}? Magapabilin ang data sang organisasyon.",
+  "superadmin.detached": "Na-detach.",
   "superadmin.noOrg": "Wala organisasyon",
   "superadmin.auditTitle": "Bag-o nga aktibidad",
   "superadmin.aiTitle": "Provider chain",
