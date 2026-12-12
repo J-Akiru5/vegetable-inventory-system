@@ -3,6 +3,7 @@ import { createMovement, getDb, migrate } from "./index";
 interface SeedProduct {
   id: string;
   sku: string;
+  barcode: string;
   name: string;
   category: string;
   unit: "kg" | "g" | "piece" | "crate" | "bunch";
@@ -15,6 +16,7 @@ const products: SeedProduct[] = [
   {
     id: "p-kangkong",
     sku: "VEG-001",
+    barcode: "4800000000101",
     name: "Kangkong",
     category: "Leafy greens",
     unit: "bunch",
@@ -25,6 +27,7 @@ const products: SeedProduct[] = [
   {
     id: "p-pechay",
     sku: "VEG-002",
+    barcode: "4800000000102",
     name: "Pechay",
     category: "Leafy greens",
     unit: "bunch",
@@ -35,6 +38,7 @@ const products: SeedProduct[] = [
   {
     id: "p-tomato",
     sku: "VEG-003",
+    barcode: "4800000000103",
     name: "Tomatoes",
     category: "Fruit vegetables",
     unit: "kg",
@@ -45,6 +49,7 @@ const products: SeedProduct[] = [
   {
     id: "p-onion",
     sku: "VEG-004",
+    barcode: "4800000000104",
     name: "Red onions",
     category: "Roots & bulbs",
     unit: "kg",
@@ -55,6 +60,7 @@ const products: SeedProduct[] = [
   {
     id: "p-garlic",
     sku: "VEG-005",
+    barcode: "4800000000105",
     name: "Garlic",
     category: "Aromatics",
     unit: "kg",
@@ -65,6 +71,7 @@ const products: SeedProduct[] = [
   {
     id: "p-carrot",
     sku: "VEG-006",
+    barcode: "4800000000106",
     name: "Carrots",
     category: "Roots & bulbs",
     unit: "kg",
@@ -75,6 +82,7 @@ const products: SeedProduct[] = [
   {
     id: "p-cabbage",
     sku: "VEG-007",
+    barcode: "4800000000107",
     name: "Cabbage",
     category: "Leafy greens",
     unit: "piece",
@@ -85,6 +93,7 @@ const products: SeedProduct[] = [
   {
     id: "p-eggplant",
     sku: "VEG-008",
+    barcode: "4800000000108",
     name: "Eggplant",
     category: "Fruit vegetables",
     unit: "kg",
@@ -95,6 +104,7 @@ const products: SeedProduct[] = [
   {
     id: "p-okra",
     sku: "VEG-009",
+    barcode: "4800000000109",
     name: "Okra",
     category: "Fruit vegetables",
     unit: "kg",
@@ -105,6 +115,7 @@ const products: SeedProduct[] = [
   {
     id: "p-chili",
     sku: "VEG-010",
+    barcode: "4800000000110",
     name: "Red chili",
     category: "Aromatics",
     unit: "kg",
@@ -115,6 +126,7 @@ const products: SeedProduct[] = [
   {
     id: "p-potato",
     sku: "VEG-011",
+    barcode: "4800000000111",
     name: "Potatoes",
     category: "Roots & bulbs",
     unit: "kg",
@@ -125,6 +137,7 @@ const products: SeedProduct[] = [
   {
     id: "p-ginger",
     sku: "VEG-012",
+    barcode: "4800000000112",
     name: "Ginger",
     category: "Aromatics",
     unit: "kg",
@@ -466,13 +479,14 @@ export function seedDatabase(): SeedSummary {
 
   const insertProduct = db.prepare(
     `INSERT INTO products
-     (id, sku, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+     (id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
   );
   for (const product of products) {
     insertProduct.run(
       product.id,
       product.sku,
+      product.barcode,
       product.name,
       product.category,
       product.unit,

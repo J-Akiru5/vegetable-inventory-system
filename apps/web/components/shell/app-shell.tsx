@@ -10,6 +10,7 @@ import {
   ScrollText,
   Search,
   Settings,
+  ShoppingBasket,
   Truck,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,6 +36,7 @@ const LEDGER_NAV: NavItem[] = [
 ];
 
 const STALL_NAV: NavItem[] = [
+  { href: "/reorder", label: "Reorder", icon: ShoppingBasket },
   { href: "/suppliers", label: "Suppliers", icon: Truck },
   { href: "/reports", label: "Reports", icon: ChartColumn },
 ];
@@ -43,6 +45,7 @@ const SECTION_LABELS: { prefix: string; label: string }[] = [
   { prefix: "/inventory", label: "Stock" },
   { prefix: "/receive", label: "Receive" },
   { prefix: "/movements", label: "Movements" },
+  { prefix: "/reorder", label: "Reorder" },
   { prefix: "/suppliers", label: "Suppliers" },
   { prefix: "/reports", label: "Reports" },
   { prefix: "/settings", label: "Settings" },
@@ -80,7 +83,7 @@ function GlobalSearch() {
           type="search"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Search stock or SKU…"
+          placeholder="Search stock, SKU or barcode…"
           aria-label="Search stock"
           className="h-8 w-56 rounded-sm border border-line bg-raised pl-8 pr-2 text-[12px] text-ink placeholder:text-ink-soft/80 focus:border-leaf focus:outline-none"
         />

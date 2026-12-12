@@ -12,6 +12,7 @@ export const loginSchema = z.object({
 
 export const productCreateSchema = z.object({
   sku: z.string().trim().min(1, "SKU is required"),
+  barcode: z.string().trim().max(32).optional(),
   name: z.string().trim().min(1, "Name is required"),
   category: z.string().trim().min(1, "Category is required"),
   unit: unitSchema,

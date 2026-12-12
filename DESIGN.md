@@ -34,9 +34,9 @@ Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. 
 
 ## Typography
 
-- Display: **Fraunces** (600, optical size), used for page titles and the single big number per view.
-- UI: **Manrope** (400/500/600/700), used for body, labels, navigation.
+- Display + UI: **Inter** (400/500/600/700), used for page titles, body, labels and navigation.
 - Data: **IBM Plex Mono** (400/500), used for quantities, money, dates, SKUs, and table numbers.
+- Headings use Inter with tight tracking and weight, not a second display family.
 - Body measure: 62–72 characters. Heading sizes: `clamp(28px, 4vw, 42px)` for page titles; 13–15px UI text.
 
 ## Layout

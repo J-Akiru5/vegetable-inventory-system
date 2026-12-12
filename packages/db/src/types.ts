@@ -5,6 +5,7 @@ export type StockStatus = "ok" | "low" | "out";
 export interface Product {
   id: string;
   sku: string;
+  barcode: string | null;
   name: string;
   category: string;
   unit: Unit;
@@ -64,6 +65,7 @@ export interface Supplier {
 
 export interface ProductInput {
   sku: string;
+  barcode?: string;
   name: string;
   category: string;
   unit: Unit;

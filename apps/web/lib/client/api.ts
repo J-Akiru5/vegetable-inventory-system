@@ -7,6 +7,7 @@ import type {
   MovementInput,
   MovementResponse,
   MovementsResponse,
+  Product,
   ProductDetailResponse,
   ProductsResponse,
   ReportsData,
@@ -15,6 +16,18 @@ import type {
   SuppliersResponse,
   SyncResponse,
 } from "./types";
+
+export interface ProductDraft {
+  sku: string;
+  barcode?: string;
+  name: string;
+  category: string;
+  unit: Product["unit"];
+  reorderPointMilli?: number;
+  shelfLifeDays?: number;
+  defaultCostCentavos?: number;
+  isActive?: boolean;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -104,6 +117,18 @@ export const api = {
 
   product: (id: string) =>
     request<ProductDetailResponse>(`/api/products/${encodeURIComponent(id)}`),
+
+  createProduct: (input: ProductDraft) =>
+    request<{ product: Product }>("/api/products", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  updateProduct: (id: string, patch: Partial<ProductDraft>) =>
+    request<{ product: Product }>(`/api/products/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
 
   suppliers: () => request<SuppliersResponse>("/api/suppliers"),
 

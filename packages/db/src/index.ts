@@ -163,6 +163,7 @@ function mapProduct(row: Record<string, unknown>): Product {
   return {
     id: String(row.id),
     sku: String(row.sku),
+    barcode: text(row.barcode),
     name: String(row.name),
     category: String(row.category),
     unit: String(row.unit) as Unit,
@@ -241,10 +242,12 @@ export function listProducts(filter: ProductFilter = {}): Product[] {
   const clauses: string[] = ["is_active = 1"];
   const params: Array<string | number> = [];
   if (filter.q?.trim()) {
-    clauses.push("(lower(name) LIKE lower(?) ESCAPE '\\' OR lower(sku) LIKE lower(?) ESCAPE '\\')");
+    clauses.push(
+      "(lower(name) LIKE lower(?) ESCAPE '\\' OR lower(sku) LIKE lower(?) ESCAPE '\\' OR lower(coalesce(barcode, '')) LIKE lower(?) ESCAPE '\\')",
+    );
     const escaped = filter.q.trim().replace(/[\\%_]/g, (char) => `\\${char}`);
     const like = `%${escaped}%`;
-    params.push(like, like);
+    params.push(like, like, like);
   }
   if (filter.category && filter.category !== "all") {
     clauses.push("category = ?");
@@ -303,18 +306,20 @@ export function createProduct(input: ProductInput): Product {
   );
   const shelfLifeDays = optionalInteger(input.shelfLifeDays, "shelfLifeDays", 7);
   const defaultCostCentavos = optionalInteger(input.defaultCostCentavos, "defaultCostCentavos", 0);
+  const barcode = input.barcode?.trim() || null;
   const id = randomUUID();
   const at = nowIso();
   try {
     getDb()
       .prepare(
         `INSERT INTO products
-         (id, sku, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+         (id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       )
       .run(
         id,
         sku,
+        barcode,
         name,
         category,
         input.unit,
@@ -325,6 +330,9 @@ export function createProduct(input: ProductInput): Product {
         at,
       );
   } catch (error) {
+    if (String(error).includes("products.barcode")) {
+      throw new AppError("conflict", "Barcode already exists", 409);
+    }
     if (String(error).includes("UNIQUE")) {
       throw new AppError("conflict", "SKU already exists", 409);
     }
@@ -336,8 +344,8 @@ export function createProduct(input: ProductInput): Product {
 export function updateProduct(id: string, patch: ProductPatch): Product {
   getProductSummary(id);
   const fields: string[] = [];
-  const values: Array<string | number> = [];
-  const add = (column: string, value: string | number) => {
+  const values: Array<string | number | null> = [];
+  const add = (column: string, value: string | number | null) => {
     fields.push(`${column} = ?`);
     values.push(value);
   };
@@ -345,6 +353,9 @@ export function updateProduct(id: string, patch: ProductPatch): Product {
     const sku = patch.sku.trim();
     if (!sku) throw new AppError("invalid_input", "SKU is required");
     add("sku", sku);
+  }
+  if (patch.barcode !== undefined) {
+    add("barcode", patch.barcode?.trim() || null);
   }
   if (patch.name !== undefined) {
     const name = patch.name.trim();
@@ -383,6 +394,9 @@ export function updateProduct(id: string, patch: ProductPatch): Product {
       .prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`)
       .run(...values);
   } catch (error) {
+    if (String(error).includes("products.barcode")) {
+      throw new AppError("conflict", "Barcode already exists", 409);
+    }
     if (String(error).includes("UNIQUE")) {
       throw new AppError("conflict", "SKU already exists", 409);
     }

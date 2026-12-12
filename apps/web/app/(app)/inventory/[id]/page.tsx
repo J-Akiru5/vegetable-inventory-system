@@ -1,12 +1,20 @@
 "use client";
 
 import { Button, StockBar } from "@vis/ui";
-import { ChevronLeft, ClipboardList, PackageOpen, SlidersHorizontal, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ClipboardList,
+  PackageOpen,
+  Pencil,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { MovementRow } from "@/components/data/movement-row";
 import { type MovementMode, MovementSheet } from "@/components/data/movement-sheet";
+import { ProductSheet } from "@/components/data/product-sheet";
 import { StatusBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, PageSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
@@ -52,6 +60,7 @@ export default function ProductDetailPage() {
     open: false,
     mode: "issue",
   });
+  const [editOpen, setEditOpen] = useState(false);
 
   const currency = sync.catalog?.settings.currency ?? "PHP";
   const catalogProduct = sync.catalog?.products.find((entry) => entry.id === id) ?? null;
@@ -106,6 +115,10 @@ export default function ProductDetailPage() {
             description="Stock is the sum of the ledger, never an edited number. Oldest-expiring lots are listed first."
             actions={
               <>
+                <Button variant="ghost" onClick={() => setEditOpen(true)}>
+                  <Pencil size={15} strokeWidth={1.8} />
+                  Edit
+                </Button>
                 <Button variant="secondary" onClick={() => openSheet("issue")}>
                   <ClipboardList size={15} strokeWidth={1.8} />
                   Issue
@@ -120,6 +133,22 @@ export default function ProductDetailPage() {
                 </Button>
               </>
             }
+          />
+
+          <ProductSheet
+            open={editOpen}
+            product={product}
+            categories={Array.from(
+              new Set([
+                product.category,
+                ...(sync.catalog?.products ?? []).map((entry) => entry.category),
+              ]),
+            ).sort()}
+            onClose={() => setEditOpen(false)}
+            onSaved={() => {
+              void resource.refresh();
+              void sync.refreshCatalog();
+            }}
           />
 
           {usingCatalog ? (
@@ -164,6 +193,9 @@ export default function ProductDetailPage() {
                   </Fact>
                   <Fact label="Shelf life">
                     {product.shelfLifeDays > 0 ? `${product.shelfLifeDays} days` : "Not set"}
+                  </Fact>
+                  <Fact label="Barcode">
+                    <span className="num">{product.barcode ?? "—"}</span>
                   </Fact>
                   <Fact label="Default cost">
                     <span className="num">

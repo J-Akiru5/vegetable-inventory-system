@@ -27,6 +27,7 @@
   --beet-rgb: 140 59 87;
   --sky-rgb: 191 216 210;
   --muted-rgb: 111 122 111;
+  --font-display: var(--font-sans);
 }
 
 * {

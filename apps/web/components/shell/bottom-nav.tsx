@@ -33,7 +33,7 @@ const ITEMS: MobileItem[] = [
     label: "More",
     icon: Ellipsis,
     fillOnActive: true,
-    alsoActiveFor: ["/suppliers", "/reports", "/settings"],
+    alsoActiveFor: ["/reorder", "/suppliers", "/reports", "/settings"],
   },
 ];
 

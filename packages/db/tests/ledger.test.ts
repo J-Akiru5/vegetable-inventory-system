@@ -16,8 +16,10 @@ const {
   getDb,
   getProduct,
   getReports,
+  listProducts,
   resetDatabase,
   syncMovements,
+  updateProduct,
   updateSettings,
 } = await import("../src/index");
 
@@ -700,5 +702,34 @@ describe("settings validation", () => {
     expect(settings.storeName).toBe("Test Stall");
     expect(settings.currency).toBe("PHP");
     expect(settings.expiryWarningDays).toBe("5");
+  });
+});
+
+describe("catalog barcode", () => {
+  it("creates, finds, updates and protects a unique barcode", () => {
+    const product = createProduct({
+      sku: "VEG-BAR-1",
+      barcode: "4800000000901",
+      name: "Barcode test",
+      category: "Test category",
+      unit: "kg",
+      reorderPointMilli: 1000,
+    });
+    expect(product.barcode).toBe("4800000000901");
+    expect(listProducts({ q: "4800000000901" }).map((entry) => entry.id)).toContain(product.id);
+
+    expect(() =>
+      createProduct({
+        sku: "VEG-BAR-2",
+        barcode: "4800000000901",
+        name: "Duplicate barcode",
+        category: "Test category",
+        unit: "kg",
+      }),
+    ).toThrow(AppError);
+
+    const updated = updateProduct(product.id, { barcode: "4800000000902" });
+    expect(updated.barcode).toBe("4800000000902");
+    expect(listProducts({ q: "4800000000902" }).map((entry) => entry.id)).toContain(product.id);
   });
 });

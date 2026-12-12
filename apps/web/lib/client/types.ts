@@ -9,6 +9,7 @@ export type AdjustDirection = "in" | "out";
 export interface Product {
   id: string;
   sku: string;
+  barcode: string | null;
   name: string;
   category: string;
   unit: Unit;

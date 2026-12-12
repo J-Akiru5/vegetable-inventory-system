@@ -15,6 +15,7 @@ const routes = [
   ["receive", "/receive"],
   ["movements", "/movements"],
   ["suppliers", "/suppliers"],
+  ["reorder", "/reorder"],
   ["reports", "/reports"],
   ["settings", "/settings"],
   ["more", "/more"],

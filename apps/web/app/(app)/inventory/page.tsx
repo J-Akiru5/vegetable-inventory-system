@@ -1,15 +1,17 @@
 "use client";
 
 import { Button, cn, EmptyState, Select } from "@vis/ui";
-import { ChevronDown, PackageOpen, Plus, Search, X } from "lucide-react";
+import { ArrowDownToLine, ChevronDown, Download, PackageOpen, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProductRow } from "@/components/data/product-row";
+import { ProductSheet } from "@/components/data/product-sheet";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader } from "@/components/ui/page-header";
 import { api } from "@/lib/client/api";
-import { formatMoney } from "@/lib/client/format";
+import { downloadCsv } from "@/lib/client/csv";
+import { formatMoney, formatQty } from "@/lib/client/format";
 import type { Product, ProductsResponse } from "@/lib/client/types";
 import { useResource } from "@/lib/client/use-resource";
 import { useSync } from "@/lib/offline/sync";
@@ -30,6 +32,10 @@ export default function InventoryPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [productSheet, setProductSheet] = useState<{ open: boolean; product: Product | null }>({
+    open: false,
+    product: null,
+  });
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -50,7 +56,8 @@ export default function InventoryPage() {
     if (
       query &&
       !product.name.toLowerCase().includes(query) &&
-      !product.sku.toLowerCase().includes(query)
+      !product.sku.toLowerCase().includes(query) &&
+      !(product.barcode ?? "").toLowerCase().includes(query)
     ) {
       return false;
     }
@@ -68,6 +75,36 @@ export default function InventoryPage() {
     setStatus("all");
   }
 
+  function exportCsv() {
+    downloadCsv(
+      `inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        "Name",
+        "SKU",
+        "Barcode",
+        "Category",
+        "Unit",
+        "Stock",
+        "Stock (milli)",
+        "Reorder point",
+        "Value (PHP)",
+        "Status",
+      ],
+      filtered.map((product) => [
+        product.name,
+        product.sku,
+        product.barcode,
+        product.category,
+        product.unit,
+        formatQty(product.stockMilli, product.unit, { withUnit: false }),
+        product.stockMilli,
+        formatQty(product.reorderPointMilli, product.unit, { withUnit: false }),
+        (product.valueCentavos / 100).toFixed(2),
+        product.status,
+      ]),
+    );
+  }
+
   return (
     <PageEnter>
       <PageHeader
@@ -79,13 +116,33 @@ export default function InventoryPage() {
             : "Every product, its lots and its last known stock."
         }
         actions={
-          <Link href="/receive">
-            <Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setProductSheet({ open: true, product: null })}
+            >
               <Plus size={15} strokeWidth={2} />
-              Receive stock
+              Add product
             </Button>
-          </Link>
+            <Link href="/receive">
+              <Button>
+                <ArrowDownToLine size={15} strokeWidth={1.9} />
+                Receive stock
+              </Button>
+            </Link>
+          </>
         }
+      />
+
+      <ProductSheet
+        open={productSheet.open}
+        product={productSheet.product}
+        categories={categories}
+        onClose={() => setProductSheet({ open: false, product: null })}
+        onSaved={() => {
+          void resource.refresh();
+          void sync.refreshCatalog();
+        }}
       />
 
       {fromCatalog ? (
@@ -106,7 +163,7 @@ export default function InventoryPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name or SKU"
+            placeholder="Search name, SKU or barcode"
             aria-label="Search inventory"
             className="h-10 w-full rounded border border-line bg-raised pl-9 pr-8 text-sm text-ink placeholder:text-ink-soft/75 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
           />
@@ -167,6 +224,10 @@ export default function InventoryPage() {
               Clear
             </Button>
           ) : null}
+          <Button variant="ghost" size="sm" onClick={exportCsv} className="ml-auto">
+            <Download size={14} strokeWidth={1.8} />
+            Export CSV
+          </Button>
         </div>
       </div>
 

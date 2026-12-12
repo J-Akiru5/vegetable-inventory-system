@@ -189,9 +189,17 @@ export default function DashboardPage() {
                 eyebrow="Reorder"
                 title="Low stock"
                 action={
-                  <Link href="/inventory" className="text-leaf underline-offset-4 hover:underline">
-                    All stock
-                  </Link>
+                  <span className="flex items-center gap-3">
+                    <Link href="/reorder" className="text-leaf underline-offset-4 hover:underline">
+                      Plan reorder
+                    </Link>
+                    <Link
+                      href="/inventory"
+                      className="text-leaf underline-offset-4 hover:underline"
+                    >
+                      All stock
+                    </Link>
+                  </span>
                 }
               >
                 {data.lowStock.length === 0 ? (

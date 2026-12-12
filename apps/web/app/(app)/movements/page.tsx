@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, cn, EmptyState, Select } from "@vis/ui";
-import { ChevronDown, CloudOff, ScrollText, TriangleAlert } from "lucide-react";
+import { ChevronDown, CloudOff, Download, ScrollText, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { MovementFlowChart } from "@/components/data/movement-flow-chart";
 import { MovementRow } from "@/components/data/movement-row";
@@ -10,6 +10,7 @@ import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader } from "@/components/ui/page-header";
 import { api } from "@/lib/client/api";
+import { downloadCsv } from "@/lib/client/csv";
 import { formatDateTime, formatQty } from "@/lib/client/format";
 import type { MovementsResponse, MovementType, Unit } from "@/lib/client/types";
 import { useResource } from "@/lib/client/use-resource";
@@ -117,6 +118,38 @@ export default function MovementsPage() {
     setPeriod(30);
   }
 
+  function exportCsv() {
+    downloadCsv(
+      `movements-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        "Occurred at",
+        "Type",
+        "Product",
+        "Quantity",
+        "Unit",
+        "Reason",
+        "Note",
+        "Reference",
+        "User",
+        "Idempotency key",
+      ],
+      movements.map((movement) => [
+        movement.occurredAt,
+        movement.type,
+        movement.productName,
+        formatQty(movement.quantityMilli, unitById.get(movement.productId) ?? "piece", {
+          withUnit: false,
+        }),
+        unitById.get(movement.productId) ?? "piece",
+        movement.reason,
+        movement.note,
+        movement.reference,
+        movement.createdBy,
+        movement.idempotencyKey,
+      ]),
+    );
+  }
+
   return (
     <PageEnter>
       <PageHeader
@@ -196,8 +229,12 @@ export default function MovementsPage() {
             </button>
           ))}
         </fieldset>
+        <Button variant="ghost" size="sm" onClick={exportCsv} className="ml-auto">
+          <Download size={14} strokeWidth={1.8} />
+          Export CSV
+        </Button>
         {resource.data ? (
-          <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
             {movements.length} shown
           </span>
         ) : null}

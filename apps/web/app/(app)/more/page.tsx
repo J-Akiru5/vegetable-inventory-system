@@ -8,6 +8,7 @@ import {
   RefreshCw,
   ScrollText,
   Settings,
+  ShoppingBasket,
   Smartphone,
   Truck,
   Wifi,
@@ -23,6 +24,12 @@ import type { Unit } from "@/lib/client/types";
 import { useSync } from "@/lib/offline/sync";
 
 const LINKS = [
+  {
+    href: "/reorder",
+    label: "Reorder",
+    description: "Suggested purchase list for low stock",
+    icon: ShoppingBasket,
+  },
   {
     href: "/suppliers",
     label: "Suppliers",

@@ -8,6 +8,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS products (
   id                    TEXT PRIMARY KEY,
   sku                   TEXT NOT NULL UNIQUE CHECK (length(trim(sku)) > 0),
+  barcode               TEXT UNIQUE CHECK (barcode IS NULL OR length(trim(barcode)) > 0),
   name                  TEXT NOT NULL CHECK (length(trim(name)) > 0),
   category              TEXT NOT NULL CHECK (length(trim(category)) > 0),
   unit                  TEXT NOT NULL CHECK (unit IN ('kg', 'g', 'piece', 'crate', 'bunch')),
@@ -124,6 +125,7 @@ CREATE VIEW v_product_stock AS
 SELECT
   p.id,
   p.sku,
+  p.barcode,
   p.name,
   p.category,
   p.unit,
