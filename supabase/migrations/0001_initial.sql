@@ -255,7 +255,7 @@ left join (
     v.org_id,
     v.product_id,
     sum(v.stock_milli) as stock_milli,
-    cast((sum(v.stock_milli * v.unit_cost_centavos) + 500) / 1000 as integer) as value_centavos,
+    floor((sum(v.stock_milli * v.unit_cost_centavos) + 500) / 1000)::integer as value_centavos,
     sum(case when v.stock_milli > 0 then 1 else 0 end) as lot_count,
     min(case when v.stock_milli > 0 then v.expires_at end) as nearest_expiry
   from public.v_lot_stock v

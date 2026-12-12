@@ -1,6 +1,6 @@
 # Supabase migration
 
-Status: **schema applied to the development Supabase project; application code still runs on SQLite.**
+Status: **schema, auth users, RLS and data migration verified in the development Supabase project; application code still runs on SQLite.**
 
 ## Target
 
@@ -22,8 +22,18 @@ Status: **schema applied to the development Supabase project; application code s
 - append-only movement triggers, lot/product consistency, and no-overdraw checks
 - RLS on every public table with `is_org_member`, `has_org_role` and `is_platform_admin` helpers
 
-The development project currently has the schema and zero auth users. No application data has been
-migrated yet.
+## Migration result (development project)
+
+- 6 auth users: the five legacy accounts plus the trial viewer `anndmatiling@gmail.com`.
+- Legacy data migrated: 2 organizations, 6 profiles (5 legacy + trial), 9 memberships, 16 products,
+  4 suppliers, 18 lots, 48 movements, 8 settings, 124 audit rows, 0 AI providers.
+- RLS verified with the trial viewer's Supabase access token: 1 organization, 12 of 16 products,
+  38 of 48 movements, 5 Jaro memberships and only her own profile. Tagum data is not visible.
+- Stock projection matches SQLite exactly: `114600` thousandths and `731055` centavos.
+- The trial password is stored only in the local temp credentials file and is not committed.
+
+The application still uses SQLite and PIN login. The Supabase data is ready, but the app cannot use it
+until the async repository/auth refactor is complete.
 
 ## Decisions
 
