@@ -148,7 +148,7 @@ export default function SettingsPage() {
 
   async function clearCache() {
     await sync.clearLocalCache();
-    setExportMessage("Cached catalog cleared. Queued movements were kept.");
+    setExportMessage(t("settings.cacheCleared"));
   }
 
   async function changePin(event: React.FormEvent) {
@@ -200,7 +200,7 @@ export default function SettingsPage() {
 
       {!sync.online ? (
         <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
-          Offline — settings can be read from cache but need the local server to save.
+          {t("settings.offlineBody")}
         </p>
       ) : null}
 
@@ -272,9 +272,7 @@ export default function SettingsPage() {
                     onChange={(event) => setExpiryDays(event.target.value.replace(/\D/g, ""))}
                     className="num max-w-[140px]"
                   />
-                  <p className="mt-1 text-[11px] text-ink-soft">
-                    Lots expiring inside this window appear on the dashboard.
-                  </p>
+                  <p className="mt-1 text-[11px] text-ink-soft">{t("settings.expiryBody")}</p>
                 </div>
                 <div>
                   <Label htmlFor="settings-lowstock" hint={t("common.optional")}>
@@ -288,9 +286,7 @@ export default function SettingsPage() {
                     placeholder="0"
                     className="num max-w-[140px]"
                   />
-                  <p className="mt-1 text-[11px] text-ink-soft">
-                    Used for products without their own reorder point. Same unit as the product.
-                  </p>
+                  <p className="mt-1 text-[11px] text-ink-soft">{t("settings.lowStockBody")}</p>
                 </div>
               </div>
 
@@ -445,7 +441,7 @@ export default function SettingsPage() {
                   disabled={exporting || !sync.online}
                 >
                   <Download size={15} />
-                  {exporting ? "Preparing…" : "Export JSON"}
+                  {exporting ? t("settings.preparing") : t("settings.exportJson")}
                 </Button>
                 <Button variant="secondary" onClick={() => void clearCache()}>
                   <Database size={15} />
@@ -454,9 +450,7 @@ export default function SettingsPage() {
               </div>
               {exportMessage ? <p className="text-[12px] text-leaf">{exportMessage}</p> : null}
               <p className="max-w-[62ch] text-[11.5px] leading-relaxed text-ink-soft">
-                Export bundles the catalog, the latest 500 movements and a 90-day report. The
-                offline cache keeps the catalog, dashboard and suppliers available without a
-                connection; queued movements are never deleted by clearing it.
+                {t("settings.exportBody")}
               </p>
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
                 {t("settings.lastCatalogSync")} {relativeTime(sync.lastCatalogSync)}

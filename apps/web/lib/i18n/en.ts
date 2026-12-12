@@ -22,10 +22,14 @@ export const en = {
   "more.description": "Assistant, sync, suppliers, reports and the stall rules.",
   "more.organization": "Organization",
   "more.connection": "Connection",
+  "more.sync": "Sync",
   "more.shortcuts": "Shortcuts",
   "more.goTo": "Go to",
   "more.conflicts": "Conflicts",
   "more.pwa": "Install on the stall phone",
+  "more.activeOrg": "Active organization",
+  "more.pwaBody":
+    "Add Vegetable Inventory to the home screen from the browser menu. It opens without a browser chrome, shows the last cached stock offline, and queues movements until the signal returns.",
   "more.descAssistant": "Ask about stock, expiry, waste and value",
   "more.descReorder": "Suggested purchase list for low stock",
   "more.descSuppliers": "Farms and market stalls behind the lots",
@@ -304,6 +308,14 @@ export const en = {
   "settings.signingOut": "Signing out-",
   "settings.versionBody":
     "Version 0.2.0. Everything runs on this machine: SQLite for the ledger, IndexedDB for the offline cache and outbox. No cloud account, no external sync.",
+  "settings.offlineBody":
+    "Offline - settings can be read from cache but need the local server to save.",
+  "settings.expiryBody": "Lots expiring inside this window appear on the dashboard.",
+  "settings.lowStockBody":
+    "Used for products without their own reorder point. Same unit as the product.",
+  "settings.exportBody":
+    "Export bundles the catalog, the latest 500 movements and a 90-day report. The offline cache keeps the catalog, dashboard and suppliers available without a connection; queued movements are never deleted by clearing it.",
+  "settings.cacheCleared": "Cached catalog cleared. Queued movements were kept.",
   "settings.storeName": "Store name",
   "settings.currency": "Currency",
   "settings.expiry": "Expiry warning",
@@ -313,7 +325,6 @@ export const en = {
   "settings.save": "Save settings",
   "settings.saved": "Settings saved.",
   "settings.export": "Export all data",
-  "settings.exportBody": "Download a JSON snapshot of the catalog, movements and reports.",
   "settings.exportAction": "Download JSON",
   "settings.exported": "Export downloaded.",
   "settings.logout": "Log out",
@@ -390,6 +401,7 @@ export const en = {
   "members.you": "You",
   "members.lastLogin": "Last login",
   "members.empty": "No members yet.",
+  "members.formRequired": "Name, username and a 4–8 digit PIN are required.",
   "members.permissions": "Permissions",
   "members.resetPin": "Reset PIN",
   "members.pinPrompt": "New PIN (4–8 digits)",

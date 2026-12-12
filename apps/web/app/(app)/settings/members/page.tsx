@@ -101,7 +101,7 @@ export default function MembersPage() {
     event.preventDefault();
     setFormError("");
     if (!form.name.trim() || !form.username.trim() || !/^\d{4,8}$/.test(form.pin)) {
-      setFormError("Name, username and a 4–8 digit PIN are required.");
+      setFormError(t("members.formRequired"));
       return;
     }
     setSaving(true);

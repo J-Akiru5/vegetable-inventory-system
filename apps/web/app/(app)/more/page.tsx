@@ -118,7 +118,7 @@ export default function MorePage() {
             >
               <label className="block">
                 <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-                  Active organization
+                  {t("more.activeOrg")}
                 </span>
                 <select
                   value={session.org?.id ?? ""}
@@ -142,7 +142,7 @@ export default function MorePage() {
             </Section>
           ) : null}
 
-          <Section eyebrow={t("more.connection")} title="Sync">
+          <Section eyebrow={t("more.connection")} title={t("more.sync")}>
             <div className="border border-line bg-raised px-4 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
@@ -309,9 +309,7 @@ export default function MorePage() {
             <div className="flex items-start gap-3 border border-line bg-raised px-4 py-4">
               <Smartphone size={18} className="mt-0.5 shrink-0 text-leaf" />
               <p className="max-w-[46ch] text-[12px] leading-relaxed text-ink-soft">
-                Add Vegetable Inventory to the home screen from the browser menu. It opens without
-                browser chrome, shows the last cached stock offline, and queues movements until the
-                signal returns.
+                {t("more.pwaBody")}
               </p>
             </div>
           </Section>
