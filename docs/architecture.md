@@ -49,9 +49,11 @@ offline provider remounts when the active organization changes.
 ## Assistant
 
 The assistant proxy lives in `apps/web/lib/ai`. It resolves organization provider rows first, then platform
-rows, decrypts the configured key server-side, and calls the adapter. If no key is usable or every provider
-fails, it answers from the current organization's dashboard/report data with a deterministic local formatter.
-The browser receives only the reply and provider label, never the key.
+rows, decrypts the configured key server-side, and calls the adapter. Keys must be stored through the console;
+environment-variable fallback is deliberately disabled so a tenant-supplied base URL cannot exfiltrate server
+secrets. Public base URLs must use HTTPS, with plain HTTP reserved for localhost/private gateways. If no key is
+usable or every provider fails, the assistant answers from the current organization's dashboard/report data
+with a deterministic local formatter. The browser receives only the reply and provider label, never the key.
 
 ## Stock
 
