@@ -52,3 +52,5 @@
 - Catalog increment (issue #13, develop 8f7a15a): Inter font, product barcode/create/edit, barcode search, reorder worklist, CSV exports. 18 DB tests. Live QA passed.
 
 - 2026-12-12: v0.2.0 platform increment. Added multitenancy, RBAC, username/PIN sessions with DB revalidation, super-admin portal, AI assistant with encrypted provider keys and local fallback, light/dark/system themes, and EN/TL/HIL localization. Two demo organizations and five demo accounts seeded. Tenant-scoped offline cache/outbox. Legacy v0.1.0 migration verified in a temporary database. Tests: 25 DB + 28 API; typecheck, lint and build pass; dark/HIL, light/EN super-admin and mobile/TL captures in docs/qa.
+
+- 2026-12-12: v0.2.0 integration verified on develop 89d4e29. CI run 48964157090 succeeded (migrate/seed, lint, typecheck, 25 DB + 29 API tests, release check, build).
