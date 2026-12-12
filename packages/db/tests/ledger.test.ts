@@ -494,6 +494,17 @@ describe("movement validation", () => {
         },
       },
       {
+        name: "adjust without a direction",
+        input: {
+          type: "adjust",
+          productId: product.id,
+          lotId,
+          quantityMilli: 100,
+          reason: "count correction",
+          idempotencyKey: "invalid-adjust-no-direction",
+        },
+      },
+      {
         name: "receive without a lot",
         input: {
           type: "receive",

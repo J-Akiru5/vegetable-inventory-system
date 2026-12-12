@@ -14,7 +14,13 @@ export interface SessionPayload {
 }
 
 function secret(): string {
-  return process.env.APP_SECRET ?? "dev-only-change-this-secret";
+  const value = process.env.APP_SECRET?.trim();
+  if (!value || value === "dev-only-change-this-secret") {
+    throw new Error(
+      "APP_SECRET is not set to a private value. Run `pnpm setup` and restart the app.",
+    );
+  }
+  return value;
 }
 
 function toBase64Url(bytes: Uint8Array): string {

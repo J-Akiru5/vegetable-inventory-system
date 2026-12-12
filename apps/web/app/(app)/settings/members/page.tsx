@@ -11,10 +11,23 @@ import { PageEnter } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
 import { api, describeError } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/client/format";
-import type { Member, MemberRole } from "@/lib/client/types";
+import type { Member, MemberPermissionState, MemberRole, Permission } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
 
 const ROLES: MemberRole[] = ["owner", "admin", "manager", "staff", "viewer"];
+const PERMISSIONS: Permission[] = [
+  "view_dashboard",
+  "view_inventory",
+  "view_movements",
+  "view_reports",
+  "record_movements",
+  "manage_catalog",
+  "manage_suppliers",
+  "manage_settings",
+  "manage_members",
+  "manage_ai",
+  "use_ai",
+];
 
 export default function MembersPage() {
   const { session, can, refresh: refreshAuth } = useAuth();
@@ -33,6 +46,9 @@ export default function MembersPage() {
   });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [permissionsFor, setPermissionsFor] = useState<string | null>(null);
+  const [permissionState, setPermissionState] = useState<MemberPermissionState | null>(null);
+  const [permissionBusy, setPermissionBusy] = useState("");
 
   const load = useCallback(async () => {
     setError("");
@@ -105,6 +121,56 @@ export default function MembersPage() {
       setFormError(describeError(caught));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function openPermissions(member: Member) {
+    if (permissionsFor === member.userId) {
+      setPermissionsFor(null);
+      setPermissionState(null);
+      return;
+    }
+    setPermissionsFor(member.userId);
+    setPermissionState(null);
+    setError("");
+    try {
+      const response = await api.memberPermissions(member.userId);
+      setPermissionState(response.permissions);
+    } catch (caught) {
+      setError(describeError(caught));
+      setPermissionsFor(null);
+    }
+  }
+
+  async function changePermission(member: Member, permission: Permission, checked: boolean) {
+    if (!permissionState) return;
+    const isDefault = permissionState.defaults.includes(permission);
+    const state = checked ? (isDefault ? "default" : "grant") : isDefault ? "revoke" : "default";
+    setPermissionBusy(permission);
+    setError("");
+    setNotice("");
+    try {
+      const response = await api.setMemberPermission(member.userId, permission, state);
+      setPermissionState(response.permissions);
+      if (member.userId === session?.user.id) await refreshAuth();
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setPermissionBusy("");
+    }
+  }
+
+  async function resetPermission(member: Member, permission: Permission) {
+    setPermissionBusy(permission);
+    setError("");
+    try {
+      const response = await api.setMemberPermission(member.userId, permission, "default");
+      setPermissionState(response.permissions);
+      if (member.userId === session?.user.id) await refreshAuth();
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setPermissionBusy("");
     }
   }
 
@@ -227,7 +293,10 @@ export default function MembersPage() {
         </div>
       ) : null}
       {notice ? (
-        <p className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf">
+        <p
+          role="status"
+          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf"
+        >
           {notice}
         </p>
       ) : null}
@@ -237,69 +306,130 @@ export default function MembersPage() {
         {members?.map((member) => {
           const self = member.userId === session?.user.id;
           return (
-            <div
-              key={member.membershipId}
-              className="grid gap-3 border-b border-line/70 py-4 last:border-0 sm:grid-cols-[1.4fr_0.8fr_0.8fr_auto] sm:items-center"
-            >
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
-                  {member.name}
-                  {self ? (
-                    <span className="rounded-sm bg-leaf/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-leaf">
-                      {t("common.you")}
-                    </span>
-                  ) : null}
-                  {member.role === "owner" ? (
-                    <ShieldCheck size={13} className="text-leaf" aria-label="Owner" />
-                  ) : null}
-                </p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">
-                  <span className="font-mono">@{member.username}</span>
-                  {member.email ? (
-                    <span className="inline-flex items-center gap-1">
-                      <Mail size={11} />
-                      {member.email}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-muted">
-                  <Clock size={11} />
-                  {member.lastLoginAt
-                    ? `${t("members.lastLogin")}: ${formatDateTime(member.lastLoginAt)}`
-                    : t("common.never")}
-                </p>
+            <div key={member.membershipId} className="border-b border-line/70 last:border-0">
+              <div className="grid gap-3 py-4 sm:grid-cols-[1.4fr_0.8fr_0.8fr_auto] sm:items-center">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+                    {member.name}
+                    {self ? (
+                      <span className="rounded-sm bg-leaf/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-leaf">
+                        {t("common.you")}
+                      </span>
+                    ) : null}
+                    {member.role === "owner" ? (
+                      <ShieldCheck size={13} className="text-leaf" aria-label="Owner" />
+                    ) : null}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">
+                    <span className="font-mono">@{member.username}</span>
+                    {member.email ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Mail size={11} />
+                        {member.email}
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-muted">
+                    <Clock size={11} />
+                    {member.lastLoginAt
+                      ? `${t("members.lastLogin")}: ${formatDateTime(member.lastLoginAt)}`
+                      : t("common.never")}
+                  </p>
+                </div>
+                <div>
+                  <Select
+                    id={`role-${member.userId}`}
+                    aria-label={`${t("members.role")} — ${member.name}`}
+                    value={member.role}
+                    disabled={self || busyUser === member.userId}
+                    onChange={(event) => void saveRole(member, event.target.value as MemberRole)}
+                    className="h-9"
+                  >
+                    {ROLES.map((role) => (
+                      <option key={role} value={role}>
+                        {t(`role.${role}` as MessageKey)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="text-[11px] text-muted">
+                  {member.isActive ? t("common.active") : t("common.inactive")}
+                </div>
+                <div className="flex flex-wrap gap-1 sm:justify-end">
+                  <Button variant="ghost" size="sm" onClick={() => void openPermissions(member)}>
+                    <ShieldCheck size={14} />
+                    {t("members.permissions")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={self || busyUser === member.userId}
+                    onClick={() => void remove(member)}
+                    title={t("members.remove")}
+                  >
+                    <Trash2 size={14} />
+                    <span className="sr-only">{t("members.remove")}</span>
+                  </Button>
+                </div>
               </div>
-              <div>
-                <Select
-                  id={`role-${member.userId}`}
-                  aria-label={`${t("members.role")} — ${member.name}`}
-                  value={member.role}
-                  disabled={busyUser === member.userId}
-                  onChange={(event) => void saveRole(member, event.target.value as MemberRole)}
-                  className="h-9"
-                >
-                  {ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {t(`role.${role}` as MessageKey)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="text-[11px] text-muted">
-                {member.isActive ? t("common.active") : t("common.inactive")}
-              </div>
-              <div className="sm:text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={self || busyUser === member.userId}
-                  onClick={() => void remove(member)}
-                  title={t("members.remove")}
-                >
-                  <Trash2 size={14} />
-                  <span className="sr-only">{t("members.remove")}</span>
-                </Button>
-              </div>
+              {permissionsFor === member.userId ? (
+                <div className="border-t border-line/70 bg-paper/60 px-3 py-3">
+                  <p className="text-[11.5px] leading-relaxed text-ink-soft">
+                    {t("members.permissionHint")}
+                  </p>
+                  {!permissionState ? (
+                    <p className="mt-2 text-[12px] text-muted">{t("common.loading")}</p>
+                  ) : (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {PERMISSIONS.map((permission) => {
+                        const override = permissionState.overrides.find(
+                          (entry) => entry.permission === permission,
+                        );
+                        const isDefault = permissionState.defaults.includes(permission);
+                        const checked = permissionState.effective.includes(permission);
+                        const label = t(`permission.${permission}` as MessageKey);
+                        return (
+                          <div
+                            key={permission}
+                            className="flex items-center justify-between gap-2 rounded border border-line/70 bg-raised px-2.5 py-2"
+                          >
+                            <label className="flex min-w-0 items-center gap-2 text-[12px] text-ink-soft">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={permissionBusy === permission}
+                                onChange={(event) =>
+                                  void changePermission(member, permission, event.target.checked)
+                                }
+                                className="h-4 w-4 shrink-0 accent-leaf"
+                              />
+                              <span className="truncate">{label}</span>
+                            </label>
+                            {override ? (
+                              <button
+                                type="button"
+                                onClick={() => void resetPermission(member, permission)}
+                                className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-muted underline-offset-2 hover:text-ink hover:underline"
+                                title={t("members.permissionReset")}
+                              >
+                                {t(
+                                  override.state === "grant"
+                                    ? "members.permissionGranted"
+                                    : "members.permissionRevoked",
+                                )}
+                              </button>
+                            ) : (
+                              <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-muted">
+                                {isDefault ? t("members.permissionDefault") : ""}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
           );
         })}

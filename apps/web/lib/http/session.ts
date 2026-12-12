@@ -65,7 +65,11 @@ export async function getAuthContext(request: Request): Promise<AuthContext | nu
   const payload = await verifySessionToken(readCookie(request, SESSION_COOKIE));
   if (!payload) return null;
   const context = getSessionContext(payload.sub, payload.org || null);
-  return context ? toAuthContext(context) : null;
+  if (!context) return null;
+  // A valid signature is not enough: a revoked membership with no platform
+  // authority has no active identity in this app.
+  if (!context.org && !context.platformAdmin) return null;
+  return toAuthContext(context);
 }
 
 export async function isAuthenticated(request: Request): Promise<boolean> {

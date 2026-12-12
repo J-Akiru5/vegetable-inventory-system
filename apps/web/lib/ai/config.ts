@@ -1,6 +1,7 @@
 import {
   type AiProviderConfig,
   type AiProviderKind,
+  AppError,
   deleteAiProviderConfig,
   getAiProviderConfig,
   getAiProviderSecretRow,
@@ -16,13 +17,10 @@ import {
   defaultModel,
 } from "./providers";
 
-const DEFAULT_ENV: Record<AiProviderKind, string> = {
-  openai: "OPENAI_API_KEY",
-  "openai-compatible": "OPENAI_COMPATIBLE_API_KEY",
-  gemini: "GEMINI_API_KEY",
-  anthropic: "ANTHROPIC_API_KEY",
-  "opencode-go": "OPENCODE_GO_API_KEY",
-};
+// Provider keys must be stored encrypted through the console. Environment
+// variables are deliberately not read here: a tenant administrator can set a
+// provider base URL, so reading arbitrary env names would let them exfiltrate
+// the session/AI master secrets.
 
 export interface ProviderLists {
   organization: AiProviderConfig[];
@@ -30,10 +28,65 @@ export interface ProviderLists {
   secretStorage: ReturnType<typeof secretStorageKind>;
 }
 
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host === "::1" || host.endsWith(".local")) return true;
+  if (/^127\./.test(host)) return true;
+  if (/^10\./.test(host)) return true;
+  if (/^192\.168\./.test(host)) return true;
+  const match = host.match(/^172\.(\d+)\./);
+  if (match) {
+    const second = Number(match[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+/**
+ * Public providers must use HTTPS. Plain HTTP is only accepted for a local or
+ * private-network gateway; cloud metadata/link-local addresses are rejected.
+ * This limits SSRF from a tenant-supplied provider URL.
+ */
+function assertSafeBaseUrl(baseUrl: string | null | undefined): void {
+  const value = baseUrl?.trim();
+  if (!value) return;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new AppError("invalid_input", "Base URL must be a valid URL");
+  }
+  if (url.username || url.password) {
+    throw new AppError("invalid_input", "Base URL must not contain credentials");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new AppError("invalid_input", "Base URL must use HTTPS");
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "169.254.169.254" ||
+    host.startsWith("169.254.") ||
+    host === "metadata.google.internal"
+  ) {
+    throw new AppError("invalid_input", "That host is not allowed for a provider");
+  }
+  if (url.protocol === "http:" && !isPrivateHost(host)) {
+    throw new AppError("invalid_input", "Public AI providers must use HTTPS");
+  }
+}
+
 export function listProvidersForScope(orgId: string): ProviderLists {
   return {
     organization: listAiProviderConfigs(orgId),
-    platform: listAiProviderConfigs(null),
+    // A tenant AI manager may know that a platform fallback exists, but not
+    // its model, base URL or key hint.
+    platform: listAiProviderConfigs(null).map((provider) => ({
+      ...provider,
+      baseUrl: null,
+      model: null,
+      apiKeyEnv: null,
+      keyLast4: null,
+    })),
     secretStorage: secretStorageKind(),
   };
 }
@@ -47,20 +100,25 @@ export function resolveRuntimeChain(orgId: string): AiRuntimeConfig[] {
   const rows = listAiRuntimeConfigs(orgId);
   const chain: AiRuntimeConfig[] = [];
   for (const row of rows) {
-    let apiKey = row.apiKeyCiphertext
+    const apiKey = row.apiKeyCiphertext
       ? decryptApiKey({
           provider: row.provider,
           ciphertext: row.apiKeyCiphertext,
           iv: row.apiKeyIv,
           tag: row.apiKeyTag,
           version: row.apiKeyVersion,
+          scope: row.orgId ?? "platform",
         })
       : null;
-    if (!apiKey) {
-      const envName = row.apiKeyEnv || DEFAULT_ENV[row.provider];
-      apiKey = process.env[envName]?.trim() || null;
-    }
     if (!apiKey) continue;
+    const baseUrl = row.baseUrl || defaultBaseUrl(row.provider);
+    if (!baseUrl) continue;
+    try {
+      assertSafeBaseUrl(baseUrl);
+    } catch {
+      console.warn(`[ai] refusing unsafe base URL for provider ${row.label}`);
+      continue;
+    }
     chain.push({
       id: row.id,
       source: row.orgId ? "organization" : "platform",
@@ -68,7 +126,7 @@ export function resolveRuntimeChain(orgId: string): AiRuntimeConfig[] {
       label: row.label,
       model: row.model || defaultModel(row.provider),
       apiKey,
-      baseUrl: row.baseUrl || defaultBaseUrl(row.provider),
+      baseUrl,
       params: row.params,
     });
   }
@@ -91,12 +149,32 @@ export function saveProvider(
     params?: Record<string, unknown>;
   },
 ): AiProviderConfig {
+  assertSafeBaseUrl(input.baseUrl);
+  return saveProviderUnchecked(orgId, input);
+}
+
+function saveProviderUnchecked(
+  orgId: string | null,
+  input: {
+    id?: string;
+    provider: AiProviderKind;
+    label?: string;
+    baseUrl?: string | null;
+    model?: string | null;
+    apiKeyEnv?: string | null;
+    apiKey?: string;
+    clearKey?: boolean;
+    enabled?: boolean;
+    priority?: number;
+    params?: Record<string, unknown>;
+  },
+): AiProviderConfig {
   const existing = input.id ? getAiProviderConfig(input.id, orgId) : undefined;
   if (input.id && !existing) {
-    throw new Error("AI provider not found");
+    throw new AppError("not_found", "AI provider not found", 404);
   }
   const key = input.apiKey?.trim()
-    ? encryptApiKey(input.provider, input.apiKey.trim())
+    ? encryptApiKey(input.provider, input.apiKey.trim(), orgId ?? "platform")
     : input.clearKey
       ? null
       : undefined;
@@ -128,20 +206,20 @@ export async function testProvider(
 ): Promise<{ ok: boolean; reply: string; provider: string; model: string }> {
   const row = getAiProviderSecretRow(id, orgId);
   if (!row) throw new Error("AI provider not found");
-  let apiKey = row.apiKeyCiphertext
+  const apiKey = row.apiKeyCiphertext
     ? decryptApiKey({
         provider: row.provider,
         ciphertext: row.apiKeyCiphertext,
         iv: row.apiKeyIv,
         tag: row.apiKeyTag,
         version: row.apiKeyVersion,
+        scope: row.orgId ?? "platform",
       })
     : null;
-  if (!apiKey) {
-    const envName = row.apiKeyEnv || DEFAULT_ENV[row.provider];
-    apiKey = process.env[envName]?.trim() || null;
-  }
-  if (!apiKey) throw new Error("This provider has no API key or environment variable");
+  if (!apiKey) throw new AppError("invalid_input", "This provider has no stored API key");
+  const baseUrl = row.baseUrl || defaultBaseUrl(row.provider);
+  if (!baseUrl) throw new AppError("invalid_input", "This provider has no base URL");
+  assertSafeBaseUrl(baseUrl);
   const runtime: AiRuntimeConfig = {
     id: row.id,
     source: row.orgId ? "organization" : "platform",
@@ -149,7 +227,7 @@ export async function testProvider(
     label: row.label,
     model: row.model || defaultModel(row.provider),
     apiKey,
-    baseUrl: row.baseUrl || defaultBaseUrl(row.provider),
+    baseUrl,
     params: row.params,
   };
   const completion = await completeWithProvider(runtime, "You are a connection test.", [

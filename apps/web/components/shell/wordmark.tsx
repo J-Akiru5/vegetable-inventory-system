@@ -13,7 +13,7 @@ export function Wordmark({
     <Link
       href="/"
       aria-label="Vegetable Inventory — dashboard"
-      className={cn("flex items-center gap-2.5", className)}
+      className={cn("flex min-w-0 items-center gap-2.5", className)}
     >
       <span
         className={cn(

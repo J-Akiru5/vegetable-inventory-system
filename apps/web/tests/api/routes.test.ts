@@ -27,6 +27,11 @@ import {
   GET as orgAiGet,
   POST as orgAiPost,
 } from "../../app/api/org/ai/route";
+import { GET as orgAuditGet } from "../../app/api/org/audit/route";
+import {
+  GET as memberPermissionsGet,
+  PATCH as memberPermissionsPatch,
+} from "../../app/api/org/members/permissions/route";
 import { GET as membersGet } from "../../app/api/org/members/route";
 import { GET as platformOverviewGet } from "../../app/api/platform/overview/route";
 import { GET as productGet, PATCH as productPatch } from "../../app/api/products/[id]/route";
@@ -65,6 +70,15 @@ function putRequest(path: string, body: unknown, cookie?: string): Request {
 
 function patchRequest(path: string, body: unknown, cookie?: string): Request {
   return bodyRequest("PATCH", path, body, cookie);
+}
+
+function postRequestFromIp(path: string, body: unknown, ip: string): Request {
+  const headers = new Headers({ "content-type": "application/json", "x-forwarded-for": ip });
+  return new Request(`http://localhost${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
 }
 
 function bodyRequest(method: string, path: string, body: unknown, cookie?: string): Request {
@@ -383,6 +397,24 @@ describe("POST /api/movements", () => {
     expect(issuePaths).toContainEqual(["reason"]);
   });
 
+  it("rejects an adjust without a direction", async () => {
+    const response = await movementsPost(
+      postRequest(
+        "/api/movements",
+        {
+          type: "adjust",
+          productId,
+          quantityMilli: 100,
+          reason: "count correction",
+          idempotencyKey: "test-adjust-no-direction",
+        },
+        sessionCookie,
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("invalid_input");
+  });
+
   it("rejects a receive without a unit cost", async () => {
     const response = await movementsPost(
       postRequest(
@@ -612,6 +644,24 @@ describe("super admin and AI configuration", () => {
     expect(body.counts.organizations).toBeGreaterThanOrEqual(2);
   });
 
+  it("rejects a public plain-HTTP provider URL", async () => {
+    const response = await orgAiPost(
+      postRequest(
+        "/api/org/ai",
+        {
+          provider: "openai-compatible",
+          label: "Unsafe HTTP",
+          model: "test",
+          baseUrl: "http://example.com/v1",
+          apiKey: "sk-test-12345678",
+        },
+        sessionCookie,
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe("invalid_input");
+  });
+
   it("stores an encrypted AI key and never returns it", async () => {
     const created = await orgAiPost(
       postRequest(
@@ -676,4 +726,96 @@ describe("AI assistant", () => {
     );
     expect(viewer.status).toBe(200);
   });
+});
+
+describe("member permission overrides", () => {
+  it("grants and resets a permission without changing the role", async () => {
+    const members = await (await membersGet(getRequest("/api/org/members", sessionCookie))).json();
+    const viewer = members.members.find((member: { role: string }) => member.role === "viewer");
+    expect(viewer).toBeTruthy();
+
+    const before = await memberPermissionsGet(
+      getRequest(`/api/org/members/permissions?userId=${viewer.userId}`, sessionCookie),
+    );
+    expect(before.status).toBe(200);
+    expect((await before.json()).permissions.effective).not.toContain("manage_catalog");
+
+    const granted = await memberPermissionsPatch(
+      patchRequest(
+        "/api/org/members/permissions",
+        { userId: viewer.userId, permission: "manage_catalog", state: "grant" },
+        sessionCookie,
+      ),
+    );
+    expect(granted.status).toBe(200);
+    const grantedBody = await granted.json();
+    expect(grantedBody.permissions.effective).toContain("manage_catalog");
+    expect(grantedBody.permissions.role).toBe("viewer");
+    expect(grantedBody.permissions.overrides).toContainEqual({
+      permission: "manage_catalog",
+      state: "grant",
+    });
+
+    const reset = await memberPermissionsPatch(
+      patchRequest(
+        "/api/org/members/permissions",
+        { userId: viewer.userId, permission: "manage_catalog", state: "default" },
+        sessionCookie,
+      ),
+    );
+    expect((await reset.json()).permissions.effective).not.toContain("manage_catalog");
+  });
+
+  it("refuses to revoke manage_members from the last owner", async () => {
+    const response = await memberPermissionsPatch(
+      patchRequest(
+        "/api/org/members/permissions",
+        { userId: DEFAULT_ADMIN_USER_ID, permission: "manage_members", state: "revoke" },
+        sessionCookie,
+      ),
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("conflict");
+  });
+
+  it("denies permission editing to viewers", async () => {
+    const members = await (await membersGet(getRequest("/api/org/members", sessionCookie))).json();
+    const viewer = members.members.find((member: { role: string }) => member.role === "viewer");
+    const response = await memberPermissionsGet(
+      getRequest(`/api/org/members/permissions?userId=${viewer.userId}`, viewerCookie),
+    );
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("organization audit trail", () => {
+  it("is readable by owners and denied to viewers", async () => {
+    const denied = await orgAuditGet(getRequest("/api/org/audit", viewerCookie));
+    expect(denied.status).toBe(403);
+
+    const allowed = await orgAuditGet(getRequest("/api/org/audit?limit=20", sessionCookie));
+    expect(allowed.status).toBe(200);
+    const body = await allowed.json();
+    expect(Array.isArray(body.entries)).toBe(true);
+    expect(body.entries.length).toBeGreaterThan(0);
+    expect(body.entries[0]).toHaveProperty("action");
+  });
+});
+it("throttles repeated failures without locking another client", async () => {
+  for (let index = 0; index < 5; index += 1) {
+    const response = await loginPost(
+      postRequestFromIp("/api/auth/login", { username: "admin", pin: "0000" }, "203.0.113.10"),
+    );
+    expect(response.status).toBe(401);
+  }
+  const locked = await loginPost(
+    postRequestFromIp("/api/auth/login", { username: "admin", pin: "2468" }, "203.0.113.10"),
+  );
+  expect(locked.status).toBe(429);
+  expect((await locked.json()).error.code).toBe("too_many_attempts");
+
+  const otherClient = await loginPost(
+    postRequestFromIp("/api/auth/login", { username: "admin", pin: "2468" }, "203.0.113.11"),
+  );
+  expect(otherClient.status).toBe(200);
 });

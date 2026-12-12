@@ -9,6 +9,7 @@ and know what is left and what it is worth — even when the connection drops.
 
 ```powershell
 pnpm install
+pnpm setup         # generate apps/web/.env.local with random APP_SECRET and AI_SECRET_KEY
 pnpm db:reset      # create data/vegetable.db and seed it
 pnpm dev           # http://localhost:3100
 ```
@@ -23,11 +24,9 @@ pnpm dev           # http://localhost:3100
 | `viewer`     | `8642` | Read-only                                               |
 | `superadmin` | `9999` | Platform console                                        |
 
-PIN-only login works when it is unique. Change `APP_PIN` and `SUPERADMIN_PIN` in `.env.local` before entering real stock.
-
-```powershell
-Copy-Item .env.example .env.local
-```
+PIN-only login works when it is unique. Change `APP_PIN` and `SUPERADMIN_PIN` in `apps/web/.env.local` before entering real stock.
+Demo buttons appear on the login screen only when `NEXT_PUBLIC_DEMO_MODE=true`; production builds hide them.
+`APP_SECRET` is required and must not be a placeholder; `pnpm setup` generates it once and leaves an existing file untouched.
 
 ## What is in the box
 

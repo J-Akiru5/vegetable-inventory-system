@@ -249,10 +249,13 @@ function migrateLegacy(): void {
       );
     }
     if (tableExists(db, "legacy_products")) {
+      // v0.1.0 shipped without `barcode`; the catalog increment added it
+      // later. Keep the upgrade path working for both shapes.
+      const barcode = columnExists(db, "legacy_products", "barcode") ? "barcode" : "NULL";
       db.exec(
         `INSERT INTO products (id, org_id, sku, barcode, name, category, unit,
            reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
-         SELECT id, '${DEFAULT_ORG_ID}', sku, barcode, name, category, unit,
+         SELECT id, '${DEFAULT_ORG_ID}', sku, ${barcode}, name, category, unit,
            reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at
          FROM legacy_products`,
       );

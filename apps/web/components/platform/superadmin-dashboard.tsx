@@ -91,7 +91,6 @@ function PlatformAiPanel({
     model: "gpt-4o-mini",
     baseUrl: "https://api.openai.com/v1",
     apiKey: "",
-    apiKeyEnv: "",
     enabled: true,
     priority: "100",
   });
@@ -125,7 +124,6 @@ function PlatformAiPanel({
       model: "gpt-4o-mini",
       baseUrl: "https://api.openai.com/v1",
       apiKey: "",
-      apiKeyEnv: "",
       enabled: true,
       priority: "100",
     });
@@ -141,7 +139,6 @@ function PlatformAiPanel({
       model: config.model ?? "",
       baseUrl: config.baseUrl ?? "",
       apiKey: "",
-      apiKeyEnv: config.apiKeyEnv ?? "",
       enabled: config.enabled,
       priority: String(config.priority),
     });
@@ -162,7 +159,6 @@ function PlatformAiPanel({
         model: form.model.trim() || null,
         baseUrl: form.baseUrl.trim() || null,
         apiKey: form.apiKey.trim() || undefined,
-        apiKeyEnv: form.apiKeyEnv.trim() || null,
         enabled: form.enabled,
         priority: Number.parseInt(form.priority, 10) || 100,
       });
@@ -328,18 +324,6 @@ function PlatformAiPanel({
                 className="num"
               />
             </div>
-            <div>
-              <Label htmlFor="platform-ai-env">{t("settings.aiEnv")}</Label>
-              <Input
-                id="platform-ai-env"
-                value={form.apiKeyEnv}
-                onChange={(event) =>
-                  setForm({ ...form, apiKeyEnv: event.target.value.toUpperCase() })
-                }
-                placeholder="OPENAI_API_KEY"
-                className="num"
-              />
-            </div>
             <label className="flex items-center gap-2 text-[12px] text-ink-soft">
               <input
                 type="checkbox"
@@ -398,13 +382,19 @@ function PlatformAiPanel({
                 <Zap size={13} />
                 {t("settings.aiTest")}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => startEdit(config)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t("common.edit")}
+                onClick={() => startEdit(config)}
+              >
                 <Pencil size={13} />
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={busy === config.id}
+                aria-label={t("settings.aiDelete")}
                 onClick={() => void remove(config)}
               >
                 <Trash2 size={13} />
@@ -659,7 +649,7 @@ function UsersPanel({
                   disabled={self || busy === user.id}
                   onClick={() => void toggle(user, { isActive: !user.isActive })}
                 >
-                  {user.isActive ? t("common.inactive") : t("common.active")}
+                  {user.isActive ? t("superadmin.deactivate") : t("superadmin.activateUser")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -668,7 +658,7 @@ function UsersPanel({
                   onClick={() => void toggle(user, { platformAdmin: !user.platformAdmin })}
                 >
                   <ShieldCheck size={13} />
-                  {user.platformAdmin ? t("common.remove") : t("superadmin.platformAdmin")}
+                  {user.platformAdmin ? t("superadmin.removeAdmin") : t("superadmin.makeAdmin")}
                 </Button>
               </div>
             </div>
@@ -768,6 +758,7 @@ export function SuperadminDashboard() {
             <button
               key={entry.id}
               type="button"
+              aria-pressed={tab === entry.id}
               onClick={() => setTab(entry.id)}
               className={`flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-[12px] font-medium transition-colors ${
                 tab === entry.id
@@ -791,7 +782,10 @@ export function SuperadminDashboard() {
         </p>
       ) : null}
       {notice ? (
-        <p className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf">
+        <p
+          role="status"
+          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf"
+        >
           {notice}
         </p>
       ) : null}
@@ -976,7 +970,11 @@ export function SuperadminDashboard() {
                     variant="ghost"
                     size="sm"
                     disabled={busy === org.id}
-                    onClick={() => void changeOrg(org, { status: "archived" })}
+                    onClick={() => {
+                      if (window.confirm(t("superadmin.archiveConfirm"))) {
+                        void changeOrg(org, { status: "archived" });
+                      }
+                    }}
                   >
                     {t("superadmin.archive")}
                   </Button>

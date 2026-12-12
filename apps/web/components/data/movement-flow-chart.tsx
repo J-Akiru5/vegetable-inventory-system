@@ -123,7 +123,7 @@ export function MovementFlowChart({
                   tick={{ fill: "var(--muted)", fontSize: 10, fontFamily: "var(--font-mono)" }}
                 />
                 <Tooltip
-                  cursor={{ fill: "rgba(20,32,26,0.05)" }}
+                  cursor={{ fill: "rgb(var(--line-rgb) / 0.35)" }}
                   contentStyle={{
                     background: "var(--paper-raised)",
                     border: "1px solid var(--line)",

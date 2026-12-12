@@ -38,15 +38,9 @@ const DEFAULTS: Record<AiProviderKind, { model: string; baseUrl: string }> = {
 };
 
 async function httpError(response: Response): Promise<Error> {
-  const detail = await response.text().catch(() => "");
-  let message = "";
-  try {
-    const parsed = JSON.parse(detail) as { error?: { message?: string } | string };
-    message = typeof parsed.error === "string" ? parsed.error : (parsed.error?.message ?? "");
-  } catch {
-    message = detail.slice(0, 300);
-  }
-  return new Error(`${response.status} ${message || response.statusText}`.trim());
+  // Do not echo the upstream body: a tenant can point baseUrl at a local
+  // service, and the test endpoint would otherwise relay internal responses.
+  return new Error(`Provider HTTP ${response.status} ${response.statusText}`.trim());
 }
 
 function openAiBody(config: AiRuntimeConfig, systemPrompt: string, messages: AiMessage[]) {

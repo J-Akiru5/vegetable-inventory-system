@@ -588,15 +588,37 @@ export function createMember(
   input: { username: string; name: string; pin: string; email?: string; role: MemberRole },
 ): MemberSummary {
   const existing = userRowByLogin(input.username);
-  const user = existing
-    ? (getUserById(existing.id) as PlatformUser)
-    : createUser({
-        username: input.username,
-        name: input.name,
-        pin: input.pin,
-        email: input.email,
-      });
-  return addMember(orgId, user.id, input.role);
+  if (!existing) {
+    const user = createUser({
+      username: input.username,
+      name: input.name,
+      pin: input.pin,
+      email: input.email,
+    });
+    return addMember(orgId, user.id, input.role);
+  }
+
+  // Never attach a global account to a new tenant just because a username or
+  // email matches. That would let one tenant's administrator capture an
+  // existing account (including one used by another organization). A revoked
+  // member of THIS organization can be restored here, and the supplied PIN
+  // rotates their credentials.
+  const membership = getDb()
+    .prepare("SELECT id FROM memberships WHERE org_id = ? AND user_id = ?")
+    .get(orgId, existing.id) as { id: string } | undefined;
+  if (!membership) {
+    throw new AppError(
+      "conflict",
+      "That username or email already belongs to another account. Choose another, or ask a platform administrator to attach it.",
+      409,
+    );
+  }
+  updateUser(existing.id, {
+    name: input.name,
+    email: input.email,
+    pin: input.pin,
+  });
+  return addMember(orgId, existing.id, input.role);
 }
 
 export function getMember(orgId: string, userId: string): MemberSummary | undefined {
@@ -684,6 +706,100 @@ export function revokeMember(orgId: string, userId: string): void {
     .run(nowIso(), orgId, userId);
 }
 
+export type PermissionState = "default" | "grant" | "revoke";
+
+export interface MemberPermissionState {
+  membershipId: string;
+  userId: string;
+  role: MemberRole;
+  defaults: Permission[];
+  overrides: Array<{ permission: Permission; state: "grant" | "revoke" }>;
+  effective: Permission[];
+}
+
+export function getMemberPermissionState(orgId: string, userId: string): MemberPermissionState {
+  const member = getMember(orgId, userId);
+  if (!member) throw new AppError("not_found", "Member not found", 404);
+  const rows = getDb()
+    .prepare("SELECT permission, revoked_at FROM membership_permissions WHERE membership_id = ?")
+    .all(member.membershipId) as Array<{ permission: string; revoked_at: string | null }>;
+  const overrides: MemberPermissionState["overrides"] = [];
+  for (const row of rows) {
+    if (!isPermission(row.permission)) continue;
+    overrides.push({
+      permission: row.permission,
+      state: row.revoked_at ? "revoke" : "grant",
+    });
+  }
+  const effective = effectivePermissions(
+    member.role,
+    rows.map((row) => ({ permission: row.permission, revokedAt: text(row.revoked_at) })),
+  );
+  return {
+    membershipId: member.membershipId,
+    userId: member.userId,
+    role: member.role,
+    defaults: [...ROLE_DEFAULTS[member.role]],
+    overrides,
+    effective: [...effective],
+  };
+}
+
+function ownersWithManageMembers(orgId: string): number {
+  const row = getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM memberships m
+       WHERE m.org_id = ? AND m.role = 'owner' AND m.revoked_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM membership_permissions p
+           WHERE p.membership_id = m.id AND p.permission = 'manage_members' AND p.revoked_at IS NOT NULL
+         )`,
+    )
+    .get(orgId) as { n: number };
+  return int(row.n);
+}
+
+/**
+ * Set one permission override for a member. `default` removes the row and
+ * restores the role default. Revoking `manage_members` from the last owner is
+ * refused so an organization cannot lock itself out of member management.
+ */
+export function setMemberPermission(
+  orgId: string,
+  userId: string,
+  permission: Permission,
+  state: PermissionState,
+): MemberPermissionState {
+  if (!isPermission(permission)) throw new AppError("invalid_input", "Unknown permission");
+  if (state !== "default" && state !== "grant" && state !== "revoke") {
+    throw new AppError("invalid_input", "Unknown permission state");
+  }
+  const member = getMember(orgId, userId);
+  if (!member) throw new AppError("not_found", "Member not found", 404);
+
+  if (permission === "manage_members" && state === "revoke" && member.role === "owner") {
+    if (ownersWithManageMembers(orgId) <= 1) {
+      throw new AppError("conflict", "The last owner must keep permission to manage members", 409);
+    }
+  }
+
+  if (state === "default") {
+    getDb()
+      .prepare("DELETE FROM membership_permissions WHERE membership_id = ? AND permission = ?")
+      .run(member.membershipId, permission);
+  } else {
+    const revokedAt = state === "revoke" ? nowIso() : null;
+    getDb()
+      .prepare(
+        `INSERT INTO membership_permissions (id, membership_id, permission, revoked_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(membership_id, permission) DO UPDATE SET revoked_at = excluded.revoked_at`,
+      )
+      .run(randomUUID(), member.membershipId, permission, revokedAt);
+  }
+  return getMemberPermissionState(orgId, userId);
+}
+
 export function listUserMemberships(userId: string): MembershipSummary[] {
   const rows = getDb()
     .prepare(
@@ -727,7 +843,9 @@ export function getSessionContext(
     .prepare("SELECT * FROM memberships WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL")
     .get(orgId, userId) as MembershipRow | undefined;
   if (!membership) {
-    return { user, org: mapOrg(orgRow), membership: null, permissions: [], platformAdmin };
+    // No active membership means no tenant identity. Do not expose the
+    // organization name/slug/plan to a revoked or removed account.
+    return { user, org: null, membership: null, permissions: [], platformAdmin };
   }
 
   const overrides = getDb()

@@ -16,6 +16,8 @@ this project adheres to Semantic Versioning.
   organization switcher for users with more than one membership.
 - RBAC with owner, admin, manager, staff and viewer roles; permission defaults plus per-membership
   grant/revoke overrides. API routes and navigation both enforce permissions.
+- Members screen permission editor: grant, revoke or reset any permission for one member without changing
+  their role; the last owner cannot lose `manage_members`.
 - Member management: invite by username and PIN, change roles, revoke access, and protect the last
   owner.
 - Super-admin portal at `/superadmin`: organization overview, suspend/activate/archive, create
@@ -28,8 +30,9 @@ this project adheres to Semantic Versioning.
 - Providers: OpenAI, OpenAI-compatible (DeepSeek, Groq, OpenRouter, local gateways), Google Gemini,
   Anthropic and OpenCode Go.
 - Two demo organizations and five demo accounts (owner, manager, staff, viewer, super admin).
-- Audit entries for login, organization switching, movements, settings, membership, AI provider and
-  platform operations.
+- Audit entries for login, organization switching, movements, settings, membership, permission overrides,
+  AI provider and platform operations.
+- Organization audit trail at `/settings/audit` for owners/admins, scoped to the active organization.
 - Tenant-scoped offline catalog cache and outbox; queued movements keep their organization.
 
 ### Changed
@@ -42,11 +45,25 @@ this project adheres to Semantic Versioning.
 
 ### Security
 
-- AI keys are encrypted at rest with `AI_SECRET_KEY` (or `APP_SECRET` as the local fallback).
+- AI keys are encrypted at rest with `AI_SECRET_KEY` (or a private `APP_SECRET`); the known development
+  default is rejected. Provider environment-variable fallback was removed so a tenant cannot read server
+  secrets through a provider URL.
+- Login throttling: five failures per client/account inside five minutes return `429`; failed attempts are
+  audited. Public provider URLs must use HTTPS; cloud metadata hosts are rejected.
+- Demo login buttons are hidden unless `NEXT_PUBLIC_DEMO_MODE=true`.
+- Inviting an existing global username/email into a different organization is refused; a revoked member of
+  the same organization can be restored with a new PIN.
 - Platform authority is a separate grant (`platform_admins`); an organization owner cannot promote
   themselves into the super-admin console.
 - Per-tenant API scoping fails closed: a missing organization or permission returns `401`/`403`,
   never an unscoped query.
+
+### Fixed
+
+- v0.1.0 migration now handles the released schema without a `products.barcode` column.
+- An `adjust` movement without `direction` is rejected instead of silently decrementing stock.
+- Revoked memberships no longer expose organization metadata or count as an authenticated session.
+- Member permission overrides can be managed from the UI; the last owner cannot lose `manage_members`.
 
 ## [0.1.0] - 2026-12-12
 

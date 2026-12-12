@@ -11,19 +11,18 @@ const IV_BYTES = 12;
 const KEY_VERSION = 1;
 
 function masterKey(): Buffer {
-  // The fallback matches the local session signing default so a fresh clone can
-  // store a key without setup. Set AI_SECRET_KEY (or APP_SECRET) before sharing
-  // the machine; the settings screen reports which source is in use.
-  const raw =
-    process.env.AI_SECRET_KEY?.trim() ||
-    process.env.APP_SECRET?.trim() ||
-    "dev-only-change-this-secret";
+  const raw = process.env.AI_SECRET_KEY?.trim() || process.env.APP_SECRET?.trim();
+  if (!raw || raw === "dev-only-change-this-secret") {
+    throw new Error(
+      "Set AI_SECRET_KEY or a private APP_SECRET before storing an AI key. Run `pnpm setup`.",
+    );
+  }
   if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex");
   return createHash("sha256").update(raw).digest();
 }
 
-function additionalData(provider: string): Buffer {
-  return Buffer.from(`vis:ai-provider:${provider}`, "utf8");
+function additionalData(provider: string, scope: string): Buffer {
+  return Buffer.from(`vis:ai-provider:${scope}:${provider}`, "utf8");
 }
 
 export interface EncryptedApiKey {
@@ -34,11 +33,15 @@ export interface EncryptedApiKey {
   last4: string;
 }
 
-export function encryptApiKey(provider: string, apiKey: string): EncryptedApiKey {
+export function encryptApiKey(
+  provider: string,
+  apiKey: string,
+  scope = "platform",
+): EncryptedApiKey {
   const key = masterKey();
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(ALGORITHM, key, iv);
-  cipher.setAAD(additionalData(provider));
+  cipher.setAAD(additionalData(provider, scope));
   const ciphertext = Buffer.concat([cipher.update(apiKey, "utf8"), cipher.final()]);
   return {
     ciphertext: ciphertext.toString("hex"),
@@ -55,11 +58,12 @@ export function decryptApiKey(input: {
   iv: string | null;
   tag: string | null;
   version: number | null;
+  scope?: string;
 }): string | null {
   if (!input.ciphertext || !input.iv || !input.tag) return null;
   try {
     const decipher = createDecipheriv(ALGORITHM, masterKey(), Buffer.from(input.iv, "hex"));
-    decipher.setAAD(additionalData(input.provider));
+    decipher.setAAD(additionalData(input.provider, input.scope ?? "platform"));
     decipher.setAuthTag(Buffer.from(input.tag, "hex"));
     const plaintext = Buffer.concat([
       decipher.update(Buffer.from(input.ciphertext, "hex")),

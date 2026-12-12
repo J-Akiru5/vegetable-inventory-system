@@ -23,7 +23,6 @@ interface FormState {
   model: string;
   baseUrl: string;
   apiKey: string;
-  apiKeyEnv: string;
   enabled: boolean;
   priority: string;
 }
@@ -34,7 +33,6 @@ const EMPTY_FORM: FormState = {
   model: "gpt-4o-mini",
   baseUrl: "https://api.openai.com/v1",
   apiKey: "",
-  apiKeyEnv: "",
   enabled: true,
   priority: "100",
 };
@@ -47,7 +45,6 @@ function formFrom(config: AiProviderConfig): FormState {
     model: config.model ?? "",
     baseUrl: config.baseUrl ?? "",
     apiKey: "",
-    apiKeyEnv: config.apiKeyEnv ?? "",
     enabled: config.enabled,
     priority: String(config.priority),
   };
@@ -120,7 +117,6 @@ export default function AiSettingsPage() {
         model: form.model.trim() || null,
         baseUrl: form.baseUrl.trim() || null,
         apiKey: form.apiKey.trim() || undefined,
-        apiKeyEnv: form.apiKeyEnv.trim() || null,
         enabled: form.enabled,
         priority: Number.parseInt(form.priority, 10) || 100,
       });
@@ -203,7 +199,10 @@ export default function AiSettingsPage() {
         </div>
       ) : null}
       {notice ? (
-        <p className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf">
+        <p
+          role="status"
+          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf"
+        >
           {notice}
         </p>
       ) : null}
@@ -296,20 +295,6 @@ export default function AiSettingsPage() {
                 value={form.apiKey}
                 onChange={(event) => setForm({ ...form, apiKey: event.target.value })}
                 placeholder={form.id ? "••••••••" : "sk-…"}
-                className="num"
-              />
-            </div>
-            <div>
-              <Label htmlFor="ai-env" hint={t("common.optional")}>
-                {t("settings.aiEnv")}
-              </Label>
-              <Input
-                id="ai-env"
-                value={form.apiKeyEnv}
-                onChange={(event) =>
-                  setForm({ ...form, apiKeyEnv: event.target.value.toUpperCase() })
-                }
-                placeholder="OPENAI_API_KEY"
                 className="num"
               />
             </div>
@@ -406,6 +391,7 @@ export default function AiSettingsPage() {
                 onClick={() => void remove(config)}
               >
                 <Trash2 size={13} />
+                <span className="sr-only">{t("settings.aiDelete")}</span>
               </Button>
             </div>
           </div>

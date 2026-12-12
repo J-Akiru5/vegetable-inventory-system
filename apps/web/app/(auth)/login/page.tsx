@@ -15,6 +15,7 @@ const DEMO_ACCOUNTS = [
 ] as const;
 
 export default function LoginPage() {
+  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
   const router = useRouter();
   const { adoptSession } = useAuth();
   const { t, locale, setLocale, labels, locales } = useI18n();
@@ -204,24 +205,33 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-7 border-t border-line pt-4">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-              {t("login.demo")}
-            </p>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.username}
-                  type="button"
-                  onClick={() => fillDemo(account)}
-                  className="rounded border border-line bg-raised px-2 py-2 text-left text-[10.5px] leading-tight text-ink-soft transition hover:border-leaf/40 hover:text-ink"
-                >
-                  <span className="block font-semibold text-ink">{t(account.labelKey)}</span>
-                  <span className="mt-0.5 block font-mono text-[9.5px] text-muted">
-                    {account.username} · {account.pin}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {demoMode ? (
+              <>
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                  {t("login.demo")}
+                </p>
+                <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  {DEMO_ACCOUNTS.map((account) => (
+                    <button
+                      key={account.username}
+                      type="button"
+                      onClick={() => fillDemo(account)}
+                      className="rounded border border-line bg-raised px-2 py-2 text-left text-[10.5px] leading-tight text-ink-soft transition hover:border-leaf/40 hover:text-ink"
+                    >
+                      <span className="block font-semibold text-ink">{t(account.labelKey)}</span>
+                      <span className="mt-0.5 block font-mono text-[9.5px] text-muted">
+                        {account.username} · {account.pin}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="border border-line bg-raised px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+                Demo credentials are disabled. Use the account and PIN configured for this
+                installation.
+              </p>
+            )}
             <p className="mt-3 font-mono text-[9.5px] leading-relaxed text-muted">
               {t("login.offlineNote")}
             </p>

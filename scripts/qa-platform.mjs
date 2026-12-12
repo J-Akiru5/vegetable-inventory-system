@@ -66,6 +66,12 @@ async function adminCapture(browser) {
 
   await page.goto(`${base}/settings/members`, { waitUntil: "networkidle" });
   saved.push(await shot(page, "dark-hil-members"));
+  const permissions = page.getByRole("button", { name: "Mga permiso" });
+  if (await permissions.count()) {
+    await permissions.first().click();
+    await page.waitForTimeout(500);
+    saved.push(await shot(page, "dark-hil-member-permissions"));
+  }
 
   await page.goto(`${base}/more`, { waitUntil: "networkidle" });
   saved.push(await shot(page, "dark-hil-more"));

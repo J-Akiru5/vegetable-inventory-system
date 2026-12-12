@@ -252,6 +252,15 @@ export interface MembersResponse {
   members: Member[];
 }
 
+export interface MemberPermissionState {
+  membershipId: string;
+  userId: string;
+  role: MemberRole;
+  defaults: Permission[];
+  overrides: Array<{ permission: Permission; state: "grant" | "revoke" }>;
+  effective: Permission[];
+}
+
 export interface OrganizationSummary {
   id: string;
   name: string;

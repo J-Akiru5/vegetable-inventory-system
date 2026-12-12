@@ -56,7 +56,10 @@ export function ThemeProvider({
   children: ReactNode;
 }) {
   const [theme, setThemeState] = useState<ThemeChoice>(initialTheme);
-  const [resolved, setResolved] = useState<"light" | "dark">("light");
+  const [resolved, setResolved] = useState<"light" | "dark">(() => {
+    if (typeof document === "undefined") return initialTheme === "dark" ? "dark" : "light";
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  });
 
   useEffect(() => {
     let stored: string | null = null;

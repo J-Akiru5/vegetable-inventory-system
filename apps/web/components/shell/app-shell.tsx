@@ -137,8 +137,11 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
 function OrgSwitcher() {
   const { session, switchOrg } = useAuth();
   const { t } = useI18n();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const memberships = session?.memberships ?? [];
+  const memberships = (session?.memberships ?? []).filter(
+    (membership) => membership.orgStatus === "active",
+  );
   const current = session?.org;
   if (!current || memberships.length <= 1) {
     return (
@@ -168,12 +171,20 @@ function OrgSwitcher() {
               setBusy(true);
               try {
                 await switchOrg(membership.orgId);
+                router.refresh();
                 const details = event.currentTarget.closest("details");
                 if (details) details.open = false;
+              } catch (switchError) {
+                window.alert(
+                  switchError instanceof Error
+                    ? switchError.message
+                    : "Could not switch organization",
+                );
               } finally {
                 setBusy(false);
               }
             }}
+            aria-current={membership.orgId === current.id ? "true" : undefined}
             className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12.5px] hover:bg-ink/5"
           >
             <span className="min-w-0 flex-1">
@@ -183,7 +194,10 @@ function OrgSwitcher() {
               </span>
             </span>
             {membership.orgId === current.id ? (
-              <Check size={14} className="text-leaf" aria-hidden="true" />
+              <span className="flex items-center gap-1">
+                <Check size={14} className="text-leaf" aria-hidden="true" />
+                <span className="sr-only">{t("common.current")}</span>
+              </span>
             ) : null}
           </button>
         ))}
@@ -389,15 +403,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Wordmark compact />
             <div className="flex items-center gap-2">
               <SyncChip />
-              {can("use_ai") ? (
-                <Link
-                  href="/assistant"
-                  aria-label={t("nav.assistant")}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-leaf"
-                >
-                  <Sparkles size={15} strokeWidth={1.8} aria-hidden="true" />
-                </Link>
-              ) : null}
               <ThemeButton />
               <UserAvatar />
             </div>

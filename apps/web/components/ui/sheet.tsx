@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useI18n } from "@/components/providers/language-provider";
 import { usePrefersReducedMotion } from "./motion";
 
 /**
@@ -28,6 +29,7 @@ export function Sheet({
   footer?: ReactNode;
   size?: "md" | "lg";
 }) {
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
@@ -154,7 +156,7 @@ export function Sheet({
           <button
             type="button"
             onClick={requestClose}
-            aria-label="Close"
+            aria-label={t("common.close")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line text-ink-soft transition-colors hover:bg-paper"
           >
             <X size={16} strokeWidth={1.8} />

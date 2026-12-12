@@ -10,6 +10,7 @@ import {
   LogOut,
   Palette,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Store,
   Users,
@@ -93,7 +94,7 @@ export default function SettingsPage() {
         expiryWarningDays: String(expiry),
         lowStockDefaultMilli: String(lowStockMilli),
       });
-      setSaved("Settings saved.");
+      setSaved(t("settings.saved"));
       resource.refresh();
       sync.notifyDataChanged();
       void sync.refreshCatalog();
@@ -200,7 +201,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="settings-currency" hint="Display only">
+                  <Label htmlFor="settings-currency" hint={t("settings.displayOnly")}>
                     {t("settings.currency")}
                   </Label>
                   <Select
@@ -292,14 +293,14 @@ export default function SettingsPage() {
                   disabled={busy}
                 >
                   <RefreshCw size={14} />
-                  Reset
+                  {t("settings.reset")}
                 </Button>
               </div>
             </Section>
           </form>
 
           <Section
-            eyebrow="Organization"
+            eyebrow={t("more.organization")}
             title={session?.org?.name ?? t("nav.platform")}
             className="mt-8"
           >
@@ -344,6 +345,14 @@ export default function SettingsPage() {
                   </Button>
                 </Link>
               ) : null}
+              {can("manage_settings") ? (
+                <Link href="/settings/audit">
+                  <Button variant="secondary">
+                    <ShieldCheck size={15} />
+                    {t("settings.openAudit")}
+                  </Button>
+                </Link>
+              ) : null}
               {session?.platformAdmin ? (
                 <Link href="/superadmin">
                   <Button variant="ghost">
@@ -365,6 +374,7 @@ export default function SettingsPage() {
                   key={choice}
                   type="button"
                   variant={theme === choice ? "primary" : "secondary"}
+                  aria-pressed={theme === choice}
                   onClick={() => setTheme(choice)}
                 >
                   <Palette size={14} />
@@ -384,6 +394,7 @@ export default function SettingsPage() {
                     type="button"
                     size="sm"
                     variant={locale === entry ? "primary" : "secondary"}
+                    aria-pressed={locale === entry}
                     onClick={() => setLocale(entry)}
                   >
                     {labels[entry]}
@@ -406,7 +417,7 @@ export default function SettingsPage() {
                 </Button>
                 <Button variant="secondary" onClick={() => void clearCache()}>
                   <Database size={15} />
-                  Clear offline cache
+                  {t("settings.clearCache")}
                 </Button>
               </div>
               {exportMessage ? <p className="text-[12px] text-leaf">{exportMessage}</p> : null}
@@ -416,7 +427,7 @@ export default function SettingsPage() {
                 connection; queued movements are never deleted by clearing it.
               </p>
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-                Last catalog sync {relativeTime(sync.lastCatalogSync)}
+                {t("settings.lastCatalogSync")} {relativeTime(sync.lastCatalogSync)}
               </p>
             </div>
           </Section>
@@ -439,7 +450,7 @@ export default function SettingsPage() {
                 disabled={logoutBusy || !sync.online}
               >
                 <LogOut size={15} />
-                {logoutBusy ? "Signing out…" : "Log out"}
+                {logoutBusy ? t("settings.signingOut") : t("settings.logout")}
               </Button>
             </div>
           </Section>
@@ -447,10 +458,7 @@ export default function SettingsPage() {
           <Section eyebrow={t("settings.about")} title={t("settings.localFirst")} className="pb-4">
             <div className="flex items-start gap-3 text-[12.5px] text-ink-soft">
               <Store size={16} className="mt-0.5 shrink-0 text-leaf" />
-              <p className="max-w-[62ch] leading-relaxed">
-                Version 0.2.0. Everything runs on this machine: SQLite for the ledger, IndexedDB for
-                the offline cache and outbox. No cloud account, no external sync.
-              </p>
+              <p className="max-w-[62ch] leading-relaxed">{t("settings.versionBody")}</p>
             </div>
           </Section>
         </div>

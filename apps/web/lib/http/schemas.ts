@@ -29,6 +29,26 @@ export const memberRoleSchema = z.object({
   role: z.enum(["owner", "admin", "manager", "staff", "viewer"]),
 });
 
+export const permissionSchema = z.enum([
+  "view_dashboard",
+  "view_inventory",
+  "view_movements",
+  "view_reports",
+  "record_movements",
+  "manage_catalog",
+  "manage_suppliers",
+  "manage_settings",
+  "manage_members",
+  "manage_ai",
+  "use_ai",
+]);
+
+export const memberPermissionSchema = z.object({
+  userId: z.string().trim().min(1),
+  permission: permissionSchema,
+  state: z.enum(["default", "grant", "revoke"]),
+});
+
 export const orgCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   slug: z.string().trim().max(48).optional(),
@@ -187,6 +207,13 @@ export const movementInputSchema = z
         code: "custom",
         path: ["direction"],
         message: "direction is only valid for adjust",
+      });
+    }
+    if (value.type === "adjust" && value.direction === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["direction"],
+        message: "An adjust movement requires direction in or out",
       });
     }
     if (

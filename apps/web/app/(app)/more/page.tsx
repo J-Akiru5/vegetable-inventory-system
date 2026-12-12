@@ -17,6 +17,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { MovementBadge } from "@/components/ui/badges";
@@ -25,65 +26,68 @@ import { PageEnter } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
 import { formatDateTime, formatQty, relativeTime } from "@/lib/client/format";
 import type { Unit } from "@/lib/client/types";
+import type { MessageKey } from "@/lib/i18n";
 import { useSync } from "@/lib/offline/sync";
 
 const LINKS = [
   {
     href: "/assistant",
-    label: "Assistant",
-    description: "Ask about stock, expiry, waste and value",
+    labelKey: "nav.assistant",
+    descriptionKey: "more.descAssistant",
     icon: Sparkles,
     permission: "use_ai",
   },
   {
     href: "/reorder",
-    label: "Reorder",
-    description: "Suggested purchase list for low stock",
+    labelKey: "nav.reorder",
+    descriptionKey: "more.descReorder",
     icon: ShoppingBasket,
     permission: "view_inventory",
   },
   {
     href: "/suppliers",
-    label: "Suppliers",
-    description: "Farms and market stalls behind the lots",
+    labelKey: "nav.suppliers",
+    descriptionKey: "more.descSuppliers",
     icon: Truck,
   },
   {
     href: "/reports",
-    label: "Reports",
-    description: "Waste by reason, value by category, trends",
+    labelKey: "nav.reports",
+    descriptionKey: "more.descReports",
+    permission: "view_reports",
     icon: ChartColumn,
   },
   {
     href: "/movements",
-    label: "Movements",
-    description: "The full ledger, newest first",
+    labelKey: "nav.movements",
+    descriptionKey: "more.descMovements",
     icon: ScrollText,
   },
   {
     href: "/settings",
-    label: "Settings",
-    description: "Store name, currency, expiry rules, export",
+    labelKey: "nav.settings",
+    descriptionKey: "more.descSettings",
     icon: Settings,
   },
   {
     href: "/superadmin",
-    label: "Super admin",
-    description: "Organizations, users and platform AI",
+    labelKey: "nav.superadmin",
+    descriptionKey: "more.descSuperadmin",
     icon: ShieldCheck,
     platformOnly: true,
   },
 ] as Array<{
   href: string;
-  label: string;
-  description: string;
+  labelKey: MessageKey;
+  descriptionKey: MessageKey;
   icon: typeof ShoppingBasket;
-  permission?: "use_ai" | "view_inventory";
+  permission?: "use_ai" | "view_inventory" | "view_reports";
   platformOnly?: boolean;
 }>;
 
 export default function MorePage() {
   const sync = useSync();
+  const router = useRouter();
   const { t } = useI18n();
   const { can, session, switchOrg } = useAuth();
   const links = LINKS.filter(
@@ -119,21 +123,22 @@ export default function MorePage() {
                 <select
                   value={session.org?.id ?? ""}
                   onChange={(event) => {
-                    if (event.target.value) void switchOrg(event.target.value);
+                    if (event.target.value) {
+                      void switchOrg(event.target.value).then(() => router.refresh());
+                    }
                   }}
                   className="mt-1 h-10 w-full rounded border border-line bg-raised px-3 text-sm text-ink focus:border-leaf focus:outline-none"
                 >
-                  {session.memberships.map((membership) => (
-                    <option key={membership.orgId} value={membership.orgId}>
-                      {membership.orgName} · {membership.role}
-                    </option>
-                  ))}
+                  {session.memberships
+                    .filter((membership) => membership.orgStatus === "active")
+                    .map((membership) => (
+                      <option key={membership.orgId} value={membership.orgId}>
+                        {membership.orgName} - {t(`role.${membership.role}` as MessageKey)}
+                      </option>
+                    ))}
                 </select>
               </label>
-              <p className="mt-2 text-[11.5px] text-ink-soft">
-                Products, movements, settings and queued offline records are scoped to the active
-                organization.
-              </p>
+              <p className="mt-2 text-[11.5px] text-ink-soft">{t("more.orgScope")}</p>
             </Section>
           ) : null}
 
@@ -147,10 +152,10 @@ export default function MorePage() {
                     <WifiOff size={16} className="text-carrot" />
                   )}
                   <span className="text-[13.5px] font-semibold">
-                    {sync.online ? "Online" : "Offline"}
+                    {sync.online ? t("more.online") : t("more.offline")}
                   </span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">
-                    {sync.syncing ? "syncing now" : "local-first"}
+                    {sync.syncing ? t("more.syncingNow") : t("more.localFirst")}
                   </span>
                 </div>
                 <Button
@@ -160,25 +165,25 @@ export default function MorePage() {
                   disabled={!sync.online || sync.syncing || sync.pending === 0}
                 >
                   <RefreshCw size={13} className={sync.syncing ? "animate-spin" : ""} />
-                  Sync now
+                  {t("common.syncNow")}
                 </Button>
               </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 text-[12px]">
                 <div>
-                  <dt className="text-ink-soft">Waiting to sync</dt>
+                  <dt className="text-ink-soft">{t("more.waitingToSync")}</dt>
                   <dd className="num mt-0.5 text-[15px] font-medium">{sync.pending}</dd>
                 </div>
                 <div>
-                  <dt className="text-ink-soft">Conflicts</dt>
+                  <dt className="text-ink-soft">{t("more.conflicts")}</dt>
                   <dd className="num mt-0.5 text-[15px] font-medium">{sync.conflicts}</dd>
                 </div>
                 <div>
-                  <dt className="text-ink-soft">Last movement sync</dt>
+                  <dt className="text-ink-soft">{t("more.lastMovementSync")}</dt>
                   <dd className="mt-0.5">{relativeTime(sync.lastSyncedAt)}</dd>
                 </div>
                 <div>
-                  <dt className="text-ink-soft">Catalog snapshot</dt>
+                  <dt className="text-ink-soft">{t("more.catalogSnapshot")}</dt>
                   <dd className="mt-0.5">{relativeTime(sync.lastCatalogSync)}</dd>
                 </div>
               </dl>
@@ -186,17 +191,13 @@ export default function MorePage() {
 
             <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-relaxed text-ink-soft">
               <CloudOff size={14} className="mt-0.5 shrink-0" />
-              New movements are saved on this device first. The outbox syncs when the connection
-              returns, on app start, and every 30 seconds while this app is open.
+              {t("more.offlineHint")}
             </p>
           </Section>
 
           <Section eyebrow={t("more.conflicts")} title={t("more.conflicts")}>
             {conflicts.length === 0 ? (
-              <EmptyPanel
-                title="No conflicts"
-                description="Every queued movement has been accepted by the server, or is still waiting cleanly."
-              />
+              <EmptyPanel title={t("more.noConflicts")} description={t("more.noConflictsBody")} />
             ) : (
               <div className="space-y-2">
                 {conflicts.map((row) => (
@@ -206,20 +207,20 @@ export default function MorePage() {
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <MovementBadge type={row.payload.type} />
-                      <Badge tone="bad">Conflict</Badge>
+                      <Badge tone="bad">{t("more.conflict")}</Badge>
                       <span className="text-[13px] font-semibold">
-                        {row.productName ?? "Unknown product"}
+                        {row.productName ?? t("more.unknownProduct")}
                       </span>
                     </div>
                     <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
-                      {row.message ?? "The server rejected this movement."}
+                      {row.message ?? t("more.serverRejected")}
                     </p>
                     <p className="num mt-1 text-[11px] text-ink-soft">
                       {formatQty(
                         row.payload.quantityMilli,
                         unitById.get(row.payload.productId) ?? "piece",
                       )}{" "}
-                      · queued {formatDateTime(new Date(row.createdAt).toISOString())}
+                      - {t("more.queued")} {formatDateTime(new Date(row.createdAt).toISOString())}
                     </p>
                     <div className="mt-2 flex gap-2">
                       <Button
@@ -228,14 +229,14 @@ export default function MorePage() {
                         onClick={() => row.id !== undefined && void sync.retryConflict(row.id)}
                         disabled={!sync.online}
                       >
-                        Retry
+                        {t("more.retry")}
                       </Button>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => row.id !== undefined && void sync.dismissConflict(row.id)}
                       >
-                        Dismiss
+                        {t("more.dismiss")}
                       </Button>
                     </div>
                   </div>
@@ -245,7 +246,7 @@ export default function MorePage() {
           </Section>
 
           {queued.length > 0 ? (
-            <Section eyebrow="Waiting" title="Queued movements">
+            <Section eyebrow={t("more.waiting")} title={t("more.queuedMovements")}>
               <div className="border-t border-line">
                 {queued.map((row) => (
                   <div
@@ -256,7 +257,7 @@ export default function MorePage() {
                       <div className="flex items-center gap-1.5">
                         <MovementBadge type={row.payload.type} />
                         <span className="truncate text-[13px] font-semibold">
-                          {row.productName ?? "Unknown product"}
+                          {row.productName ?? t("more.unknownProduct")}
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-ink-soft">
@@ -292,9 +293,9 @@ export default function MorePage() {
                       <Icon size={16} strokeWidth={1.8} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13.5px] font-semibold">{entry.label}</span>
+                      <span className="block text-[13.5px] font-semibold">{t(entry.labelKey)}</span>
                       <span className="block truncate text-[11.5px] text-ink-soft">
-                        {entry.description}
+                        {t(entry.descriptionKey)}
                       </span>
                     </span>
                     <ChevronRight size={16} className="shrink-0 text-ink-soft" />

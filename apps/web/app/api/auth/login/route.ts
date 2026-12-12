@@ -9,6 +9,12 @@ import {
 import { NextResponse } from "next/server";
 import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "../../../../lib/auth";
 import {
+  clearLoginFailures,
+  lockoutRemaining,
+  loginKey,
+  recordLoginFailure,
+} from "../../../../lib/auth-lockout";
+import {
   errorResponse,
   jsonError,
   loginSchema,
@@ -25,21 +31,45 @@ export async function POST(request: Request) {
     const parsed = loginSchema.safeParse(await readJson(request));
     if (!parsed.success) return validationError(parsed.error);
     const { username, pin, orgSlug } = parsed.data;
+    const throttleKey = loginKey(request, username);
+    const lockedFor = lockoutRemaining(throttleKey);
+    if (lockedFor > 0) {
+      return errorResponse(
+        "too_many_attempts",
+        "Too many login attempts. Wait a few minutes and try again.",
+        429,
+        { retryAfterSeconds: lockedFor },
+      );
+    }
+
+    const failed = (message: string, status = 401) => {
+      recordLoginFailure(throttleKey);
+      writeAudit({
+        orgId: null,
+        actor: username?.trim() || "PIN login",
+        action: "auth.login_failed",
+        entity: "user",
+        detail: { reason: message },
+      });
+      if (status === 403) return errorResponse("forbidden", message, 403);
+      return unauthorizedError(message);
+    };
 
     let userId: string;
     if (username) {
       const result = authenticateUser(username, pin);
       if ("error" in result) {
         if (result.error === "inactive") {
-          return errorResponse("forbidden", "This account is disabled", 403);
+          return failed("This account is disabled", 403);
         }
-        return unauthorizedError("Name or PIN is incorrect");
+        return failed("Name or PIN is incorrect");
       }
       userId = result.user.id;
     } else {
       const matches = authenticateByPin(pin);
-      if (matches.length === 0) return unauthorizedError("That PIN does not match");
+      if (matches.length === 0) return failed("That PIN does not match");
       if (matches.length > 1) {
+        recordLoginFailure(throttleKey);
         return errorResponse(
           "ambiguous_login",
           "This PIN belongs to more than one account. Enter your username too.",
@@ -70,6 +100,7 @@ export async function POST(request: Request) {
       );
     }
 
+    clearLoginFailures(throttleKey);
     const token = await createSessionToken({
       userId,
       orgId,

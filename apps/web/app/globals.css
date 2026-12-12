@@ -14,7 +14,7 @@
   --carrot: #d9653b;
   --beet: #8c3b57;
   --sky: #bfd8d2;
-  --muted: #6f7a6f;
+  --muted: #5a665c;
   --ink-rgb: 20 32 26;
   --ink-soft-rgb: 51 68 58;
   --paper-rgb: 244 241 230;
@@ -26,7 +26,7 @@
   --carrot-rgb: 217 101 59;
   --beet-rgb: 140 59 87;
   --sky-rgb: 191 216 210;
-  --muted-rgb: 111 122 111;
+  --muted-rgb: 90 102 92;
   --on-dark: #f4f1e6;
   --on-dark-rgb: 244 241 230;
   --btn-primary-text: #f4f1e6;
@@ -104,6 +104,10 @@ button {
 :focus-visible {
   outline: 2px solid var(--leaf);
   outline-offset: 2px;
+}
+
+aside :focus-visible {
+  outline-color: var(--celery);
 }
 
 a {

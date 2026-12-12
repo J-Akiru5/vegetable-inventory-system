@@ -119,6 +119,35 @@ describe("tenancy", () => {
     const second = createOrganization({ name: "Suspended Stall", slug: "suspended-stall" });
     addMember(second.id, viewer.id, "viewer");
     expect(getSessionContext(viewer.id, second.id)?.org?.id).toBe(second.id);
+
+    revokeMember(second.id, viewer.id);
+    const revoked = getSessionContext(viewer.id, second.id);
+    expect(revoked?.org).toBeNull();
+    expect(revoked?.permissions).toEqual([]);
+  });
+
+  it("does not attach a global account to a different organization by username", () => {
+    const second = createOrganization({ name: "Invite Target", slug: "invite-target" });
+    const existing = createUser({ username: "cross-tenant", name: "Existing", pin: "4321" });
+    addMember(ORG, existing.id, "staff");
+    expect(() =>
+      createMember(second.id, {
+        username: "cross-tenant",
+        name: "Hijack",
+        pin: "9999",
+        role: "owner",
+      }),
+    ).toThrow(/already belongs to another account/i);
+
+    // Restoring a revoked member of the same organization is allowed and rotates the PIN.
+    revokeMember(ORG, existing.id);
+    const restored = createMember(ORG, {
+      username: "cross-tenant",
+      name: "Restored",
+      pin: "6789",
+      role: "staff",
+    });
+    expect(restored.userId).toBe(existing.id);
   });
 
   it("protects the last owner and lists members", () => {

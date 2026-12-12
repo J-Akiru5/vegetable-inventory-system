@@ -131,10 +131,15 @@ export default function AssistantPage() {
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_300px]">
         <section
-          className="flex min-h-[58dvh] flex-col rounded border border-line bg-raised"
+          className="mb-20 flex min-h-[48dvh] flex-col rounded border border-line bg-raised lg:mb-0 lg:min-h-[58dvh]"
           aria-label={t("assistant.title")}
         >
-          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+          <div
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions text"
+            className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
+          >
             {messages.length === 0 ? (
               <div className="flex h-full min-h-[34dvh] flex-col items-center justify-center px-4 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-leaf/10 text-leaf">
@@ -204,7 +209,7 @@ export default function AssistantPage() {
             ))}
 
             {busy ? (
-              <div className="flex items-center gap-2 text-[12px] text-ink-soft">
+              <div role="status" className="flex items-center gap-2 text-[12px] text-ink-soft">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-leaf/10 text-leaf">
                   <Sparkles size={14} className="animate-pulse motion-reduce:animate-none" />
                 </span>

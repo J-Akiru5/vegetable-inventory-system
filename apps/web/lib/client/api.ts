@@ -4,17 +4,20 @@ import type {
   AiProviderConfig,
   AiProvidersResponse,
   AssistantReply,
+  AuditEntry,
   CatalogSnapshot,
   DashboardData,
   HealthResponse,
   LoginResponse,
   Member,
+  MemberPermissionState,
   MemberRole,
   MembersResponse,
   MovementInput,
   MovementResponse,
   MovementsResponse,
   OrganizationSummary,
+  Permission,
   PlatformOverview,
   PlatformUser,
   Product,
@@ -166,6 +169,20 @@ export const api = {
     }),
   removeMember: (userId: string) =>
     request<{ ok: true }>(`/api/org/members${query({ userId })}`, { method: "DELETE" }),
+  audit: (limit = 150) => request<{ entries: AuditEntry[] }>(`/api/org/audit${query({ limit })}`),
+  memberPermissions: (userId: string) =>
+    request<{ permissions: MemberPermissionState }>(
+      `/api/org/members/permissions${query({ userId })}`,
+    ),
+  setMemberPermission: (
+    userId: string,
+    permission: Permission,
+    state: "default" | "grant" | "revoke",
+  ) =>
+    request<{ permissions: MemberPermissionState }>("/api/org/members/permissions", {
+      method: "PATCH",
+      body: JSON.stringify({ userId, permission, state }),
+    }),
 
   aiProviders: () => request<AiProvidersResponse>("/api/org/ai"),
   saveAiProvider: (input: AiProviderDraft) =>

@@ -506,6 +506,9 @@ function validateMovementInput(input: MovementInput): void {
   if ((input.type === "waste" || input.type === "adjust") && !trimmed(input.reason)) {
     throw new AppError("invalid_input", "A reason is required");
   }
+  if (input.type === "adjust" && input.direction === undefined) {
+    throw new AppError("invalid_input", 'An adjust movement requires direction "in" or "out"');
+  }
   if (input.type === "receive") {
     if (!trimmed(input.lotId) && !trimmed(input.lot?.lotCode)) {
       throw new AppError("invalid_input", "A lot is required to receive stock");
