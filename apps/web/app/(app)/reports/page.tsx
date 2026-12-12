@@ -157,7 +157,7 @@ export default function ReportsPage() {
             </p>
           ) : null}
 
-          <div className="mt-6 grid grid-cols-3 gap-x-5 gap-y-5">
+          <div className="mt-6 grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-3">
             <Stat
               label={`Received · ${data.days}d`}
               value={

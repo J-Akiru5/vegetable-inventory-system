@@ -18,11 +18,14 @@
     "db:seed": "pnpm --filter @vis/db seed",
     "db:reset": "pnpm --filter @vis/db reset",
     "db:backup": "node scripts/backup-db.mjs",
+    "qa:screens": "node scripts/qa-screenshots.mjs",
+    "qa:offline": "node scripts/qa-offline.mjs",
     "release:check": "node scripts/release-check.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm release:check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "playwright-core": "^1.66.0",
     "tsx": "^4.23.15",
     "turbo": "^2.11.14",
     "typescript": "^5.9.3"

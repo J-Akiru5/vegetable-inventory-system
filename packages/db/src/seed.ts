@@ -407,15 +407,15 @@ const lots: SeedLot[] = [
 
 function isoDaysAgo(days: number, hour: number, minute = 0): string {
   const date = new Date();
-  date.setUTCDate(date.getUTCDate() - days);
-  date.setUTCHours(hour, minute, 0, 0);
+  date.setDate(date.getDate() - days);
+  date.setHours(hour, minute, 0, 0);
   return date.toISOString();
 }
 
 function isoDaysAhead(days: number, hour = 18): string {
   const date = new Date();
-  date.setUTCDate(date.getUTCDate() + days);
-  date.setUTCHours(hour, 0, 0, 0);
+  date.setDate(date.getDate() + days);
+  date.setHours(hour, 0, 0, 0);
   return date.toISOString();
 }
 
