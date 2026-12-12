@@ -40,6 +40,10 @@ query. The API derives the organization from the signed session, re-reads `users
 `organizations` on every request, and then checks the route permission. Organization status gates access:
 suspending an organization makes its memberships and permissions resolve to empty immediately.
 
+The signed token also carries a session generation (`users.session_version`, schema v3). A PIN change
+increments it, so every token issued before the change fails revalidation; the device that changed the PIN
+receives a fresh cookie. Existing databases gain the column through an additive migration.
+
 `platform_admins` is separate from `memberships`. A tenant owner cannot promote themselves; the super-admin
 routes use `requirePlatformAdmin`, while tenant routes use `requireAuth(permission)`.
 
