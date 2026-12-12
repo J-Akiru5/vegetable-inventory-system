@@ -25,6 +25,7 @@ import {
 export * from "./types";
 
 const UNITS: Unit[] = ["kg", "g", "piece", "crate", "bunch"];
+const MOVEMENT_TYPES: Movement["type"][] = ["receive", "issue", "waste", "adjust", "return"];
 
 function findRoot(start = process.cwd()): string {
   let dir = start;
@@ -39,7 +40,9 @@ function findRoot(start = process.cwd()): string {
 function dbPath(): string {
   const configured = process.env.DATABASE_PATH;
   if (configured && configured.trim().length > 0) {
-    return resolve(process.cwd(), configured);
+    // Relative paths are written for the repository root in .env.example, even
+    // when a script is launched from packages/db by pnpm.
+    return resolve(findRoot(), configured);
   }
   return join(findRoot(), "data", "vegetable.db");
 }
@@ -57,17 +60,26 @@ export function getDb(): DatabaseSync {
   return database;
 }
 
-export function migrate(): void {
-  const db = getDb();
-  const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
-  db.exec(schema);
-}
-
-export function resetDatabase(): void {
+export function closeDatabase(): void {
   if (database) {
     database.close();
     database = null;
   }
+}
+
+export function migrate(): void {
+  const db = getDb();
+  const source = new URL("./schema.sql", import.meta.url);
+  // Bundlers can move index.ts without copying schema.sql; fall back to the
+  // workspace source path before giving up.
+  const path = existsSync(source)
+    ? source
+    : join(findRoot(), "packages", "db", "src", "schema.sql");
+  db.exec(readFileSync(path, "utf8"));
+}
+
+export function resetDatabase(): void {
+  closeDatabase();
   const path = dbPath();
   for (const suffix of ["", "-wal", "-shm"]) {
     rmSync(`${path}${suffix}`, { force: true });
@@ -106,7 +118,29 @@ function hashRequest(value: unknown): string {
 }
 
 function int(value: unknown): number {
-  return typeof value === "number" ? Math.trunc(value) : Number(value ?? 0);
+  if (typeof value === "number") return Number.isFinite(value) ? Math.trunc(value) : 0;
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
+}
+
+function requireInteger(value: unknown, field: string, min = 0): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min) {
+    throw new AppError("invalid_input", `${field} must be a whole number >= ${min}`);
+  }
+  return value;
+}
+
+function optionalInteger(value: unknown, field: string, fallback: number, min = 0): number {
+  if (value === undefined || value === null) return fallback;
+  return requireInteger(value, field, min);
+}
+
+function validIso(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || value.length === 0 || Number.isNaN(Date.parse(value))) {
+    throw new AppError("invalid_input", `${field} must be an ISO-8601 timestamp`);
+  }
+  return value;
 }
 
 function bool(value: unknown): boolean {
@@ -115,6 +149,14 @@ function bool(value: unknown): boolean {
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function trimmed(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function milliValueCentavos(quantityMilli: number, unitCostCentavos: number): number {
+  return Math.trunc((quantityMilli * unitCostCentavos + 500) / 1000);
 }
 
 function mapProduct(row: Record<string, unknown>): Product {
@@ -151,7 +193,7 @@ function mapLot(row: Record<string, unknown>): Lot {
     expiresAt: text(row.expires_at),
     unitCostCentavos: cost,
     stockMilli: stock,
-    valueCentavos: Math.trunc((stock * cost + 500) / 1000),
+    valueCentavos: milliValueCentavos(stock, cost),
   };
 }
 
@@ -246,9 +288,15 @@ export function getProduct(id: string): {
 
 export function createProduct(input: ProductInput): Product {
   if (!UNITS.includes(input.unit)) throw new AppError("invalid_input", "Invalid unit");
-  if (!input.sku?.trim() || !input.name?.trim() || !input.category?.trim()) {
+  const sku = input.sku?.trim();
+  const name = input.name?.trim();
+  const category = input.category?.trim();
+  if (!sku || !name || !category) {
     throw new AppError("invalid_input", "SKU, name and category are required");
   }
+  const reorderPointMilli = optionalInteger(input.reorderPointMilli, "reorderPointMilli", 0);
+  const shelfLifeDays = optionalInteger(input.shelfLifeDays, "shelfLifeDays", 7);
+  const defaultCostCentavos = optionalInteger(input.defaultCostCentavos, "defaultCostCentavos", 0);
   const id = randomUUID();
   const at = nowIso();
   try {
@@ -260,13 +308,13 @@ export function createProduct(input: ProductInput): Product {
       )
       .run(
         id,
-        input.sku.trim(),
-        input.name.trim(),
-        input.category.trim(),
+        sku,
+        name,
+        category,
         input.unit,
-        Math.max(0, int(input.reorderPointMilli)),
-        Math.max(0, int(input.shelfLifeDays ?? 7)),
-        Math.max(0, int(input.defaultCostCentavos)),
+        reorderPointMilli,
+        shelfLifeDays,
+        defaultCostCentavos,
         at,
         at,
       );
@@ -280,32 +328,60 @@ export function createProduct(input: ProductInput): Product {
 }
 
 export function updateProduct(id: string, patch: ProductPatch): Product {
-  const existing = getProductSummary(id);
+  getProductSummary(id);
   const fields: string[] = [];
   const values: Array<string | number> = [];
   const add = (column: string, value: string | number) => {
     fields.push(`${column} = ?`);
     values.push(value);
   };
-  if (patch.name !== undefined) add("name", patch.name.trim());
-  if (patch.category !== undefined) add("category", patch.category.trim());
+  if (patch.sku !== undefined) {
+    const sku = patch.sku.trim();
+    if (!sku) throw new AppError("invalid_input", "SKU is required");
+    add("sku", sku);
+  }
+  if (patch.name !== undefined) {
+    const name = patch.name.trim();
+    if (!name) throw new AppError("invalid_input", "Name is required");
+    add("name", name);
+  }
+  if (patch.category !== undefined) {
+    const category = patch.category.trim();
+    if (!category) throw new AppError("invalid_input", "Category is required");
+    add("category", category);
+  }
   if (patch.unit !== undefined) {
     if (!UNITS.includes(patch.unit)) throw new AppError("invalid_input", "Invalid unit");
     add("unit", patch.unit);
   }
-  if (patch.reorderPointMilli !== undefined)
-    add("reorder_point_milli", Math.max(0, int(patch.reorderPointMilli)));
-  if (patch.shelfLifeDays !== undefined)
-    add("shelf_life_days", Math.max(0, int(patch.shelfLifeDays)));
-  if (patch.defaultCostCentavos !== undefined)
-    add("default_cost_centavos", Math.max(0, int(patch.defaultCostCentavos)));
-  if (patch.isActive !== undefined) add("is_active", patch.isActive ? 1 : 0);
-  if (fields.length === 0) return existing;
+  if (patch.reorderPointMilli !== undefined) {
+    add("reorder_point_milli", requireInteger(patch.reorderPointMilli, "reorderPointMilli"));
+  }
+  if (patch.shelfLifeDays !== undefined) {
+    add("shelf_life_days", requireInteger(patch.shelfLifeDays, "shelfLifeDays"));
+  }
+  if (patch.defaultCostCentavos !== undefined) {
+    add("default_cost_centavos", requireInteger(patch.defaultCostCentavos, "defaultCostCentavos"));
+  }
+  if (patch.isActive !== undefined) {
+    if (typeof patch.isActive !== "boolean") {
+      throw new AppError("invalid_input", "isActive must be a boolean");
+    }
+    add("is_active", patch.isActive ? 1 : 0);
+  }
+  if (fields.length === 0) return getProductSummary(id);
   add("updated_at", nowIso());
   values.push(id);
-  getDb()
-    .prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`)
-    .run(...values);
+  try {
+    getDb()
+      .prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`)
+      .run(...values);
+  } catch (error) {
+    if (String(error).includes("UNIQUE")) {
+      throw new AppError("conflict", "SKU already exists", 409);
+    }
+    throw error;
+  }
   return getProductSummary(id);
 }
 
@@ -322,7 +398,8 @@ export function listSuppliers(): Supplier[] {
 }
 
 export function createSupplier(input: SupplierInput): Supplier {
-  if (!input.name?.trim()) throw new AppError("invalid_input", "Supplier name is required");
+  const name = input.name?.trim();
+  if (!name) throw new AppError("invalid_input", "Supplier name is required");
   const id = randomUUID();
   getDb()
     .prepare(
@@ -331,7 +408,7 @@ export function createSupplier(input: SupplierInput): Supplier {
     )
     .run(
       id,
-      input.name.trim(),
+      name,
       input.contactName?.trim() || null,
       input.phone?.trim() || null,
       input.notes?.trim() || null,
@@ -405,115 +482,201 @@ function findLotForProduct(lotId: string, productId: string): Record<string, unk
   return lot;
 }
 
-function fefoLot(productId: string, requiredMilli: number): string {
+function assertSupplier(supplierId: string | undefined | null): string | null {
+  const id = trimmed(supplierId);
+  if (!id) return null;
+  const row = getDb().prepare("SELECT id FROM suppliers WHERE id = ?").get(id) as
+    | { id: string }
+    | undefined;
+  if (!row) throw new AppError("invalid_input", "Supplier not found");
+  return id;
+}
+
+interface FefoLot {
+  id: string;
+  unitCostCentavos: number;
+}
+
+function fefoLot(productId: string, requiredMilli: number): FefoLot {
   const lots = getDb()
     .prepare(
-      `SELECT v.lot_id, v.stock_milli
+      `SELECT v.lot_id, v.stock_milli, v.unit_cost_centavos
        FROM v_lot_stock v
        WHERE v.product_id = ? AND v.stock_milli > 0
        ORDER BY (v.expires_at IS NULL), v.expires_at, v.received_at, v.lot_id`,
     )
-    .all(productId) as Array<{ lot_id: string; stock_milli: number }>;
+    .all(productId) as Array<{
+    lot_id: string;
+    stock_milli: number;
+    unit_cost_centavos: number;
+  }>;
   const usable = lots.find((lot) => int(lot.stock_milli) >= requiredMilli);
-  if (usable) return String(usable.lot_id);
+  if (usable) {
+    return {
+      id: String(usable.lot_id),
+      unitCostCentavos: int(usable.unit_cost_centavos),
+    };
+  }
   const available = lots.reduce((sum, lot) => sum + int(lot.stock_milli), 0);
-  throw new AppError("insufficient_stock", "Not enough stock in a single lot", 409, {
+  throw new AppError("insufficient_stock", "Not enough stock in any single lot", 409, {
     availableMilli: available,
   });
 }
 
-export function createMovement(input: MovementInput): { movement: Movement; duplicate?: boolean } {
-  if (!input.idempotencyKey?.trim()) {
+function idempotencyPayload(input: MovementInput): Record<string, unknown> {
+  return {
+    type: input.type,
+    productId: trimmed(input.productId),
+    lotId: trimmed(input.lotId) || null,
+    lot: input.lot
+      ? {
+          lotCode: trimmed(input.lot.lotCode),
+          supplierId: trimmed(input.lot.supplierId) || null,
+          expiresAt: trimmed(input.lot.expiresAt) || null,
+        }
+      : null,
+    quantityMilli: input.quantityMilli,
+    direction: input.direction ?? null,
+    unitCostCentavos: input.unitCostCentavos ?? null,
+    reason: trimmed(input.reason) || null,
+    note: trimmed(input.note) || null,
+    reference: trimmed(input.reference) || null,
+    occurredAt: trimmed(input.occurredAt) || null,
+    createdBy: trimmed(input.createdBy) || "Admin",
+  };
+}
+
+function validateMovementInput(input: MovementInput): void {
+  if (!trimmed(input.idempotencyKey)) {
     throw new AppError("invalid_input", "idempotencyKey is required");
   }
-  if (!Number.isInteger(input.quantityMilli) || input.quantityMilli <= 0) {
-    throw new AppError("invalid_input", "quantityMilli must be a positive integer");
+  if (!MOVEMENT_TYPES.includes(input.type)) {
+    throw new AppError("invalid_input", "Invalid movement type");
   }
-  const db = getDb();
-  const requestHash = hashRequest(input);
-  const existing = db
-    .prepare("SELECT request_hash, response_json FROM idempotency_keys WHERE key = ?")
-    .get(input.idempotencyKey) as { request_hash: string; response_json: string } | undefined;
-  if (existing) {
-    if (existing.request_hash !== requestHash) {
-      throw new AppError(
-        "idempotency_reuse",
-        "Idempotency key reused with a different payload",
-        409,
-      );
+  if (!trimmed(input.productId)) {
+    throw new AppError("invalid_input", "productId is required");
+  }
+  requireInteger(input.quantityMilli, "quantityMilli", 1);
+  if (input.direction !== undefined) {
+    if (input.direction !== "in" && input.direction !== "out") {
+      throw new AppError("invalid_input", 'direction must be "in" or "out"');
     }
-    const movement = JSON.parse(existing.response_json) as Movement;
-    return { movement, duplicate: true };
+    if (input.type !== "adjust") {
+      throw new AppError("invalid_input", "direction is only valid for adjust");
+    }
   }
-
-  const productRow = db
-    .prepare("SELECT * FROM products WHERE id = ? AND is_active = 1")
-    .get(input.productId) as Record<string, unknown> | undefined;
-  if (!productRow) throw new AppError("not_found", "Product not found", 404);
-
-  if (
-    input.type === "receive" &&
-    (!Number.isInteger(input.unitCostCentavos ?? NaN) || (input.unitCostCentavos ?? 0) < 0)
-  ) {
-    throw new AppError("invalid_input", "unitCostCentavos is required for receive");
-  }
-  if ((input.type === "waste" || input.type === "adjust") && !input.reason?.trim()) {
+  if ((input.type === "waste" || input.type === "adjust") && !trimmed(input.reason)) {
     throw new AppError("invalid_input", "A reason is required");
   }
+  if (input.type === "receive") {
+    if (!trimmed(input.lotId) && !trimmed(input.lot?.lotCode)) {
+      throw new AppError("invalid_input", "A lot is required to receive stock");
+    }
+    if (input.unitCostCentavos === undefined || input.unitCostCentavos === null) {
+      throw new AppError("invalid_input", "unitCostCentavos is required for receive");
+    }
+    requireInteger(input.unitCostCentavos, "unitCostCentavos");
+  } else if (input.unitCostCentavos !== undefined && input.unitCostCentavos !== null) {
+    requireInteger(input.unitCostCentavos, "unitCostCentavos");
+  }
+  if (input.type === "return" && !trimmed(input.lotId) && !trimmed(input.lot?.lotCode)) {
+    throw new AppError("invalid_input", "A lot is required for a return");
+  }
+  if (input.lot?.supplierId !== undefined && typeof input.lot.supplierId !== "string") {
+    throw new AppError("invalid_input", "supplierId must be a string");
+  }
+  validIso(input.occurredAt, "occurredAt");
+  validIso(input.lot?.expiresAt, "expiresAt");
+}
+
+export function createMovement(input: MovementInput): { movement: Movement; duplicate?: boolean } {
+  const idempotencyKey = trimmed(input.idempotencyKey);
+  if (!idempotencyKey) {
+    throw new AppError("invalid_input", "idempotencyKey is required");
+  }
+  const db = getDb();
+  const requestHash = hashRequest(idempotencyPayload(input));
 
   return transaction(() => {
-    let lotId = input.lotId;
-    let unitCost = input.unitCostCentavos;
+    const existing = db
+      .prepare("SELECT request_hash, response_json FROM idempotency_keys WHERE key = ?")
+      .get(idempotencyKey) as { request_hash: string; response_json: string } | undefined;
+    if (existing) {
+      if (existing.request_hash !== requestHash) {
+        throw new AppError(
+          "idempotency_reuse",
+          "Idempotency key reused with a different payload",
+          409,
+        );
+      }
+      const movement = JSON.parse(existing.response_json) as Movement;
+      return { movement, duplicate: true };
+    }
+
+    // A key that is not known yet must identify a valid movement.
+    validateMovementInput(input);
+    const productId = trimmed(input.productId);
+    const productRow = db
+      .prepare("SELECT * FROM products WHERE id = ? AND is_active = 1")
+      .get(productId) as Record<string, unknown> | undefined;
+    if (!productRow) throw new AppError("not_found", "Product not found", 404);
+
+    const at = input.occurredAt ? new Date(input.occurredAt).toISOString() : nowIso();
+    let lotId = trimmed(input.lotId) || undefined;
+    let lotRow: Record<string, unknown> | undefined;
+    let unitCost: number | undefined =
+      input.unitCostCentavos === undefined || input.unitCostCentavos === null
+        ? undefined
+        : requireInteger(input.unitCostCentavos, "unitCostCentavos");
 
     if (input.type === "receive" || input.type === "return") {
       if (lotId) {
-        const lot = findLotForProduct(lotId, input.productId);
-        unitCost = unitCost ?? int(lot.unit_cost_centavos);
+        lotRow = findLotForProduct(lotId, productId);
       } else {
-        if (!input.lot?.lotCode?.trim()) {
+        const lotCode = trimmed(input.lot?.lotCode);
+        if (!lotCode) {
           throw new AppError("invalid_input", "A lot is required to receive stock");
         }
         const existingLot = db
           .prepare("SELECT * FROM lots WHERE product_id = ? AND lot_code = ?")
-          .get(input.productId, input.lot.lotCode.trim()) as Record<string, unknown> | undefined;
+          .get(productId, lotCode) as Record<string, unknown> | undefined;
         if (existingLot) {
+          lotRow = existingLot;
           lotId = String(existingLot.id);
-          unitCost = unitCost ?? int(existingLot.unit_cost_centavos);
         } else {
+          const supplierId = assertSupplier(input.lot?.supplierId);
+          const cost = unitCost ?? Math.max(0, int(productRow.default_cost_centavos));
+          const expiresAt = input.lot?.expiresAt
+            ? new Date(input.lot.expiresAt).toISOString()
+            : null;
           lotId = randomUUID();
-          const at = input.occurredAt ?? nowIso();
           db.prepare(
             `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(
-            lotId,
-            input.productId,
-            input.lot.supplierId ?? null,
-            input.lot.lotCode.trim(),
-            at,
-            input.lot.expiresAt ?? null,
-            Math.max(0, int(unitCost ?? productRow.default_cost_centavos)),
-            nowIso(),
-          );
+          ).run(lotId, productId, supplierId, lotCode, at, expiresAt, cost, nowIso());
+          lotRow = { id: lotId, unit_cost_centavos: cost };
+          unitCost = cost;
         }
       }
-    } else if (!lotId && input.type === "adjust" && input.direction === "in") {
+    } else if (input.type === "adjust" && input.direction === "in" && !lotId) {
+      const cost = unitCost ?? Math.max(0, int(productRow.default_cost_centavos));
       lotId = randomUUID();
       db.prepare(
         `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
          VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)`,
-      ).run(
-        lotId,
-        input.productId,
-        `ADJ-${(input.occurredAt ?? nowIso()).slice(0, 10)}-${lotId.slice(0, 6)}`,
-        input.occurredAt ?? nowIso(),
-        Math.max(0, int(unitCost ?? productRow.default_cost_centavos)),
-        nowIso(),
-      );
+      ).run(lotId, productId, `ADJ-${at.slice(0, 10)}-${lotId.slice(0, 6)}`, at, cost, nowIso());
+      lotRow = { id: lotId, unit_cost_centavos: cost };
+      unitCost = cost;
     } else if (!lotId) {
-      lotId = fefoLot(input.productId, input.quantityMilli);
+      const fefo = fefoLot(productId, input.quantityMilli);
+      lotId = fefo.id;
+      lotRow = { id: fefo.id, unit_cost_centavos: fefo.unitCostCentavos };
     } else {
-      findLotForProduct(lotId, input.productId);
+      lotRow = findLotForProduct(lotId, productId);
+    }
+
+    if (unitCost === undefined && lotRow) {
+      unitCost = int(lotRow.unit_cost_centavos);
     }
 
     const direction =
@@ -526,7 +689,12 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
             : -1;
     const signed = direction * input.quantityMilli;
 
-    if (signed < 0 && lotId) {
+    if (signed < 0) {
+      if (!lotId) {
+        throw new AppError("insufficient_stock", "No lot available for this movement", 409, {
+          availableMilli: 0,
+        });
+      }
       const available = lotStock(lotId);
       if (available + signed < 0) {
         throw new AppError("insufficient_stock", "Not enough stock in this lot", 409, {
@@ -536,7 +704,6 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
     }
 
     const id = randomUUID();
-    const occurredAt = input.occurredAt ?? nowIso();
     db.prepare(
       `INSERT INTO movements
        (id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
@@ -544,24 +711,24 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
     ).run(
       id,
       lotId ?? null,
-      input.productId,
+      productId,
       input.type,
       signed,
       unitCost ?? null,
-      input.reason?.trim() || null,
-      input.note?.trim() || null,
-      input.reference?.trim() || null,
-      occurredAt,
-      input.createdBy ?? "Admin",
-      input.idempotencyKey,
+      trimmed(input.reason) || null,
+      trimmed(input.note) || null,
+      trimmed(input.reference) || null,
+      at,
+      trimmed(input.createdBy) || "Admin",
+      idempotencyKey,
       nowIso(),
     );
-    db.prepare("UPDATE products SET updated_at = ? WHERE id = ?").run(nowIso(), input.productId);
+    db.prepare("UPDATE products SET updated_at = ? WHERE id = ?").run(nowIso(), productId);
 
     const movement = getMovementRow(id);
     db.prepare(
       "INSERT INTO idempotency_keys (key, request_hash, response_json, created_at) VALUES (?, ?, ?, ?)",
-    ).run(input.idempotencyKey, requestHash, JSON.stringify(movement), nowIso());
+    ).run(idempotencyKey, requestHash, JSON.stringify(movement), nowIso());
     return { movement };
   });
 }
@@ -580,7 +747,11 @@ export function syncMovements(inputs: MovementInput[]): SyncResult[] {
         return {
           idempotencyKey: input.idempotencyKey,
           status:
-            error.code === "insufficient_stock" || error.code === "conflict" ? "conflict" : "error",
+            error.code === "insufficient_stock" ||
+            error.code === "conflict" ||
+            error.code === "idempotency_reuse"
+              ? "conflict"
+              : "error",
           message: error.message,
         };
       }
@@ -595,7 +766,7 @@ export function syncMovements(inputs: MovementInput[]): SyncResult[] {
 
 export function getDashboard(): Dashboard {
   const db = getDb();
-  const warningDays = int(getSettings().expiryWarningDays ?? "3");
+  const warningDays = Math.max(0, int(getSettings().expiryWarningDays ?? "3"));
   const products = listProducts({ status: "all" });
   const lowStock = products.filter((p) => p.status !== "ok").slice(0, 8);
   const now = new Date();
@@ -657,11 +828,12 @@ export function getReports(days = 7): Report {
   const since = new Date(Date.now() - windowDays * 86_400_000).toISOString();
   const wasteByReason = db
     .prepare(
-      `SELECT COALESCE(reason, 'unspecified') AS reason,
-              SUM(ABS(quantity_milli)) AS quantity_milli,
-              CAST((SUM(ABS(quantity_milli) * COALESCE(unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
-       FROM movements WHERE type = 'waste' AND occurred_at >= ?
-       GROUP BY COALESCE(reason, 'unspecified') ORDER BY value_centavos DESC`,
+      `SELECT COALESCE(m.reason, 'unspecified') AS reason,
+              SUM(ABS(m.quantity_milli)) AS quantity_milli,
+              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
+       FROM movements m LEFT JOIN lots l ON l.id = m.lot_id
+       WHERE m.type = 'waste' AND m.occurred_at >= ?
+       GROUP BY COALESCE(m.reason, 'unspecified') ORDER BY value_centavos DESC`,
     )
     .all(since) as Array<{ reason: string; quantity_milli: number; value_centavos: number }>;
   const valueByCategory = db
@@ -688,8 +860,10 @@ export function getReports(days = 7): Report {
   const topWaste = db
     .prepare(
       `SELECT m.product_id, p.name, SUM(ABS(m.quantity_milli)) AS quantity_milli,
-              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
-       FROM movements m JOIN products p ON p.id = m.product_id
+              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
+       FROM movements m
+       JOIN products p ON p.id = m.product_id
+       LEFT JOIN lots l ON l.id = m.lot_id
        WHERE m.type = 'waste' AND m.occurred_at >= ?
        GROUP BY m.product_id, p.name ORDER BY value_centavos DESC LIMIT 5`,
     )
@@ -702,10 +876,11 @@ export function getReports(days = 7): Report {
   const totals = db
     .prepare(
       `SELECT
-        CAST((SUM(CASE WHEN type IN ('receive','return') THEN quantity_milli * COALESCE(unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS received,
-        CAST((SUM(CASE WHEN type = 'waste' THEN ABS(quantity_milli) * COALESCE(unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS wasted,
-        CAST((SUM(CASE WHEN type = 'issue' THEN ABS(quantity_milli) * COALESCE(unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS issued
-       FROM movements WHERE occurred_at >= ?`,
+        CAST((SUM(CASE WHEN m.type IN ('receive','return') THEN m.quantity_milli * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS received,
+        CAST((SUM(CASE WHEN m.type = 'waste' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS wasted,
+        CAST((SUM(CASE WHEN m.type = 'issue' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS issued
+       FROM movements m LEFT JOIN lots l ON l.id = m.lot_id
+       WHERE m.occurred_at >= ?`,
     )
     .get(since) as { received: number; wasted: number; issued: number };
 
