@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release), `develop` (integration), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `8e28004`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -34,39 +34,48 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 6. The client never trusts a cached stock number as truth; it queues events and shows the server result.
 7. A queued offline movement survives reload and syncs exactly once.
 
-## 4. Task board
+## 4. Agent workspaces
+
+| Agent | Worktree | Branch | Issue |
+|---|---|---|---|
+| database | `C:\Users\Lenovo\Dev\vegetable-inventory-system-wt-database` | `feat/database` | #3 |
+| backend | `C:\Users\Lenovo\Dev\vegetable-inventory-system-wt-backend` | `feat/backend` | #4, #5 |
+| frontend | `C:\Users\Lenovo\Dev\vegetable-inventory-system-wt-frontend` | `feat/frontend` | #6, #7, #8 |
+| orchestrator | `C:\Users\Lenovo\Dev\vegetable-inventory-system` | `develop` | #1, #9 |
+
+## 5. Task board
 
 | ID | Task | Owner | Issue | Status |
 |---|---|---|---|---|
-| VIS-001 | Bootstrap repo, v0.1.0, SSOT, branches, issues | orchestrator | TBD | done |
-| VIS-002 | Database schema, views, migrations, seed | database | TBD | queued |
-| VIS-003 | DB repositories and DB tests | database | TBD | queued |
-| VIS-004 | PIN auth, session, API middleware | backend | TBD | queued |
-| VIS-005 | API routes: dashboard, products, suppliers, movements, reports, settings | backend | TBD | queued |
-| VIS-006 | Offline sync endpoint with idempotency | backend | TBD | queued |
-| VIS-007 | App shell: desktop sidebar, mobile bottom nav, sync status | frontend | TBD | queued |
-| VIS-008 | Dashboard page + GSAP counters | frontend | TBD | queued |
-| VIS-009 | Inventory list and product detail | frontend | TBD | queued |
-| VIS-010 | Receive stock flow | frontend | TBD | queued |
-| VIS-011 | Issue / waste / adjust flow | frontend | TBD | queued |
-| VIS-012 | Movements ledger | frontend | TBD | queued |
-| VIS-013 | Suppliers and reports | frontend | TBD | queued |
-| VIS-014 | Settings and login | frontend | TBD | queued |
-| VIS-015 | Offline cache, outbox, PWA, service worker | frontend | TBD | queued |
-| VIS-016 | Design QA, mobile/desktop screenshots, a11y | orchestrator | TBD | queued |
-| VIS-017 | Integration, tests, docs, release prep | orchestrator | TBD | queued |
+| VIS-001 | Bootstrap repo, v0.1.0, SSOT, branches, issues | orchestrator | #2 | done |
+| VIS-002 | Database schema, views, migrations, seed | database | #3 | in progress |
+| VIS-003 | DB repositories and DB tests | database | #3 | in progress |
+| VIS-004 | PIN auth, session, API middleware | backend | #4 | in progress |
+| VIS-005 | Read APIs: dashboard, products, suppliers, movements, reports, settings, catalog | backend | #4 | in progress |
+| VIS-006 | Movement API, idempotency, offline sync endpoint | backend | #5 | in progress |
+| VIS-007 | App shell: desktop sidebar, mobile bottom nav, sync status | frontend | #6 | in progress |
+| VIS-008 | Dashboard page + GSAP counters | frontend | #6 | in progress |
+| VIS-009 | Inventory list and product detail | frontend | #7 | in progress |
+| VIS-010 | Receive stock flow | frontend | #7 | in progress |
+| VIS-011 | Issue / waste / adjust flow | frontend | #7 | in progress |
+| VIS-012 | Movements ledger | frontend | #7 | in progress |
+| VIS-013 | Suppliers and reports | frontend | #7 | in progress |
+| VIS-014 | Settings and login polish | frontend | #7 | in progress |
+| VIS-015 | Offline cache, outbox, PWA, service worker | frontend | #8 | in progress |
+| VIS-016 | Design QA, mobile/desktop screenshots, a11y | orchestrator | #9 | queued |
+| VIS-017 | Integration, tests, docs, release prep | orchestrator | #9 | queued |
 
-## 5. API contract
+## 6. API contract
 
 The authoritative contract is [`contracts/api.md`](contracts/api.md). It is frozen for v0.1.0. Change it only by
 appending a decision in this file and notifying all agents.
 
-## 6. Design contract
+## 7. Design contract
 
 The authoritative design is [`design/DESIGN.md`](design/DESIGN.md) and the root `DESIGN.md`. Palette, type, layout,
 and motion rules are not suggestions. Frontend changes that alter them need an SSOT entry.
 
-## 7. Decisions
+## 8. Decisions
 
 | # | Decision | Why |
 |---|---|---|
@@ -79,11 +88,11 @@ and motion rules are not suggestions. Frontend changes that alter them need an S
 | D7 | Generic product name | Naming is deferred; avoid branding work now. |
 | D8 | No staging branch | `develop` is integration, `main` is release. |
 
-## 8. Blockers
+## 9. Blockers
 
-- None at bootstrap. Resource level is amber (2 GB free RAM); heavy installs run one at a time.
+- None at dispatch. Resource level is amber; avoid parallel heavy builds.
 
-## 9. Agent journal rule
+## 10. Agent journal rule
 
 Every agent appends to `.ssot/journal/<agent>.md` in its own branch after work, and comments on its issue. The
 orchestrator merges the journal into `ssot` and updates this file. Never edit this file from a feature branch.
