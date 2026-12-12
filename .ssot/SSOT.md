@@ -1,11 +1,11 @@
 # SSOT — Vegetable Inventory System
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Phase:** Build
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `8f7a15a`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `1227172`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -21,8 +21,11 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 - GSAP for restrained motion; `prefers-reduced-motion` respected.
 - SQLite via Node's built-in `node:sqlite`; SQL migrations and integer quantities/money.
 - Dexie for the offline cache and outbox; custom service worker for the PWA shell.
-- Vitest for unit/DB tests; Playwright is out of scope for v0.1.0.
-- Local PIN auth with an HMAC-signed cookie; no external auth.
+- Vitest for unit/DB/API tests; Playwright (headless Chrome) for visual QA.
+- Username/email + PIN auth with an HMAC-signed cookie, DB-revalidated membership and platform authority.
+- Organizations, memberships, RBAC permissions, per-membership overrides and platform admins.
+- English, Tagalog and Hiligaynon dictionaries; light/dark/system themes.
+- Server-side AI proxy with encrypted provider keys and a local ledger-grounded fallback.
 
 ## 3. Invariants
 
@@ -32,7 +35,10 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 4. A waste or adjust movement requires a reason. A receive requires a lot and a unit cost.
 5. The API is idempotent for movement creation via `idempotencyKey`.
 6. The client never trusts a cached stock number as truth; it queues events and shows the server result.
-7. A queued offline movement survives reload and syncs exactly once.
+7. A queued offline movement survives reload and syncs exactly once and only into its own organization.
+8. Every operational row carries `org_id`; repository functions require an explicit organization.
+9. API authorization is permission-based and fails closed; a platform admin is not a tenant role.
+10. AI provider keys are encrypted at rest and never returned to the browser.
 
 ## 4. Agent workspaces
 
@@ -64,11 +70,21 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-015 | Offline cache, outbox, PWA, service worker | frontend | #8 | done |
 | VIS-016 | Design QA, mobile/desktop screenshots, a11y | orchestrator | #9 | done |
 | VIS-017 | Integration, tests, docs, release prep | orchestrator | #9 | done |
+| VIS-018 | Theme system: light, dark, system, chart tokens | orchestrator | #15 | done |
+| VIS-019 | i18n: English, Tagalog, Hiligaynon dictionaries + switcher | orchestrator | #15 | done |
+| VIS-020 | Tenancy schema: organizations, memberships, per-org rows | orchestrator | #14 | done |
+| VIS-021 | RBAC: roles, permissions, guards, last-owner protection | orchestrator | #14 | done |
+| VIS-022 | Session: username/PIN, org switch, DB revalidation | orchestrator | #14 | done |
+| VIS-023 | Super-admin portal: orgs, users, audit | orchestrator | #16 | done |
+| VIS-024 | AI assistant: encrypted key config, providers, local fallback | orchestrator | #17 | done |
+| VIS-025 | Tenant-scoped offline cache and outbox | orchestrator | #14 | done |
+| VIS-026 | Migration from v0.1.0 data and 0.2.0 version alignment | orchestrator | #18 | done |
+| VIS-027 | 0.2.0 QA: dark/Tagalog/Hiligaynon screenshots, migration proof | orchestrator | #18 | done |
 
 ## 6. API contract
 
-The authoritative contract is [`contracts/api.md`](contracts/api.md). It is frozen for v0.1.0. Change it only by
-appending a decision in this file and notifying all agents.
+The authoritative contract is [`contracts/api.md`](contracts/api.md). It is current for v0.2.0 and includes
+tenancy, session, member, AI and platform routes. Change it only by appending a decision in this file and notifying all agents.
 
 ## 7. Design contract
 
@@ -87,6 +103,13 @@ and motion rules are not suggestions. Frontend changes that alter them need an S
 | D6 | Desktop sidebar, mobile bottom nav | Matches the two real usage scenes; requested explicitly. |
 | D7 | Generic product name | Naming is deferred; avoid branding work now. |
 | D8 | No staging branch | `develop` is integration, `main` is release. |
+| D9 | Explicit `orgId` on repository functions | Compile-time pressure beats an implicit request-scoped tenant; no unscoped query can slip through. |
+| D10 | Sessions re-read membership and org status | Suspension and role changes take effect immediately; the cookie carries only identity and active org. |
+| D11 | Platform admin is a separate table | A tenant owner can never promote themselves into the super-admin console. |
+| D12 | Client-side dictionary provider, not locale-prefixed routes | The app is a local SPA-like shell; avoids restructuring every route and URL. |
+| D13 | Server-side AI proxy | The browser never receives a provider key; the server resolves org then platform providers. |
+| D14 | Deterministic local assistant fallback | The assistant is useful before a key exists and remains honest about not being a provider answer. |
+| D15 | Tenant-scoped offline key prefixes and outbox `orgId` | Prevents cached or queued data from one organization appearing in another. |
 
 ## 8a. Contract amendments (2026-12-12, post-audit)
 
@@ -105,6 +128,28 @@ The read-only API audit found semantic gaps; the contract was clarified, not bro
 8. **Catalog management:** products carry an optional unique `barcode`; `GET /api/products?q=` matches
    name, SKU or barcode. `POST/PATCH /api/products` accept it. Reorder worklist and CSV exports are
    client-side projections, not new API contracts.
+
+## 8b. 0.2.0 platform increment
+
+- **Demo accounts:** `admin` / `2468` (owner of Jaro Green Stall, admin of Tagum Veggie Corner),
+  `manager` / `7531`, `staff` / `1357`, `viewer` / `8642`, `superadmin` / `9999`.
+- **Organizations:** Jaro Green Stall (12 products) and Tagum Veggie Corner (4 products) are seeded with separate
+  ledgers and memberships.
+- **Roles:** `owner`, `admin`, `manager`, `staff`, `viewer`; permission defaults plus per-membership grant/revoke.
+- **Tenant scope:** products, suppliers, lots, movements, settings, idempotency keys, audit entries, AI providers,
+  offline cache and outbox all carry an organization.
+- **Theme:** light, dark and system; CSS variables drive Tailwind and Recharts, with a pre-paint script and cookie.
+- **Languages:** English, Tagalog (`tl`) and Hiligaynon (`hil`). Product categories, dates, statuses, navigation,
+  dashboard, settings, assistant and super-admin chrome are translated; user-entered product names remain as stored.
+- **Assistant:** `/assistant`; provider chain is organization rows then platform rows. Supported adapters: OpenAI,
+  OpenAI-compatible, Google Gemini, Anthropic and OpenCode Go. Keys use AES-256-GCM with `AI_SECRET_KEY` or
+  `APP_SECRET` as the local fallback. With no key or a failed provider, the server answers from the ledger.
+- **Super admin:** `/superadmin`, guarded server-side and by API authorization. Manages organizations, users,
+  platform AI providers and the audit trail.
+- **Migration:** a v0.1.0 database is upgraded in place: old tables are copied under `org-jaro`, a bootstrap owner
+  is created from `APP_PIN`, views are recreated with `org_id`, and the old tables are dropped. Verified with a
+  temporary v0.1.0 database (product, lot, movement, setting preserved; stock projection 5000).
+- **Version:** `0.2.0` in root/package manifests, `VERSION`, image content and health.
 
 ## 9. Blockers
 

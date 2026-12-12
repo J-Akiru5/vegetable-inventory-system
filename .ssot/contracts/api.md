@@ -1,21 +1,68 @@
-# API contract — v0.1.0 (frozen)
+# API contract — v0.2.0
 
 All routes are under `apps/web/app/api`. JSON in, JSON out. All timestamps are ISO-8601 UTC strings.
 All quantities are integer **milli-units** (1 kg = 1000, 1 piece = 1000). All money is integer **centavos**.
+Every operational read/write is scoped to the session's active organization. The organization comes from the
+signed session and is revalidated against `memberships` and `organizations` on every request; it is never taken
+from a request body.
 
 ## Envelope and errors
 
 Success: the resource JSON directly.
 Error: `{ "error": { "code": "string", "message": "string", "details"?: unknown } }` with an HTTP status.
-Codes: `unauthorized`, `invalid_input`, `not_found`, `insufficient_stock`, `conflict`, `idempotency_reuse`, `server_error`.
+Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `invalid_input`, `not_found`, `insufficient_stock`,
+`conflict`, `idempotency_reuse`, `provider_error`, `server_error`.
 
-## Auth
+## Auth and session
 
-`POST /api/auth/login` `{ pin: string }` → `{ ok: true, user: { name: "Admin" } }` and sets `vis_session` cookie (HttpOnly, SameSite=Lax, 7 days).
-`POST /api/auth/logout` → `{ ok: true }`, clears cookie.
-`GET /api/auth/session` → `{ authenticated: boolean }`.
+`POST /api/auth/login` body `{ username?: string, pin: string, orgSlug?: string }`
+→ `{ ok: true, session: SessionData, redirectTo: string }` and sets `vis_session` (HttpOnly, SameSite=Lax, 7 days).
+- `username` accepts a username or email. When omitted, the PIN must identify exactly one active user; otherwise
+  `409 ambiguous_login`.
+- The first active membership is selected unless `orgSlug` is supplied. Platform-only users receive
+  `org: null` and `redirectTo: "/superadmin"`.
 
-All other routes require a valid session and return `401` otherwise.
+`POST /api/auth/logout` → `{ ok: true }`, clears the cookie.
+
+`GET /api/auth/session` → `SessionData` or `{ authenticated: false }`.
+
+`POST /api/auth/org` body `{ orgId: string }` → `{ ok: true, session: SessionData }`, rotates the cookie to that
+membership. Returns `403` when the user is not an active member.
+
+```ts
+type MemberRole = "owner" | "admin" | "manager" | "staff" | "viewer";
+type Permission =
+  | "view_dashboard" | "view_inventory" | "view_movements" | "view_reports"
+  | "record_movements" | "manage_catalog" | "manage_suppliers" | "manage_settings"
+  | "manage_members" | "manage_ai" | "use_ai";
+
+interface SessionData {
+  authenticated: true;
+  user: { id: string; name: string; username: string; email: string | null };
+  org: {
+    id: string; name: string; slug: string;
+    status: "active" | "suspended" | "archived";
+    plan: "stall" | "market" | "network";
+    role: MemberRole | null;
+  } | null;
+  memberships: Array<{ orgId: string; orgName: string; orgSlug: string; orgStatus: string; role: MemberRole }>;
+  permissions: Permission[];
+  platformAdmin: boolean;
+}
+```
+
+Tenant routes declare a permission: `view_dashboard`, `view_inventory`, `view_movements`, `view_reports`,
+`record_movements`, `manage_catalog`, `manage_suppliers`, `manage_settings`, `manage_members`, `manage_ai`,
+`use_ai`. A missing permission returns `403 forbidden`; a missing/invalid session returns `401 unauthorized`.
+
+Role defaults:
+- `owner` and `admin`: every permission.
+- `manager`: reads, `record_movements`, `manage_catalog`, `manage_suppliers`, `use_ai`.
+- `staff`: dashboard, inventory, movements, `record_movements`, `use_ai`.
+- `viewer`: dashboard, inventory, movements, reports, `use_ai`.
+
+Per-membership rows in `membership_permissions` may grant an extra permission or revoke one; a revoked row removes
+it even from an owner.
 
 ## Shared types
 
@@ -197,6 +244,68 @@ Allowed keys: `storeName`, `currency`, `lowStockDefaultMilli`, `expiryWarningDay
 - `expiryWarningDays`: integer 1–365.
 Invalid values return `400 invalid_input`; unknown keys are ignored.
 
+## Members
+
+All routes require `manage_members`.
+
+`GET /api/org/members` → `{ members: Member[] }`
+
+```ts
+interface Member {
+  membershipId: string; userId: string; username: string; name: string;
+  email: string | null; role: MemberRole; isActive: boolean;
+  lastLoginAt: string | null; createdAt: string;
+}
+```
+
+`POST /api/org/members` body `{ username, name, email?, pin, role }` → `{ member }` (201). Creates a user when the
+username does not exist, then attaches the membership.
+
+`PATCH /api/org/members` body `{ userId, role }` → `{ member }`. The last owner cannot be demoted.
+
+`DELETE /api/org/members?userId=` → `{ ok: true }`. The last owner cannot be removed, and a user cannot remove their
+own membership.
+
+## AI providers
+
+Organization routes require `manage_ai`; platform routes require platform admin.
+
+`GET /api/org/ai` → `{ organization: AiProviderConfig[], platform: AiProviderConfig[], secretStorage, catalog }`.
+`POST /api/org/ai` and `PATCH /api/org/ai` accept `{ provider, label?, baseUrl?, model?, apiKey?, apiKeyEnv?,
+enabled?, priority? }`; PATCH requires `id`. `DELETE /api/org/ai?id=` removes a row.
+`POST /api/org/ai/test?id=` performs a small provider round-trip and returns `{ ok, reply, provider, model }`.
+
+```ts
+interface AiProviderConfig {
+  id: string; orgId: string | null;
+  provider: "openai" | "openai-compatible" | "gemini" | "anthropic" | "opencode-go";
+  label: string; baseUrl: string | null; model: string | null; apiKeyEnv: string | null;
+  hasKey: boolean; keyLast4: string | null; enabled: boolean; priority: number;
+  params: Record<string, unknown>; createdAt: string; updatedAt: string;
+}
+```
+
+Plaintext keys are never returned. `apiKey` is encrypted with AES-256-GCM before storage; `hasKey` and
+`keyLast4` are the only key metadata exposed. `apiKeyEnv` is an optional fallback environment variable name.
+
+`POST /api/ai/chat` body `{ messages: Array<{ role: "user" | "assistant", content: string }>, locale?: "en" | "tl" | "hil" }`
+→ `{ content, provider, model, local, fallbackReason, notice }`. Requires `use_ai`. The server resolves the
+organization's providers first, then platform providers, and falls back to a deterministic local, data-grounded
+answer when no key is configured or every provider fails.
+
+## Platform (super admin)
+
+All routes require `platform_admins` authority, not a tenant role.
+
+- `GET /api/platform/overview` → counts, organizations, recent audit.
+- `GET /api/platform/orgs` → `{ organizations }`; `POST` creates; `PATCH` updates name/slug/status/plan.
+- `GET /api/platform/users` → `{ users }` with memberships and platform-admin flag; `POST` creates a user and
+  optional membership; `PATCH` updates name/email/PIN/active/platform-admin. Self-deactivation and self-demotion
+  are refused.
+- `GET /api/platform/ai?orgId=` lists platform defaults or an organization's rows; `POST`/`PATCH`/`DELETE` mirror
+  the organization AI routes and accept `orgId` (null/empty = platform).
+- `POST /api/platform/ai/test?id=&orgId=` tests a configured provider.
+
 ## Health
 
-`GET /api/health` → `{ ok: true, version: "0.1.0", db: "ok", time: string }` (no auth).
+`GET /api/health` → `{ ok: true, version: "0.2.0", db: "ok", time: string }` (no auth).
