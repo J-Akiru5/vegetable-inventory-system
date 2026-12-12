@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `ec1bec2`), `ssot` (this branch)
+**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `347c114`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -88,6 +88,7 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-033 | EN/TL/HIL dictionary parity test and final localization | orchestrator | #15 | done |
 | VIS-034 | Platform attach/detach of existing accounts across organizations | orchestrator | #14 | done |
 | VIS-035 | Session-generation revocation on PIN change (schema v3) | orchestrator | #14 | done |
+| VIS-036 | Accessibility: larger type, AA contrast, flush 2px dashboard board | orchestrator | #20 | done |
 
 ## 6. API contract
 

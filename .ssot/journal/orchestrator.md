@@ -66,3 +66,5 @@
 - 2026-12-12: Final docs commit f49cb6a (session-generation architecture note) passed CI run 48971838123. develop and origin/develop are f49cb6a; main remains 8e28004. Working trees clean; local dev DB is schema v3.
 
 - 2026-12-12: v0.2.0 promoted to main ec1bec2 by explicit owner instruction. Fast-forward from develop; tree hashes matched. Main CI run 48985062920 succeeded. Annotated tag v0.2.0 pushed; GitHub Release published at https://github.com/J-Akiru5/vegetable-inventory-system/releases/tag/v0.2.0 with source archive SHA256 0ec41831b8dffd07ff78afd7f705fe8ac6290ca2e306e661517689539c31b93c. No production database migration or cloud deployment.
+
+- 2026-12-12: Issue #20 accessibility pass integrated on develop 347c114. Body 16px, UI 13-17px, metadata floor 12px. Light carrot #B54724 (4.77:1), form borders #8F8772 (3.51:1) light / #5C7566 (3.31:1) dark, placeholder 7.2:1 light / 6.74:1 dark. Dashboard is one flush ledger board with shared 2px ink rules and 0px gaps (black light, white dark). Tests 27 DB + 45 web; typecheck/lint/build pass; QA 10 routes at 390/1440 with zero overflow and zero console errors. CI run 48988354250 succeeded.
