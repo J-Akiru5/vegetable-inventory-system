@@ -43,8 +43,8 @@ async function measure(page) {
   await page.goto(`${base}/movements?period=0`, { waitUntil: "networkidle" });
   const nav = page.locator('nav[aria-label="Pagination"]');
   await nav.waitFor({ state: "visible", timeout: 20_000 });
-  const before = await nav.innerText();
-  const firstPage = await page.locator("main").innerText();
+  const before = await nav.textContent();
+  const firstPage = await page.locator("main").textContent();
   await page.screenshot({ path: join(outDir, "pagination-movements-1440.png"), fullPage: true });
 
   const next = nav.getByRole("button", { name: "Next", exact: true });
@@ -55,8 +55,8 @@ async function measure(page) {
     await next.click();
     await page.waitForURL((url) => url.searchParams.get("page") === "2", { timeout: 20_000 });
     await page.waitForTimeout(500);
-    after = await nav.innerText();
-    secondPage = await page.locator("main").innerText();
+    after = await nav.textContent();
+    secondPage = await page.locator("main").textContent();
     await page.screenshot({
       path: join(outDir, "pagination-movements-page-2-1440.png"),
       fullPage: true,
@@ -67,12 +67,12 @@ async function measure(page) {
   await page.waitForTimeout(700);
   const filterUrl = new URL(page.url());
   const filterPage = filterUrl.searchParams.get("page");
-  const filterNav = await nav.innerText().catch(() => null);
+  const filterNav = await nav.textContent().catch(() => null);
 
   await page.goto(`${base}/settings/audit`, { waitUntil: "networkidle" });
   const auditNav = page.locator('nav[aria-label="Pagination"]');
   const auditVisible = await auditNav.isVisible().catch(() => false);
-  const auditText = auditVisible ? await auditNav.innerText() : null;
+  const auditText = auditVisible ? await auditNav.textContent() : null;
 
   results.adminDesktop = {
     errors,
@@ -99,7 +99,7 @@ async function measure(page) {
   await page.screenshot({ path: join(outDir, "pagination-movements-390.png"), fullPage: false });
   results.adminMobile = {
     errors,
-    text: await nav.innerText(),
+    text: await nav.textContent(),
     metrics: await measure(page),
   };
   await context.close();
@@ -112,7 +112,7 @@ async function measure(page) {
   await page.getByRole("button", { name: "Audit", exact: true }).click();
   const nav = page.locator('nav[aria-label="Pagination"]');
   await nav.waitFor({ state: "visible", timeout: 20_000 });
-  const text = await nav.innerText();
+  const text = await nav.textContent();
   const next = nav.getByRole("button", { name: "Next", exact: true });
   const canPage = await next.isEnabled();
   await page.screenshot({
