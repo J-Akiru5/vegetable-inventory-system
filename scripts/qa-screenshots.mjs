@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
-const base = process.env.QA_BASE_URL ?? "http://localhost:3000";
+const base = process.env.QA_BASE_URL ?? "http://localhost:3100";
 const chrome =
   process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outDir = join(process.cwd(), "docs", "qa");

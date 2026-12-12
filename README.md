@@ -10,7 +10,7 @@ and know what is left and what it is worth — even when the connection drops.
 ```powershell
 pnpm install
 pnpm db:reset      # create data/vegetable.db and seed it
-pnpm dev           # http://localhost:3000
+pnpm dev           # http://localhost:3100
 ```
 
 The demo PIN is `2468`. Change `APP_PIN` in `.env.local` before entering real stock.
@@ -59,7 +59,7 @@ require a reason. Corrections are compensating movements, never edits.
 
 | Command              | What it does                                 |
 | -------------------- | -------------------------------------------- |
-| `pnpm dev`           | Run the web app on port 3000                 |
+| `pnpm dev`           | Run the web app on port 3100                 |
 | `pnpm build`         | Production build                             |
 | `pnpm typecheck`     | TypeScript across all packages               |
 | `pnpm test`          | Vitest across all packages                   |

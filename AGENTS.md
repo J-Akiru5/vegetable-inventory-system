@@ -77,7 +77,7 @@ subtask inside its own worktree. Subagents inherit these rules. They must not pu
 
 ```powershell
 pnpm install
-pnpm dev                 # http://localhost:3000
+pnpm dev                 # http://localhost:3100
 pnpm db:migrate
 pnpm db:seed
 pnpm typecheck
