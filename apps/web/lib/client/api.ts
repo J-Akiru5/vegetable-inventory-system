@@ -1,5 +1,6 @@
 // Typed fetch layer over the frozen API contract. Same-origin only.
 
+import { type Locale, translate } from "../i18n";
 import type {
   AiProviderConfig,
   AiProvidersResponse,
@@ -336,14 +337,22 @@ export const api = {
 };
 
 /** Human-friendly message for any thrown value. */
+function currentLocale(): Locale {
+  if (typeof document === "undefined") return "en";
+  const match = document.cookie.match(/(?:^|;\s*)vis_locale=(en|tl|hil)/);
+  return (match?.[1] as Locale | undefined) ?? "en";
+}
+
 export function describeError(error: unknown): string {
+  const locale = currentLocale();
   if (error instanceof ApiError) {
-    if (error.status === 0) return "The local server did not answer. Check that it is running.";
-    if (error.status === 401) return "Your session expired. Log in again.";
+    if (error.status === 0) return translate(locale, "error.network");
+    if (error.status === 401) return translate(locale, "error.session");
+    if (error.code === "forbidden") return translate(locale, "error.forbidden");
     return error.message;
   }
   if (error instanceof Error && error.message) return error.message;
-  return "Something went wrong. Try again.";
+  return translate(locale, "error.generic");
 }
 
 export function availableFromDetails(details: unknown): number | null {

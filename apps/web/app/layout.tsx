@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           // Resolve system theme before paint; the provider keeps it in sync.
           // biome-ignore lint/security/noDangerouslySetInnerHtml: a tiny, static, first-party script prevents a theme flash.
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var c=document.cookie.match(/(?:^|; )vis_theme=([^;]+)/);var s=c?decodeURIComponent(c[1]):(localStorage.getItem('vis-theme')||'system');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
+            __html: `(function(){try{var c=document.cookie.match(/(?:^|; )vis_theme=([^;]+)/);var s=c?decodeURIComponent(c[1]):(localStorage.getItem('vis-theme')||'system');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.setAttribute('name','theme-color');document.head.appendChild(m);}m.setAttribute('content',d?'#0f1712':'#f4f1e6');}catch(e){}})();`,
           }}
         />
       </head>

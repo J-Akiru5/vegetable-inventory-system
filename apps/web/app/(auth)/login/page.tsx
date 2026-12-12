@@ -149,6 +149,7 @@ export default function LoginPage() {
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
             {t("login.eyebrow")}
           </p>
+          <h1 className="sr-only lg:hidden">{t("login.title")}</h1>
           <h2 className="mt-3 font-display text-3xl tracking-[-0.02em]">{t("login.title")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">{t("login.subtitle")}</p>
 

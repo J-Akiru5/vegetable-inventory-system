@@ -305,11 +305,13 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "settings.pinMismatch": "Indi magkapareho ang mga bag-o nga PIN.",
   "settings.displayOnly": "Display lang",
   "settings.reset": "I-reset",
-  "settings.preparing": "Ginahanda-",
+  "settings.preparing": "Ginahanda...",
   "settings.exportJson": "I-export ang JSON",
   "settings.clearCache": "I-clear ang offline cache",
   "settings.lastCatalogSync": "Katapusan nga catalog sync",
-  "settings.signingOut": "Naga-sign out-",
+  "settings.signingOut": "Naga-sign out...",
+  "settings.sessionNote": "Nagapabilin ang mga naka-queue nga hulag pagkatapos mag-logout",
+  "settings.sessionWaiting": "nagahulat",
   "settings.versionBody":
     "Bersyon 0.2.0. Tanan nagadalagan sa sini nga makina: SQLite para sa ledger, IndexedDB para sa offline cache kag outbox. Wala cloud account, wala external sync.",
   "settings.offlineBody":

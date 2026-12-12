@@ -11,7 +11,9 @@ this project adheres to Semantic Versioning.
 
 - Light, dark and system themes across the app, charts and tooltips.
 - English, Tagalog and Hiligaynon UI with a persisted language switch; product categories and
-  dates follow the selected language.
+  dates follow the selected language. Generic transport, session and permission errors follow the
+  active language; specific server reasons are kept.
+- The browser theme-color metadata is resolved before paint, so the mobile status bar matches dark mode.
 - Multitenancy: organizations, scoped products/suppliers/lots/movements/settings/outbox, and an
   organization switcher for users with more than one membership.
 - RBAC with owner, admin, manager, staff and viewer roles; permission defaults plus per-membership

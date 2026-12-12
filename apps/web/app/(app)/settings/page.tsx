@@ -531,8 +531,8 @@ export default function SettingsPage() {
                   {session?.org?.role ? t(`role.${session.org.role}` as never) : "Platform"}
                 </p>
                 <p className="mt-0.5 text-[12px] text-ink-soft">
-                  {t("login.offlineNote")} Queued movements survive logout
-                  {sync.pending > 0 ? ` (${sync.pending} waiting)` : ""}.
+                  {t("login.offlineNote")} {t("settings.sessionNote")}
+                  {sync.pending > 0 ? ` (${sync.pending} ${t("settings.sessionWaiting")})` : ""}.
                 </p>
               </div>
               <Button

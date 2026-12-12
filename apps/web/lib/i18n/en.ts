@@ -301,11 +301,13 @@ export const en = {
   "settings.pinMismatch": "The new PINs do not match.",
   "settings.displayOnly": "Display only",
   "settings.reset": "Reset",
-  "settings.preparing": "Preparing-",
+  "settings.preparing": "Preparing...",
   "settings.exportJson": "Export JSON",
   "settings.clearCache": "Clear offline cache",
   "settings.lastCatalogSync": "Last catalog sync",
-  "settings.signingOut": "Signing out-",
+  "settings.signingOut": "Signing out...",
+  "settings.sessionNote": "Queued movements survive logout",
+  "settings.sessionWaiting": "waiting",
   "settings.versionBody":
     "Version 0.2.0. Everything runs on this machine: SQLite for the ledger, IndexedDB for the offline cache and outbox. No cloud account, no external sync.",
   "settings.offlineBody":
