@@ -1,8 +1,10 @@
 // Vegetable Inventory service worker.
 // Shell precache + offline fallback, network-first API reads, cache-first static assets.
 // Mutations are never cached: they go through the Dexie outbox in the app.
+// API responses are never written to CacheStorage either; tenant data lives in
+// the org-scoped Dexie cache, not in the service worker page cache.
 
-const VERSION = "vis-v4";
+const VERSION = "vis-v5";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
@@ -67,7 +69,9 @@ async function networkFirstPage(request) {
   const pageCache = await caches.open(PAGE_CACHE);
   try {
     const response = await fetch(request);
-    if (response?.ok && response.type === "basic") {
+    if (response?.ok && response.type === "basic" && !response.redirected) {
+      // A server-side redirect to /login (for example after the Supabase
+      // session expires) must not be cached under the protected page URL.
       pageCache.put(request, response.clone()).catch(() => undefined);
     }
     if (response && response.status >= 500) {

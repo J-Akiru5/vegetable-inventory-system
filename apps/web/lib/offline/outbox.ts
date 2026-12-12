@@ -18,6 +18,12 @@ export async function enqueueMovement(
   payload: MovementInput,
   productName?: string,
 ): Promise<void> {
+  if (!orgId) {
+    throw new Error("A queued movement needs an organization.");
+  }
+  if (!payload.idempotencyKey) {
+    throw new Error("A queued movement needs an idempotency key.");
+  }
   try {
     const db = getDb();
     const existing = await db.outbox.where("idempotencyKey").equals(payload.idempotencyKey).first();
@@ -78,6 +84,9 @@ export async function removeOutbox(id: number): Promise<void> {
   }
 }
 
+// A failed attempt only bumps the counter and message. The payload and its
+// idempotency key are never rewritten, so the next flush cannot create a
+// duplicate movement; the server recognises the same key.
 export async function markAttempt(id: number, message: string): Promise<void> {
   try {
     const db = getDb();
