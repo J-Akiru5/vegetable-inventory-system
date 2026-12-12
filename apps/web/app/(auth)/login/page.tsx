@@ -25,7 +25,9 @@ export default function LoginPage() {
         setBusy(false);
         return;
       }
-      router.push("/");
+      const next = new URLSearchParams(window.location.search).get("next");
+      const target = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+      router.push(target);
       router.refresh();
     } catch {
       setError("The local server did not answer. Check that it is running.");
@@ -79,7 +81,9 @@ export default function LoginPage() {
         </div>
 
         <div className="w-full max-w-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">Staff access</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
+            Staff access
+          </p>
           <h2 className="mt-3 font-display text-3xl tracking-[-0.02em]">Enter the stall PIN</h2>
           <p className="mt-2 text-sm text-ink-soft">
             Four digits. The session lasts seven days on this device.
@@ -88,7 +92,7 @@ export default function LoginPage() {
           <form onSubmit={submit} className="mt-8">
             <label
               htmlFor="pin"
-              className="mb-2 block font-mono text-[10px] uppercase tracking-[0.16em] text-muted"
+              className="mb-2 block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft"
             >
               PIN
             </label>
@@ -102,7 +106,6 @@ export default function LoginPage() {
               onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
               className="h-14 w-full rounded border border-line bg-raised px-4 font-mono text-2xl tracking-[0.35em] text-ink shadow-sm outline-none transition focus:border-leaf"
               placeholder="••••"
-              autoFocus
             />
             {error ? (
               <p role="alert" className="mt-3 text-sm text-beet">
@@ -118,7 +121,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-8 border-t border-line pt-4 font-mono text-[10px] leading-relaxed text-muted">
+          <p className="mt-8 border-t border-line pt-4 font-mono text-[10px] leading-relaxed text-ink-soft">
             Local demo PIN <span className="text-ink">2468</span>. Change <code>APP_PIN</code> in{" "}
             <code>.env.local</code> before using real stock.
           </p>
