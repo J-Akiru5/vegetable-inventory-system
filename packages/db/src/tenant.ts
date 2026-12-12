@@ -712,7 +712,7 @@ export function getSessionContext(
   orgId: string | null | undefined,
 ): SessionContext | null {
   const user = getUserById(userId);
-  if (!user || !user.isActive) return null;
+  if (!user?.isActive) return null;
   const platformAdmin = isPlatformAdmin(userId);
 
   if (!orgId) {

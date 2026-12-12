@@ -51,4 +51,3 @@ passed unless the screenshot or command output exists.
 - [x] No console errors in the headless QA run (favicon 404 fixed with metadata icons).
 
 Evidence: `docs/qa/dark-hil-*`, `docs/qa/platform-*`, `docs/qa/mobile-tl-*`; run `pnpm qa:platform`.
-

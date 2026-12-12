@@ -2,7 +2,7 @@
 // Shell precache + offline fallback, network-first API reads, cache-first static assets.
 // Mutations are never cached: they go through the Dexie outbox in the app.
 
-const VERSION = "vis-v3";
+const VERSION = "vis-v4";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
