@@ -44,3 +44,5 @@
 
 
 - CI: GitHub Actions run 48934797086 passed on 843298b; final docs commit a522f5a triggers the same gate.
+
+- Local port moved to 3100 because another app occupies 3000; screenshots and live login served at http://localhost:3100.
