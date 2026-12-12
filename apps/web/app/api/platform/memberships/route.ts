@@ -1,4 +1,4 @@
-import { addMember, revokeMember, writeAudit } from "@vis/db";
+import { addMember, revokeMember } from "@vis/db";
 import {
   errorResponse,
   jsonError,
@@ -7,6 +7,7 @@ import {
   requirePlatformAdmin,
   validationError,
 } from "../../../../lib/http";
+import { audit } from "../../../../lib/supabase/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,8 @@ export async function POST(request: Request) {
   const parsed = platformMembershipSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
   try {
-    const member = addMember(parsed.data.orgId, parsed.data.userId, parsed.data.role);
-    writeAudit({
+    const member = await addMember(parsed.data.orgId, parsed.data.userId, parsed.data.role);
+    await audit({
       orgId: parsed.data.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -44,8 +45,8 @@ export async function DELETE(request: Request) {
     return errorResponse("conflict", "You cannot remove your own active membership", 409);
   }
   try {
-    revokeMember(orgId, userId);
-    writeAudit({
+    await revokeMember(orgId, userId);
+    await audit({
       orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

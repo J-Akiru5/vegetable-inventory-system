@@ -450,7 +450,7 @@ function UsersPanel({
     name: "",
     username: "",
     email: "",
-    pin: "",
+    password: "",
     orgId: "",
     role: "staff" as MemberRole,
     platformAdmin: false,
@@ -465,12 +465,21 @@ function UsersPanel({
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setError("");
+    if (
+      !form.name.trim() ||
+      !form.username.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ||
+      form.password.length < 8
+    ) {
+      setError(t("members.formRequired"));
+      return;
+    }
     try {
       await api.createPlatformUser({
         name: form.name.trim(),
         username: form.username.trim().toLowerCase(),
-        email: form.email.trim() || undefined,
-        pin: form.pin,
+        email: form.email.trim(),
+        password: form.password,
         orgId: form.orgId || undefined,
         role: form.orgId ? form.role : undefined,
         platformAdmin: form.platformAdmin,
@@ -480,7 +489,7 @@ function UsersPanel({
         name: "",
         username: "",
         email: "",
-        pin: "",
+        password: "",
         orgId: "",
         role: "staff",
         platformAdmin: false,
@@ -678,15 +687,15 @@ function UsersPanel({
               />
             </div>
             <div>
-              <Label htmlFor="new-user-pin">{t("members.pin")}</Label>
+              <Label htmlFor="new-user-password" hint="8+ characters">
+                {t("members.password")}
+              </Label>
               <Input
-                id="new-user-pin"
-                inputMode="numeric"
-                value={form.pin}
-                onChange={(event) =>
-                  setForm({ ...form, pin: event.target.value.replace(/\D/g, "").slice(0, 8) })
-                }
-                className="num"
+                id="new-user-password"
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
               />
             </div>
             <div>

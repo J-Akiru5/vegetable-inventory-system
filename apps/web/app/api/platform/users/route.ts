@@ -1,12 +1,14 @@
 import {
+  AppError,
   addMember,
-  createUser,
+  getUserById,
+  isPlatformAdmin,
+  listUserMemberships,
   listUsers,
   listUsersPage,
+  type PlatformUser,
   paginationMeta,
   setPlatformAdmin,
-  updateUser,
-  writeAudit,
 } from "@vis/db";
 import {
   errorResponse,
@@ -18,8 +20,34 @@ import {
   requirePlatformAdmin,
   validationError,
 } from "../../../../lib/http";
+import { audit } from "../../../../lib/supabase/audit";
+import {
+  createConfirmedAuthUser,
+  deleteAuthUser,
+  updateAuthUser,
+} from "../../../../lib/supabase/auth-users";
+import {
+  insertProfile,
+  type ProfilePatch,
+  restoreProfile,
+  updateProfile,
+} from "../../../../lib/supabase/profile";
 
 export const dynamic = "force-dynamic";
+
+async function userSummary(user: PlatformUser) {
+  return {
+    ...user,
+    memberships: await listUserMemberships(user.id),
+    platformAdmin: await isPlatformAdmin(user.id),
+  };
+}
+
+async function reloadUser(userId: string) {
+  const user = await getUserById(userId);
+  if (!user) throw new AppError("not_found", "User not found", 404);
+  return userSummary(user);
+}
 
 export async function GET(request: Request) {
   const auth = await requirePlatformAdmin(request);
@@ -29,10 +57,10 @@ export async function GET(request: Request) {
     // The attach-existing picker needs the complete directory; the rendered
     // users list is always paginated.
     if (params.get("all") === "1") {
-      return Response.json({ users: listUsers() });
+      return Response.json({ users: await listUsers() });
     }
     const pageQuery = parsePageQuery(params);
-    const result = listUsersPage(pageQuery);
+    const result = await listUsersPage(pageQuery);
     return Response.json({
       users: result.items,
       pagination: paginationMeta(result.total, result.page, result.pageSize),
@@ -47,32 +75,40 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
   const parsed = platformUserCreateSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
+
+  const { email, password, name, username, orgId, role, platformAdmin } = parsed.data;
+  let authUserId: string | null = null;
   try {
-    const user = createUser({
-      username: parsed.data.username,
-      name: parsed.data.name,
-      email: parsed.data.email,
-      pin: parsed.data.pin,
-    });
-    if (parsed.data.platformAdmin) setPlatformAdmin(user.id, true);
-    if (parsed.data.orgId && parsed.data.role) {
-      addMember(parsed.data.orgId, user.id, parsed.data.role);
-    }
-    writeAudit({
-      orgId: parsed.data.orgId ?? null,
+    const account = await createConfirmedAuthUser({ email, password, name, username });
+    authUserId = account.id;
+    await insertProfile({ id: account.id, username, name, email });
+    if (platformAdmin) await setPlatformAdmin(account.id, true);
+    if (orgId && role) await addMember(orgId, account.id, role);
+
+    await audit({
+      orgId: orgId ?? null,
       actorId: auth.context.userId,
       actor: auth.context.userName,
       action: "platform.user.create",
       entity: "user",
-      entityId: user.id,
+      entityId: account.id,
       detail: {
-        username: user.username,
-        platformAdmin: parsed.data.platformAdmin ?? false,
-        orgId: parsed.data.orgId ?? null,
-        role: parsed.data.role ?? null,
+        username: username.trim().toLowerCase(),
+        platformAdmin: platformAdmin ?? false,
+        orgId: orgId ?? null,
+        role: role ?? null,
       },
     });
-    return Response.json({ user }, { status: 201 });
+  } catch (error) {
+    if (authUserId) await deleteAuthUser(authUserId);
+    return jsonError(error);
+  }
+
+  if (!authUserId) {
+    return errorResponse("server_error", "The new account could not be loaded", 500);
+  }
+  try {
+    return Response.json({ user: await reloadUser(authUserId) }, { status: 201 });
   } catch (error) {
     return jsonError(error);
   }
@@ -83,7 +119,12 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
   const parsed = platformUserPatchSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
-  const { id, platformAdmin, ...patch } = parsed.data;
+  const { id, platformAdmin, password, ...patch } = parsed.data;
+
+  if (patch.email === null) {
+    return errorResponse("invalid_input", "A sign-in email is required", 400);
+  }
+  const nextEmail = patch.email ?? undefined;
   if (id === auth.context.userId) {
     if (patch.isActive === false) {
       return errorResponse("conflict", "You cannot disable your own account", 409);
@@ -92,19 +133,55 @@ export async function PATCH(request: Request) {
       return errorResponse("conflict", "You cannot remove your own platform access", 409);
     }
   }
+
   try {
-    const user = updateUser(id, patch);
-    if (platformAdmin !== undefined) setPlatformAdmin(id, platformAdmin);
-    writeAudit({
+    const current = await getUserById(id);
+    if (!current) return errorResponse("not_found", "User not found", 404);
+
+    const profilePatch: ProfilePatch = {};
+    if (patch.name !== undefined) profilePatch.name = patch.name;
+    if (nextEmail !== undefined) profilePatch.email = nextEmail;
+    if (patch.isActive !== undefined) profilePatch.isActive = patch.isActive;
+    const changesProfile = Object.keys(profilePatch).length > 0;
+    const changesAuth =
+      nextEmail !== undefined ||
+      password !== undefined ||
+      patch.isActive !== undefined ||
+      patch.name !== undefined;
+
+    if (changesProfile) await updateProfile(id, profilePatch);
+    if (changesAuth) {
+      try {
+        await updateAuthUser(id, {
+          email: nextEmail,
+          password,
+          isActive: patch.isActive,
+          name: patch.name,
+        });
+      } catch (error) {
+        // Keep the profile row consistent with Supabase Auth when the Admin API
+        // rejects an update.
+        if (changesProfile) await restoreProfile(id, current);
+        throw error;
+      }
+    }
+
+    if (platformAdmin !== undefined) await setPlatformAdmin(id, platformAdmin);
+
+    await audit({
       orgId: null,
       actorId: auth.context.userId,
       actor: auth.context.userName,
       action: "platform.user.update",
       entity: "user",
       entityId: id,
-      detail: { ...patch, platformAdmin: platformAdmin ?? null },
+      detail: {
+        ...patch,
+        password: password ? "changed" : null,
+        platformAdmin: platformAdmin ?? null,
+      },
     });
-    return Response.json({ user, platformAdmin: platformAdmin ?? null });
+    return Response.json({ user: await reloadUser(id), platformAdmin: platformAdmin ?? null });
   } catch (error) {
     return jsonError(error);
   }

@@ -134,7 +134,7 @@ export interface AiProviderDraft {
 
 export const api = {
   session: () => request<SessionResponse>("/api/auth/session"),
-  login: (input: { username?: string; pin: string; orgSlug?: string }) =>
+  login: (input: { email: string; password: string; orgSlug?: string }) =>
     request<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(input),
@@ -145,10 +145,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ orgId }),
     }),
-  changePin: (currentPin: string, newPin: string) =>
+  changePassword: (input: { currentPassword: string; newPassword: string }) =>
     request<{ ok: true; session: SessionData }>("/api/auth/profile", {
       method: "PATCH",
-      body: JSON.stringify({ currentPin, newPin }),
+      body: JSON.stringify(input),
     }),
 
   assistant: (messages: Array<{ role: "user" | "assistant"; content: string }>, locale: string) =>
@@ -161,8 +161,8 @@ export const api = {
   createMember: (input: {
     username: string;
     name: string;
-    email?: string;
-    pin: string;
+    email: string;
+    password: string;
     role: MemberRole;
   }) =>
     request<{ member: Member }>("/api/org/members", {
@@ -191,10 +191,10 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ userId, permission, state }),
     }),
-  resetMemberPin: (userId: string, pin: string) =>
-    request<{ ok: true }>("/api/org/members/pin", {
+  resetMemberPassword: (userId: string, password: string) =>
+    request<{ ok: true }>("/api/org/members/password", {
       method: "POST",
-      body: JSON.stringify({ userId, pin }),
+      body: JSON.stringify({ userId, password }),
     }),
 
   aiProviders: () => request<AiProvidersResponse>("/api/org/ai"),
@@ -237,8 +237,8 @@ export const api = {
   createPlatformUser: (input: {
     username: string;
     name: string;
-    email?: string;
-    pin: string;
+    email: string;
+    password: string;
     orgId?: string;
     role?: MemberRole;
     platformAdmin?: boolean;
@@ -251,7 +251,7 @@ export const api = {
     id: string;
     name?: string;
     email?: string | null;
-    pin?: string;
+    password?: string;
     isActive?: boolean;
     platformAdmin?: boolean;
   }) =>
