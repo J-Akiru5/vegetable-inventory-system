@@ -782,8 +782,10 @@ export function getDashboard(): Dashboard {
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const waste = db
     .prepare(
-      `SELECT CAST((COALESCE(SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0)), 0) + 500) / 1000 AS INTEGER) AS value
-       FROM movements m LEFT JOIN lots l ON l.id = m.lot_id
+      `SELECT CAST((COALESCE(SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0)), 0) + 500) / 1000 AS INTEGER) AS value
+       FROM movements m
+       LEFT JOIN lots l ON l.id = m.lot_id
+       LEFT JOIN products p ON p.id = m.product_id
        WHERE m.type = 'waste' AND m.occurred_at >= ?`,
     )
     .get(since) as { value: number };
@@ -830,8 +832,10 @@ export function getReports(days = 7): Report {
     .prepare(
       `SELECT COALESCE(m.reason, 'unspecified') AS reason,
               SUM(ABS(m.quantity_milli)) AS quantity_milli,
-              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
-       FROM movements m LEFT JOIN lots l ON l.id = m.lot_id
+              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
+       FROM movements m
+       LEFT JOIN lots l ON l.id = m.lot_id
+       LEFT JOIN products p ON p.id = m.product_id
        WHERE m.type = 'waste' AND m.occurred_at >= ?
        GROUP BY COALESCE(m.reason, 'unspecified') ORDER BY value_centavos DESC`,
     )
@@ -860,7 +864,7 @@ export function getReports(days = 7): Report {
   const topWaste = db
     .prepare(
       `SELECT m.product_id, p.name, SUM(ABS(m.quantity_milli)) AS quantity_milli,
-              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
+              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
        FROM movements m
        JOIN products p ON p.id = m.product_id
        LEFT JOIN lots l ON l.id = m.lot_id
@@ -876,10 +880,12 @@ export function getReports(days = 7): Report {
   const totals = db
     .prepare(
       `SELECT
-        CAST((SUM(CASE WHEN m.type IN ('receive','return') THEN m.quantity_milli * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS received,
-        CAST((SUM(CASE WHEN m.type = 'waste' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS wasted,
-        CAST((SUM(CASE WHEN m.type = 'issue' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS issued
-       FROM movements m LEFT JOIN lots l ON l.id = m.lot_id
+        CAST((SUM(CASE WHEN m.type IN ('receive','return') THEN m.quantity_milli * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS received,
+        CAST((SUM(CASE WHEN m.type = 'waste' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS wasted,
+        CAST((SUM(CASE WHEN m.type = 'issue' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS issued
+       FROM movements m
+       LEFT JOIN lots l ON l.id = m.lot_id
+       LEFT JOIN products p ON p.id = m.product_id
        WHERE m.occurred_at >= ?`,
     )
     .get(since) as { received: number; wasted: number; issued: number };

@@ -48,3 +48,13 @@
 - `STRICT` applies to newly created tables. An existing dev database created before this commit keeps its non-strict definitions but still receives the new views, indexes and triggers via `migrate`. Run `pnpm db:reset` once to get the fully strict schema and deterministic demo data.
 - `db:seed` is intentionally empty-database-only; `db:reset` is the rebuild path.
 - No blockers. Ready for orchestrator integration into `develop`.
+
+## 2026-12-12 12:42 — database (review follow-up)
+
+- **Review point:** report waste value may use `COALESCE(unit_cost_centavos, 0)` while the dashboard joins lots.
+- **Finding:** commit `88f8f82` already joined `lots` and used the movement → lot fallback in `wasteByReason`, `topWasteProducts` and report totals; the current report queries do not fall back to zero for lot-backed waste.
+- **Change:** `429d9ce` makes the fallback identical everywhere: movement cost → lot cost → product default cost. The dashboard and every report waste query now share it.
+- **Tests:** seeded-report assertions now require every `wasteByReason` and `topWasteProducts` row to have `valueCentavos > 0`, require reason-group values to sum to `totals.wastedCentavos`, and require `totals.wastedCentavos` to equal `dashboard.kpis.waste7dCentavos`.
+- **Checks:** `pnpm --filter @vis/db typecheck` pass; `pnpm --filter @vis/db test` pass (2 files, 14 tests).
+- **Commit:** `429d9ce`.
+- **Blockers:** none.

@@ -141,6 +141,15 @@ describe("demo seed", () => {
     expect(report.wasteByReason.length).toBeGreaterThan(0);
     expect(report.topWasteProducts.length).toBeGreaterThan(0);
 
+    // Seeded waste is valued, not zero: every reason and top-product row has
+    // a positive centavo value, and the reason groups add up to the total.
+    expect(report.wasteByReason.every((row) => row.valueCentavos > 0)).toBe(true);
+    expect(report.topWasteProducts.every((row) => row.valueCentavos > 0)).toBe(true);
+    expect(report.wasteByReason.reduce((sum, row) => sum + row.valueCentavos, 0)).toBe(
+      report.totals.wastedCentavos,
+    );
+    expect(report.totals.wastedCentavos).toBe(dashboard.kpis.waste7dCentavos);
+
     const catalog = getCatalog();
     expect(catalog.products).toHaveLength(12);
     expect(catalog.suppliers).toHaveLength(3);
