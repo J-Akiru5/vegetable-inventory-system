@@ -17,6 +17,7 @@
     "db:migrate": "pnpm --filter @vis/db migrate",
     "db:seed": "pnpm --filter @vis/db seed",
     "db:reset": "pnpm --filter @vis/db reset",
+    "db:backup": "node scripts/backup-db.mjs",
     "release:check": "node scripts/release-check.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm release:check"
   },
