@@ -102,6 +102,9 @@ describe("v0.1.0 migration", () => {
       .get() as { org_id: string; value: string };
     expect(settings).toEqual({ org_id: "org-jaro", value: "Legacy Stall" });
     expect(db.prepare("SELECT username FROM users WHERE username = 'admin'").get()).toBeTruthy();
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+    expect(db.prepare("SELECT session_version FROM users WHERE username = 'admin'").get()).toEqual({
+      session_version: 0,
+    });
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
   });
 });

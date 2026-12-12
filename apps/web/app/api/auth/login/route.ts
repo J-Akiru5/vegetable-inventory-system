@@ -104,6 +104,7 @@ export async function POST(request: Request) {
     const token = await createSessionToken({
       userId,
       orgId,
+      sessionVersion: context.sessionVersion,
       platformAdmin: context.platformAdmin,
     });
     writeAudit({

@@ -9,6 +9,8 @@ export interface SessionPayload {
   org: string;
   /** Signature hint only; authority is always re-read from the database. */
   platform?: boolean;
+  /** User session generation, incremented when the PIN changes. */
+  ver: number;
   /** Expiry, milliseconds since epoch. */
   exp: number;
 }
@@ -51,12 +53,14 @@ async function key(): Promise<CryptoKey> {
 export async function createSessionToken(input: {
   userId: string;
   orgId: string;
+  sessionVersion: number;
   platformAdmin?: boolean;
 }): Promise<string> {
   const payload: SessionPayload = {
     sub: input.userId,
     org: input.orgId,
     platform: input.platformAdmin ?? false,
+    ver: input.sessionVersion,
     exp: Date.now() + SESSION_TTL_MS,
   };
   const data = toBase64Url(encoder.encode(JSON.stringify(payload)));
@@ -84,6 +88,7 @@ export async function verifySessionToken(
     if (
       typeof payload.sub !== "string" ||
       typeof payload.org !== "string" ||
+      typeof payload.ver !== "number" ||
       typeof payload.exp !== "number" ||
       payload.exp <= Date.now()
     ) {
@@ -93,6 +98,7 @@ export async function verifySessionToken(
       sub: payload.sub,
       org: payload.org,
       platform: payload.platform === true,
+      ver: payload.ver,
       exp: payload.exp,
     };
   } catch {

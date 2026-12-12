@@ -133,6 +133,7 @@ export interface MemberSummary {
 
 export interface SessionContext {
   user: PlatformUser;
+  sessionVersion: number;
   org: Organization | null;
   membership: MembershipSummary | null;
   permissions: Permission[];
@@ -145,6 +146,7 @@ interface UserRow {
   email: string | null;
   name: string;
   is_active: number;
+  session_version: number;
   last_login_at: string | null;
   created_at: string;
   updated_at: string;
@@ -315,7 +317,7 @@ export function updateUser(
   }
   if (patch.pin !== undefined) {
     const hashed = hashPin(validatePin(patch.pin));
-    fields.push("pin_salt = ?", "pin_hash = ?");
+    fields.push("pin_salt = ?", "pin_hash = ?", "session_version = session_version + 1");
     values.push(hashed.salt, hashed.hash);
   }
   if (patch.isActive !== undefined) {
@@ -837,15 +839,20 @@ export function getSessionContext(
 ): SessionContext | null {
   const user = getUserById(userId);
   if (!user?.isActive) return null;
+  const versionRow = getDb()
+    .prepare("SELECT session_version FROM users WHERE id = ?")
+    .get(userId) as { session_version: number } | undefined;
+  if (!versionRow) return null;
+  const sessionVersion = int(versionRow.session_version);
   const platformAdmin = isPlatformAdmin(userId);
 
   if (!orgId) {
-    return { user, org: null, membership: null, permissions: [], platformAdmin };
+    return { user, sessionVersion, org: null, membership: null, permissions: [], platformAdmin };
   }
 
   const orgRow = getOrgRow(orgId);
   if (orgRow?.status !== "active") {
-    return { user, org: null, membership: null, permissions: [], platformAdmin };
+    return { user, sessionVersion, org: null, membership: null, permissions: [], platformAdmin };
   }
   const membership = getDb()
     .prepare("SELECT * FROM memberships WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL")
@@ -853,7 +860,7 @@ export function getSessionContext(
   if (!membership) {
     // No active membership means no tenant identity. Do not expose the
     // organization name/slug/plan to a revoked or removed account.
-    return { user, org: null, membership: null, permissions: [], platformAdmin };
+    return { user, sessionVersion, org: null, membership: null, permissions: [], platformAdmin };
   }
 
   const overrides = getDb()
@@ -868,6 +875,7 @@ export function getSessionContext(
 
   return {
     user,
+    sessionVersion,
     org: mapOrg(orgRow),
     membership: summary,
     permissions: [...permissions],

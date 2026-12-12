@@ -27,9 +27,14 @@ export async function POST(request: Request) {
     if (!membership) {
       return errorResponse("forbidden", "You are not a member of that organization", 403);
     }
+    const context = getSessionContext(auth.context.userId, membership.orgId);
+    if (!context?.org) {
+      return errorResponse("forbidden", "That organization is not available", 403);
+    }
     const token = await createSessionToken({
       userId: auth.context.userId,
       orgId: membership.orgId,
+      sessionVersion: context.sessionVersion,
       platformAdmin: auth.context.platformAdmin,
     });
     writeAudit({
@@ -40,10 +45,6 @@ export async function POST(request: Request) {
       entity: "organization",
       entityId: membership.orgId,
     });
-    const context = getSessionContext(auth.context.userId, membership.orgId);
-    if (!context?.org) {
-      return errorResponse("forbidden", "That organization is not available", 403);
-    }
     const response = NextResponse.json({
       ok: true,
       session: sessionSummary({

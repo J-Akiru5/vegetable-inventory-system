@@ -22,11 +22,19 @@ for (const file of candidates) {
   }
 }
 
-const command = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-const child = spawn(command, ["exec", "turbo", "dev", "--filter=@vis/web"], {
-  stdio: "inherit",
-  env: process.env,
-});
+const args = ["exec", "turbo", "dev", "--filter=@vis/web"];
+const pnpmCli = process.env.npm_execpath;
+// On Windows, spawning pnpm.cmd directly can fail with EINVAL. Prefer the
+// pnpm JavaScript entrypoint that npm/pnpm exposes, and fall back to a shell
+// only when the script is run outside a package manager.
+const child =
+  pnpmCli && /\.(c?js|mjs)$/.test(pnpmCli)
+    ? spawn(process.execPath, [pnpmCli, ...args], { stdio: "inherit", env: process.env })
+    : spawn(process.platform === "win32" ? "pnpm.cmd" : "pnpm", args, {
+        stdio: "inherit",
+        env: process.env,
+        shell: process.platform === "win32",
+      });
 child.on("exit", (code, signal) => {
   if (signal) process.kill(process.pid, signal);
   else process.exit(code ?? 1);

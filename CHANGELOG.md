@@ -56,6 +56,9 @@ this project adheres to Semantic Versioning.
   secrets through a provider URL.
 - Login throttling: five failures per client/account inside five minutes return `429`; failed attempts are
   audited. Public provider URLs must use HTTPS; cloud metadata hosts are rejected.
+- Changing a PIN increments the account's session generation, invalidating every token issued before the
+  change; the active session receives a fresh cookie. Tokens issued by earlier builds have no generation
+  and are signed out once after this update.
 - Demo login buttons are hidden unless `NEXT_PUBLIC_DEMO_MODE=true`.
 - Inviting an existing global username/email into a different organization is refused; a revoked member of
   the same organization can be restored with a new PIN.

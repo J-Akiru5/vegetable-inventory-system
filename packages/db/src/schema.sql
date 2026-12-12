@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
   pin_salt      TEXT NOT NULL CHECK (length(pin_salt) > 0),
   pin_hash      TEXT NOT NULL CHECK (length(pin_hash) > 0),
   is_active     INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  session_version INTEGER NOT NULL DEFAULT 0 CHECK (session_version >= 0),
   last_login_at TEXT,
   created_at    TEXT NOT NULL CHECK (length(created_at) > 0),
   updated_at    TEXT NOT NULL CHECK (length(updated_at) > 0)

@@ -66,6 +66,9 @@ export async function getAuthContext(request: Request): Promise<AuthContext | nu
   if (!payload) return null;
   const context = getSessionContext(payload.sub, payload.org || null);
   if (!context) return null;
+  // A PIN change increments the session generation, invalidating every token
+  // issued before it, including tokens held on another device.
+  if (payload.ver !== context.sessionVersion) return null;
   // A valid signature is not enough: a revoked membership with no platform
   // authority has no active identity in this app.
   if (!context.org && !context.platformAdmin) return null;

@@ -330,8 +330,13 @@ export function migrate(): void {
     // unscoped query.
     throw new Error("Database schema is missing tenant columns. Run `pnpm db:reset`.");
   }
+  if (!columnExists(db, "users", "session_version")) {
+    // v0.2.0 shipped without session versioning. Existing sessions are
+    // invalidated on the next PIN change rather than at upgrade time.
+    db.exec("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0;");
+  }
   ensureBootstrap();
-  db.exec("PRAGMA user_version = 2;");
+  db.exec("PRAGMA user_version = 3;");
 }
 
 export function resetDatabase(): void {

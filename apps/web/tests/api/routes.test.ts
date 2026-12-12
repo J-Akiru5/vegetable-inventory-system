@@ -128,22 +128,33 @@ beforeAll(async () => {
     pin: "1357",
   });
   addMember(DEFAULT_ORG_ID, staff.id, "staff");
-  viewerCookie = `vis_session=${await createSessionToken({ userId: viewer.id, orgId: DEFAULT_ORG_ID })}`;
-  staffCookie = `vis_session=${await createSessionToken({ userId: staff.id, orgId: DEFAULT_ORG_ID })}`;
+  viewerCookie = `vis_session=${await createSessionToken({
+    userId: viewer.id,
+    orgId: DEFAULT_ORG_ID,
+    sessionVersion: 0,
+  })}`;
+  staffCookie = `vis_session=${await createSessionToken({
+    userId: staff.id,
+    orgId: DEFAULT_ORG_ID,
+    sessionVersion: 0,
+  })}`;
   platformCookie = `vis_session=${await createSessionToken({
     userId: DEFAULT_SUPERADMIN_USER_ID,
     orgId: "",
+    sessionVersion: 0,
     platformAdmin: true,
   })}`;
   sessionCookie = `vis_session=${await createSessionToken({
     userId: DEFAULT_ADMIN_USER_ID,
     orgId: DEFAULT_ORG_ID,
+    sessionVersion: 0,
   })}`;
   const tagum = createOrganization({ name: "Test Tagum", slug: "test-tagum" });
   addMember(tagum.id, DEFAULT_ADMIN_USER_ID, "owner");
   tagumCookie = `vis_session=${await createSessionToken({
     userId: DEFAULT_ADMIN_USER_ID,
     orgId: tagum.id,
+    sessionVersion: 0,
   })}`;
   createProduct(tagum.id, {
     sku: "TST-TAGUM-1",
@@ -844,6 +855,13 @@ describe("PATCH /api/auth/profile", () => {
       patchRequest("/api/auth/profile", { currentPin: "2468", newPin: "13579" }, sessionCookie),
     );
     expect(changed.status).toBe(200);
+    const rotatedCookie = changed.headers.get("set-cookie")?.split(";")[0] ?? sessionCookie;
+    expect(rotatedCookie).not.toBe(sessionCookie);
+
+    const stale = await dashboardGet(getRequest("/api/dashboard", sessionCookie));
+    expect(stale.status).toBe(401);
+    const refreshed = await dashboardGet(getRequest("/api/dashboard", rotatedCookie));
+    expect(refreshed.status).toBe(200);
 
     const oldLogin = await loginPost(
       postRequest("/api/auth/login", { username: "admin", pin: "2468" }),
@@ -856,9 +874,10 @@ describe("PATCH /api/auth/profile", () => {
     expect(newLogin.status).toBe(200);
 
     const restored = await profilePatch(
-      patchRequest("/api/auth/profile", { currentPin: "13579", newPin: "2468" }, sessionCookie),
+      patchRequest("/api/auth/profile", { currentPin: "13579", newPin: "2468" }, rotatedCookie),
     );
     expect(restored.status).toBe(200);
+    sessionCookie = restored.headers.get("set-cookie")?.split(";")[0] ?? rotatedCookie;
   });
 });
 
@@ -870,6 +889,9 @@ describe("member PIN reset", () => {
       postRequest("/api/org/members/pin", { userId: viewer.userId, pin: "1122" }, sessionCookie),
     );
     expect(changed.status).toBe(200);
+
+    const stale = await dashboardGet(getRequest("/api/dashboard", viewerCookie));
+    expect(stale.status).toBe(401);
 
     const login = await loginPost(
       postRequest("/api/auth/login", { username: "viewer-test", pin: "1122" }),
