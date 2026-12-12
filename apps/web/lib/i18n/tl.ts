@@ -141,6 +141,91 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "login.feature1": "Ledger muna",
   "login.feature2": "Kilo at piraso",
   "login.feature3": "Gumagana offline",
+  "login.whatIsThis": "Ano ito?",
+  "login.whatIsThisLabel": "Basahin ang pampublikong pagtingin sa Vegetable Inventory",
+  "landing.skip": "Lumaktaw sa nilalaman",
+  "landing.nav.label": "Pampublikong pagtingin",
+  "landing.nav.work": "Ang trabaho",
+  "landing.nav.stall": "Ang tindahan",
+  "landing.nav.phone": "Sa telepono",
+  "landing.cta.open": "Buksan ang ledger",
+  "landing.cta.see": "Tingnan ang trabaho",
+  "landing.hero.eyebrow": "Market ledger · maliliit na tindahan",
+  "landing.hero.title1": "Kilalanin ang shelf.",
+  "landing.hero.title2": "Halaga, edad, at lahat.",
+  "landing.hero.body":
+    "Ang Vegetable Inventory ay lokal na ledger para sa maliit na tindahan sa palengke. Mag-receive ng crate, itala ang nasira, at makita ang stock, edad at halaga nang hindi binibilang ang shelf.",
+  "landing.hero.note":
+    "Tumatakbo sa machine na ito · SQLite ledger · IndexedDB outbox · Hindi kailangan ang cloud.",
+  "landing.hero.frame": "Ledger / Dashboard",
+  "landing.hero.synced": "Naka-sync",
+  "landing.hero.caption": "Ang dashboard, gamit ang data mula sa demo stall.",
+  "landing.hero.figure": "Fig. 01",
+  "landing.hero.alt":
+    "Dashboard ng Vegetable Inventory na nagpapakita ng halaga ng imbentaryo, mababang stock, malapit nang masira, mga galaw at halaga kada kategorya.",
+  "landing.index.title": "Apat na tanong, isang ledger ang sagot.",
+  "landing.index.range": "01 — 04",
+  "landing.index.stock": "Ano ang natitira",
+  "landing.index.stockBody": "Stock kada produkto, lot at unit, hanggang sa huling bigkis.",
+  "landing.index.value": "Magkano ang halaga",
+  "landing.index.valueBody":
+    "Live na halaga ng imbentaryo sa pera ng tindahan, base sa naitalang gastos.",
+  "landing.index.age": "Ano ang mauuna",
+  "landing.index.ageBody":
+    "Nakabilang pababa ang expiry sa dashboard, para ang pinakamatandang lot ang unang galaw.",
+  "landing.index.buy": "Ano ang bibilhin",
+  "landing.index.buyBody": "Listahan ng reorder mula sa reorder points at kasalukuyang stock.",
+  "landing.index.note": "Galing lahat sa mga naitalang galaw, hindi sa screenshot ng spreadsheet.",
+  "landing.jobs.eyebrow": "01 / Ang trabaho",
+  "landing.jobs.title": "Tatlong trabaho, isang ledger.",
+  "landing.jobs.body":
+    "Umikot ang tindahan sa pagtanggap, pagbantay sa edad at pagbilang kapag nawalan ng signal. Sa tatlong trabahong ito nakaayos ang ledger.",
+  "landing.job1.title": "Mag-receive sa wala pang isang minuto",
+  "landing.job1.body":
+    "Produkto, supplier, lot, timbang, gastos at expiry. Anim na facts, at itinatala ng ledger ang lot at ina-update ang stock.",
+  "landing.job2.title": "Unahin ang pinakamatanda",
+  "landing.job2.body":
+    "FEFO ang default. Bumababa ang expiry sa dashboard, kaya ang lot na mauuna ang siyang unang ilalabas.",
+  "landing.job3.title": "Magbilang kahit offline",
+  "landing.job3.body":
+    "Na-save muna sa device na ito ang bagong galaw at naka-queue sa outbox. Pagbalik ng signal, isang beses itong nag-sync.",
+  "landing.receive.caption": "Receive: anim na facts, at bahala na ang ledger sa iba.",
+  "landing.receive.figure": "Fig. 02",
+  "landing.receive.alt":
+    "Form ng Receive stock na may produkto, lot, supplier, dami, unit cost, expiry at note, kasama ang buod ng itatala.",
+  "landing.stall.eyebrow": "02 / Ang tindahan",
+  "landing.stall.title": "Higit pa sa stock count.",
+  "landing.stall.body":
+    "Isang installation ang puwedeng magsilbi sa isang tindahan, pangalawang branch o kooperatiba nang hindi naghahalo ang libro. Bawat record ay para lang sa organisasyong gumawa nito.",
+  "landing.stall.org.title": "Maraming tindahan, hiwalay ang libro",
+  "landing.stall.org.body":
+    "Magpalit ng organisasyon sa shell. Produkto, galaw at setting ay para lang sa aktibong organisasyon.",
+  "landing.stall.roles.title": "Roles at audit trail",
+  "landing.stall.roles.body":
+    "May-ari, admin, manager, staff at viewer. Naitatala ang mga galaw at pagbabago sa setting.",
+  "landing.stall.assistant.title": "Assistant na nagbabasa ng ledger",
+  "landing.stall.assistant.body":
+    "Magtanong tungkol sa mababang stock, expiry, waste o halaga. Base sa record ng organisasyong ito ang sagot, at gumagana ang local insights kahit walang provider.",
+  "landing.phone.eyebrow": "03 / Sa telepono ng tindahan",
+  "landing.phone.title": "Magbilang kung nasaan ang mga crate.",
+  "landing.phone.body":
+    "Kaparehong ledger, sukat para sa teleponong nasa mesa ng tindahan. I-install sa home screen at bubukas nang walang browser chrome.",
+  "landing.phone.point1": "Bottom navigation para sa Home, Stock, Receive, Assistant at Iba pa.",
+  "landing.phone.point2": "Nananatiling mababasa offline ang huling catalog at dashboard.",
+  "landing.phone.point3": "Nagsi-sync ang naka-queue na galaw pagbalik ng koneksyon.",
+  "landing.phone.caption": "Mobile dashboard, Tagalog na interface, 390 px.",
+  "landing.phone.alt":
+    "Mobile dashboard sa Tagalog na nagpapakita ng halaga ng imbentaryo, mababang stock, malapit nang masira at bottom navigation.",
+  "landing.close.eyebrow": "Handa kapag dumating ang mga crate",
+  "landing.close.title": "Buksan ang ledger.",
+  "landing.close.body":
+    "Mag-sign in gamit ang account at PIN ng installation na ito. Nananatili sa machine na ito ang ledger.",
+  "landing.close.note": "Staff access · pitong araw ang session sa device na ito",
+  "landing.footer.tagline": "Market ledger",
+  "landing.footer.local":
+    "Lokal muna · SQLite ledger · IndexedDB cache · Hindi kailangan ang cloud.",
+  "landing.footer.staff": "Staff access",
+  "landing.footer.top": "Bumalik sa taas",
   "dashboard.eyebrow": "Dashboard",
   "dashboard.title": "Ang tindahan, sa isang tingin",
   "dashboard.description":

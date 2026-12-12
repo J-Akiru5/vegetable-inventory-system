@@ -138,6 +138,90 @@ export const en = {
   "login.feature1": "Ledger first",
   "login.feature2": "Kilograms & pieces",
   "login.feature3": "Works offline",
+  "login.whatIsThis": "What is this?",
+  "login.whatIsThisLabel": "Read the public overview of Vegetable Inventory",
+  "landing.skip": "Skip to content",
+  "landing.nav.label": "Public overview",
+  "landing.nav.work": "The work",
+  "landing.nav.stall": "The stall",
+  "landing.nav.phone": "On the phone",
+  "landing.cta.open": "Open the ledger",
+  "landing.cta.see": "See the work",
+  "landing.hero.eyebrow": "Market ledger · small stalls",
+  "landing.hero.title1": "Know your shelf.",
+  "landing.hero.title2": "Value, age and all.",
+  "landing.hero.body":
+    "Vegetable Inventory is a local-first ledger for a small market stall. Receive a crate, record what spoiled, and see stock, age and value without walking the shelf with a notebook.",
+  "landing.hero.note":
+    "Runs on this machine · SQLite ledger · IndexedDB outbox · No cloud required.",
+  "landing.hero.frame": "Ledger / Dashboard",
+  "landing.hero.synced": "Synced",
+  "landing.hero.caption": "The dashboard, with data from the demo stall.",
+  "landing.hero.figure": "Fig. 01",
+  "landing.hero.alt":
+    "Vegetable Inventory dashboard showing inventory value, low stock, expiring lots, recent movements and value by category.",
+  "landing.index.title": "Four questions, answered from one ledger.",
+  "landing.index.range": "01 — 04",
+  "landing.index.stock": "What is left",
+  "landing.index.stockBody": "Stock by product, lot and unit, down to the last bunch.",
+  "landing.index.value": "What it is worth",
+  "landing.index.valueBody":
+    "Live inventory value in the store currency, priced from recorded costs.",
+  "landing.index.age": "What spoils first",
+  "landing.index.ageBody":
+    "Expiry dates counted down on the dashboard, so the oldest lot moves first.",
+  "landing.index.buy": "What to buy next",
+  "landing.index.buyBody": "A reorder list built from reorder points and current stock.",
+  "landing.index.note": "Every answer comes from recorded movements, not a spreadsheet screenshot.",
+  "landing.jobs.eyebrow": "01 / The work",
+  "landing.jobs.title": "Three jobs, one ledger.",
+  "landing.jobs.body":
+    "A stall runs on receiving, watching age and keeping count when the signal drops. The ledger is built around those three jobs.",
+  "landing.job1.title": "Receive in under a minute",
+  "landing.job1.body":
+    "Product, supplier, lot, weight, cost and expiry. Six facts, and the ledger records the lot and updates stock.",
+  "landing.job2.title": "Sell the oldest first",
+  "landing.job2.body":
+    "FEFO is the default. Expiry counts down on the dashboard, so the lot that spoils next is the lot you move first.",
+  "landing.job3.title": "Keep counting offline",
+  "landing.job3.body":
+    "New movements are saved on this device first and queued in an outbox. When the signal returns, each one syncs once.",
+  "landing.receive.caption": "Receive: six facts, and the ledger does the rest.",
+  "landing.receive.figure": "Fig. 02",
+  "landing.receive.alt":
+    "The Receive stock form with product, lot, supplier, quantity, unit cost, expiry date and note fields, and a summary of what will be recorded.",
+  "landing.stall.eyebrow": "02 / The stall",
+  "landing.stall.title": "More than a stock count.",
+  "landing.stall.body":
+    "One installation can serve a market stall, a second branch or a cooperative without mixing their books. Every record stays scoped to the organization that made it.",
+  "landing.stall.org.title": "Several stalls, separate books",
+  "landing.stall.org.body":
+    "Switch organizations from the shell. Products, movements and settings belong to the active one.",
+  "landing.stall.roles.title": "Roles and an audit trail",
+  "landing.stall.roles.body":
+    "Owners, admins, managers, staff and viewers. Movements and settings changes are recorded.",
+  "landing.stall.assistant.title": "An assistant that reads the ledger",
+  "landing.stall.assistant.body":
+    "Ask about low stock, expiry, waste or value. Answers are grounded in this organization's records, and local insights work without a provider.",
+  "landing.phone.eyebrow": "03 / On the stall phone",
+  "landing.phone.title": "Count where the crates are.",
+  "landing.phone.body":
+    "The same ledger, sized for a phone on the stall table. Install it to the home screen and it opens without browser chrome.",
+  "landing.phone.point1": "Bottom navigation for Home, Stock, Receive, Assistant and More.",
+  "landing.phone.point2": "The last catalog and dashboard stay readable offline.",
+  "landing.phone.point3": "Queued movements sync when the connection returns.",
+  "landing.phone.caption": "Mobile dashboard, Tagalog interface, 390 px.",
+  "landing.phone.alt":
+    "Mobile dashboard in Tagalog showing inventory value, low stock, expiring lots and the bottom navigation bar.",
+  "landing.close.eyebrow": "Ready when the crates arrive",
+  "landing.close.title": "Open the ledger.",
+  "landing.close.body":
+    "Sign in with the account and PIN configured for this installation. The ledger stays on this machine.",
+  "landing.close.note": "Staff access · seven-day session on this device",
+  "landing.footer.tagline": "Market ledger",
+  "landing.footer.local": "Local-first · SQLite ledger · IndexedDB cache · No cloud required.",
+  "landing.footer.staff": "Staff access",
+  "landing.footer.top": "Back to top",
   "dashboard.eyebrow": "Dashboard",
   "dashboard.title": "The stall, at a glance",
   "dashboard.description":

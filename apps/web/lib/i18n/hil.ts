@@ -141,6 +141,92 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "login.feature1": "Ledger anay",
   "login.feature2": "Kilo kag piraso",
   "login.feature3": "Nagagana offline",
+  "login.whatIsThis": "Ano ini?",
+  "login.whatIsThisLabel": "Basaha ang publiko nga pagtan-aw sang Vegetable Inventory",
+  "landing.skip": "Laktawi ang nilalaman",
+  "landing.nav.label": "Publiko nga pagtan-aw",
+  "landing.nav.work": "Ang obra",
+  "landing.nav.stall": "Ang tindahan",
+  "landing.nav.phone": "Sa telepono",
+  "landing.cta.open": "Buksa ang ledger",
+  "landing.cta.see": "Tan-awa ang obra",
+  "landing.hero.eyebrow": "Market ledger · gagmay nga tindahan",
+  "landing.hero.title1": "Kilalaha ang shelf.",
+  "landing.hero.title2": "Halaga, edad, tanan.",
+  "landing.hero.body":
+    "Ang Vegetable Inventory lokal nga ledger para sa gamay nga tindahan sa merkado. Mag-baton sang crate, itala ang napanas, kag makita ang stock, edad kag halaga nga indi kinahanglan isipon ang shelf.",
+  "landing.hero.note":
+    "Nagadalagan sa sini nga machine · SQLite ledger · IndexedDB outbox · Indi kinahanglan ang cloud.",
+  "landing.hero.frame": "Ledger / Dashboard",
+  "landing.hero.synced": "Naka-sync",
+  "landing.hero.caption": "Ang dashboard, gamit ang data halin sa demo stall.",
+  "landing.hero.figure": "Fig. 01",
+  "landing.hero.alt":
+    "Dashboard sang Vegetable Inventory nga nagapakita sang halaga sang imbentaryo, kubos nga stock, madali ma-expire, mga hulag kag halaga kada kategorya.",
+  "landing.index.title": "Apat ka pamangkot, isa ka ledger ang sabat.",
+  "landing.index.range": "01 — 04",
+  "landing.index.stock": "Ano ang nabilin",
+  "landing.index.stockBody": "Stock kada produkto, lot kag unit, hasta sa katapusan nga bugkos.",
+  "landing.index.value": "Pila ang halaga",
+  "landing.index.valueBody":
+    "Live nga halaga sang imbentaryo sa kwarta sang tindahan, base sa natala nga gastos.",
+  "landing.index.age": "Ano ang mauna",
+  "landing.index.ageBody":
+    "Nagakubos ang expiry sa dashboard, agud ang pinakaluma nga lot amo ang una nga hulag.",
+  "landing.index.buy": "Ano ang baklon",
+  "landing.index.buyBody":
+    "Listahan sang reorder halin sa reorder points kag kasalukuyan nga stock.",
+  "landing.index.note": "Halin tanan sa natala nga hulag, indi sa screenshot sang spreadsheet.",
+  "landing.jobs.eyebrow": "01 / Ang obra",
+  "landing.jobs.title": "Tatlo ka obra, isa ka ledger.",
+  "landing.jobs.body":
+    "Ang tindahan nagaikot sa pagbaton, pagbantay sang edad kag pag-isip kon wala signal. Sa sini nga tatlo naka-base ang ledger.",
+  "landing.job1.title": "Mag-baton sa kubos sa isa ka minuto",
+  "landing.job1.body":
+    "Produkto, supplier, lot, timbang, gastos kag expiry. Anom ka facts, kag ginatala sang ledger ang lot kag ginabag-o ang stock.",
+  "landing.job2.title": "Ipauna ang pinakaluma",
+  "landing.job2.body":
+    "FEFO ang default. Nagakubos ang expiry sa dashboard, gani ang lot nga mauna amo ang una nga ibanig.",
+  "landing.job3.title": "Mag-isip bisan offline",
+  "landing.job3.body":
+    "Ang bag-o nga hulag nai-save anay sa sini nga device kag naka-queue sa outbox. Kon magbalik ang signal, isa lang ka beses ini nga naga-sync.",
+  "landing.receive.caption": "Baton: anom ka facts, kag ang ledger na ang bahala sa iban.",
+  "landing.receive.figure": "Fig. 02",
+  "landing.receive.alt":
+    "Form sang Baton stock nga may produkto, lot, supplier, kadamo, unit cost, expiry kag note, upod ang sumaryo sang itatala.",
+  "landing.stall.eyebrow": "02 / Ang tindahan",
+  "landing.stall.title": "Labaw pa sa stock count.",
+  "landing.stall.body":
+    "Ang isa ka installation makaserbisyo sa isa ka tindahan, ikaduha nga branch ukon kooperatiba nga indi maghalo ang libro. Ang tagsa ka record para lang sa organisasyon nga naghimo sini.",
+  "landing.stall.org.title": "Damo nga tindahan, lain ang libro",
+  "landing.stall.org.body":
+    "Magbaylo sang organisasyon sa shell. Ang produkto, hulag kag setting para lang sa aktibo nga organisasyon.",
+  "landing.stall.roles.title": "Roles kag audit trail",
+  "landing.stall.roles.body":
+    "Tag-iya, admin, manager, staff kag viewer. Ginatala ang mga hulag kag pagbag-o sang setting.",
+  "landing.stall.assistant.title": "Assistant nga nagabasa sang ledger",
+  "landing.stall.assistant.body":
+    "Magpamangkot parte sa kubos nga stock, expiry, waste ukon halaga. Base sa record sini nga organisasyon ang sabat, kag nagagana ang local insights bisan wala provider.",
+  "landing.phone.eyebrow": "03 / Sa telepono sang tindahan",
+  "landing.phone.title": "Mag-isip kon diin ang mga crate.",
+  "landing.phone.body":
+    "Pareho nga ledger, sukod para sa telepono nga yara sa lamisa sang tindahan. I-install sa home screen kag magabukas nga wala browser chrome.",
+  "landing.phone.point1": "Bottom navigation para sa Home, Stock, Baton, Assistant kag Iban pa.",
+  "landing.phone.point2": "Nabilin nga mabasa offline ang katapusan nga catalog kag dashboard.",
+  "landing.phone.point3": "Naga-sync ang naka-queue nga hulag kon magbalik ang koneksyon.",
+  "landing.phone.caption": "Mobile dashboard, Tagalog nga interface, 390 px.",
+  "landing.phone.alt":
+    "Mobile dashboard sa Tagalog nga nagapakita sang halaga sang imbentaryo, kubos nga stock, madali ma-expire kag bottom navigation.",
+  "landing.close.eyebrow": "Handa kon mag-abot ang mga crate",
+  "landing.close.title": "Buksa ang ledger.",
+  "landing.close.body":
+    "Mag-sign in gamit ang account kag PIN sini nga installation. Nabilin sa sini nga machine ang ledger.",
+  "landing.close.note": "Staff access · pito ka adlaw ang session sa sini nga device",
+  "landing.footer.tagline": "Market ledger",
+  "landing.footer.local":
+    "Lokal anay · SQLite ledger · IndexedDB cache · Indi kinahanglan ang cloud.",
+  "landing.footer.staff": "Staff access",
+  "landing.footer.top": "Balik sa ibabaw",
   "dashboard.eyebrow": "Dashboard",
   "dashboard.title": "Ang tindahan, sa isa ka pagtan-aw",
   "dashboard.description":

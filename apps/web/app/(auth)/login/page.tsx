@@ -1,12 +1,14 @@
 "use client";
 
-import { ChevronsUpDown, Globe2, Leaf, Moon, Sun } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, Globe2, Leaf, Moon, Sun } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { ApiError, api } from "@/lib/client/api";
+import { isSafeNextPath } from "@/lib/public-paths";
 
 const DEMO_ACCOUNTS = [
   { labelKey: "login.demoOwner", username: "admin", pin: "2468" },
@@ -41,8 +43,7 @@ export default function LoginPage() {
       });
       adoptSession(response.session);
       const next = new URLSearchParams(window.location.search).get("next");
-      const safeNext =
-        next?.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : null;
+      const safeNext = isSafeNextPath(next) ? next : null;
       router.push(safeNext ?? response.redirectTo);
       router.refresh();
     } catch (caught) {
@@ -152,6 +153,14 @@ export default function LoginPage() {
           <h1 className="sr-only lg:hidden">{t("login.title")}</h1>
           <h2 className="mt-3 font-display text-3xl tracking-[-0.02em]">{t("login.title")}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">{t("login.subtitle")}</p>
+          <Link
+            href="/welcome"
+            aria-label={t("login.whatIsThisLabel")}
+            className="mt-3 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft underline-offset-4 transition-colors hover:text-ink hover:underline"
+          >
+            <ArrowLeft size={12} aria-hidden="true" />
+            {t("login.whatIsThis")}
+          </Link>
 
           <form onSubmit={submit} className="mt-7 space-y-4">
             <div>
