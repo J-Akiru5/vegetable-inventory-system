@@ -27,6 +27,7 @@
     "qa:offline": "node scripts/qa-offline.mjs",
     "qa:pwa": "node scripts/qa-pwa.mjs",
     "release:check": "node scripts/release-check.mjs",
+    "check:env": "node scripts/check-env.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm release:check"
   },
   "devDependencies": {
