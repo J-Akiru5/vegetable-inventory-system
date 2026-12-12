@@ -42,3 +42,5 @@
   `scripts/qa-pwa.mjs` verifies production service worker + offline dashboard.
 - No deployment, no tag, no main push.
 
+
+- CI: GitHub Actions run 48934797086 passed on 843298b; final docs commit a522f5a triggers the same gate.

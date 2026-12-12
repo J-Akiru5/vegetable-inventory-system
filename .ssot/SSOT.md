@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `843298b`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `a522f5a`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
