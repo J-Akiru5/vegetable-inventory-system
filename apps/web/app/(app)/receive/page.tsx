@@ -65,7 +65,9 @@ function SelectField({
 export default function ReceivePage() {
   const { t } = useI18n();
   const sync = useSync();
-  const productsResource = useResource<ProductsResponse>("/api/products", () => api.products());
+  const productsResource = useResource<ProductsResponse>("/api/products?all=1", () =>
+    api.products({ all: true }),
+  );
   const suppliersResource = useResource<SuppliersResponse>("/api/suppliers", () => api.suppliers());
 
   const products: Product[] = useMemo(

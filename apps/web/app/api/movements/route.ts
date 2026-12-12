@@ -1,9 +1,11 @@
-import { createMovement, listMovements, writeAudit } from "@vis/db";
+import { createMovement, listMovementsPage, paginationMeta, writeAudit } from "@vis/db";
 import {
   errorResponse,
   jsonError,
   movementInputSchema,
   movementTypeSchema,
+  parseLegacyLimit,
+  parsePageQuery,
   readJson,
   requireAuth,
   validationError,
@@ -37,23 +39,31 @@ export async function GET(request: Request) {
       type = parsed.data;
     }
 
-    let limit = 100;
-    const rawLimit = optionalParam(url.searchParams.get("limit"));
-    if (rawLimit !== undefined) {
-      limit = Number(rawLimit);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
-        return errorResponse("invalid_input", "limit must be an integer between 1 and 500", 400);
-      }
-    }
-
-    const movements = listMovements(auth.context.orgId as string, {
+    const filter = {
       type,
       productId: optionalParam(url.searchParams.get("productId")),
       from: optionalParam(url.searchParams.get("from")),
       to: optionalParam(url.searchParams.get("to")),
-      limit,
+    };
+
+    // New clients send page/pageSize. `limit` remains for export callers that
+    // need a larger single window without walking pages.
+    const usesPagination = url.searchParams.has("page") || url.searchParams.has("pageSize");
+    const legacyLimit = usesPagination ? null : optionalParam(url.searchParams.get("limit"));
+    const pageQuery = usesPagination
+      ? parsePageQuery(url.searchParams)
+      : { page: 1, pageSize: parseLegacyLimit(legacyLimit ?? null, 25, 500) };
+
+    const result = listMovementsPage(
+      auth.context.orgId as string,
+      filter,
+      pageQuery,
+      usesPagination ? 100 : 500,
+    );
+    return Response.json({
+      movements: result.items,
+      pagination: paginationMeta(result.total, result.page, result.pageSize),
     });
-    return Response.json({ movements });
   } catch (error) {
     return jsonError(error);
   }

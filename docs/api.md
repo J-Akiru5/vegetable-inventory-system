@@ -35,6 +35,18 @@ The frozen contract is `.ssot/contracts/api.md` on the `ssot` branch. This page 
 | POST   | `/api/sync`         | Replay a batch of queued movements        |
 | PUT    | `/api/settings`     | Update settings                           |
 
+## Pagination
+
+List routes accept `page` (1-based) and `pageSize` (25, 50 or 100). Responses carry a `pagination`
+object beside the rows: `page`, `pageSize`, `total`, `totalPages`, `from`, `to`, `hasPrevious`,
+`hasNext`. A page past the end returns an empty array with the real total.
+
+- `GET /api/products` and `GET /api/platform/users` also accept `all=1` for complete selector or
+  worklist data (receive, reorder, attach-existing).
+- `GET /api/movements` and `GET /api/org/audit` keep `limit` as a legacy single-window alias;
+  new callers use `page`/`pageSize`.
+- The offline catalog (`GET /api/catalog`), dashboard recent lists and AI context stay complete.
+
 ## Rules
 
 - Quantities are integer thousandths; money is integer centavos.

@@ -10,10 +10,12 @@ import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader } from "@/components/ui/page-header";
-import { api } from "@/lib/client/api";
+import { PaginationControl } from "@/components/ui/pagination";
+import { api, describeError } from "@/lib/client/api";
 import { downloadCsv } from "@/lib/client/csv";
 import { formatDateTime, formatQty } from "@/lib/client/format";
 import type { MovementsResponse, MovementType, Unit } from "@/lib/client/types";
+import { usePaginationParams, useUrlParam } from "@/lib/client/use-pagination";
 import { useResource } from "@/lib/client/use-resource";
 import type { OutboxRow } from "@/lib/offline/db";
 import { useSync } from "@/lib/offline/sync";
@@ -39,6 +41,7 @@ const TYPE_KEYS: Record<
 };
 
 const PERIODS: Period[] = [7, 30, 90, 0];
+const TYPE_FILTERS = Object.keys(TYPE_KEYS) as TypeFilter[];
 
 function queuedQuantity(row: OutboxRow, unit?: Unit): string {
   const payload = row.payload;
@@ -94,17 +97,31 @@ function QueuedRow({ row, unit }: { row: OutboxRow; unit?: Unit }) {
 export default function MovementsPage() {
   const { t } = useI18n();
   const sync = useSync();
-  const [type, setType] = useState<TypeFilter>("all");
-  const [period, setPeriod] = useState<Period>(30);
+  const [rawType, setRawType] = useUrlParam("type", "all");
+  const [rawPeriod, setRawPeriod] = useUrlParam("period", "30");
+  const { page, pageSize, setPage, setPageSize } = usePaginationParams();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const type: TypeFilter = TYPE_FILTERS.includes(rawType as TypeFilter)
+    ? (rawType as TypeFilter)
+    : "all";
+  const parsedPeriod = Number(rawPeriod);
+  const period: Period = PERIODS.includes(parsedPeriod as Period) ? (parsedPeriod as Period) : 30;
 
   const from = useMemo(() => {
     if (period === 0) return "";
     return new Date(Date.now() - period * 24 * 60 * 60 * 1000).toISOString();
   }, [period]);
 
-  const key = `/api/movements?limit=200&type=${type}&from=${from}`;
+  const key = `/api/movements?page=${page}&pageSize=${pageSize}&type=${type}&from=${from}`;
   const resource = useResource<MovementsResponse>(key, () =>
-    api.movements({ limit: 200, type: type === "all" ? undefined : type, from: from || undefined }),
+    api.movements({
+      page,
+      pageSize,
+      type: type === "all" ? undefined : type,
+      from: from || undefined,
+    }),
   );
 
   const currency = sync.catalog?.settings.currency ?? "PHP";
@@ -117,42 +134,78 @@ export default function MovementsPage() {
     .slice(0, 10);
 
   const movements = resource.data?.movements ?? [];
+  const pagination = resource.data?.pagination ?? null;
+  const total = pagination?.total ?? movements.length;
 
-  function resetFilters() {
-    setType("all");
-    setPeriod(30);
+  function changeType(next: TypeFilter) {
+    setRawType(next);
+    setPage(1);
   }
 
-  function exportCsv() {
-    downloadCsv(
-      `movements-${new Date().toISOString().slice(0, 10)}.csv`,
-      [
-        "Occurred at",
-        "Type",
-        "Product",
-        "Quantity",
-        "Unit",
-        "Reason",
-        "Note",
-        "Reference",
-        "User",
-        "Idempotency key",
-      ],
-      movements.map((movement) => [
-        movement.occurredAt,
-        movement.type,
-        movement.productName,
-        formatQty(movement.quantityMilli, unitById.get(movement.productId) ?? "piece", {
-          withUnit: false,
-        }),
-        unitById.get(movement.productId) ?? "piece",
-        movement.reason,
-        movement.note,
-        movement.reference,
-        movement.createdBy,
-        movement.idempotencyKey,
-      ]),
-    );
+  function changePeriod(next: Period) {
+    setRawPeriod(String(next));
+    setPage(1);
+  }
+
+  function resetFilters() {
+    setRawType("all");
+    setRawPeriod("30");
+    setPage(1);
+  }
+
+  async function exportCsv() {
+    setExporting(true);
+    setExportError("");
+    try {
+      const rows: MovementsResponse["movements"] = [];
+      let nextPage = 1;
+      let totalPages = 1;
+      do {
+        const data = await api.movements({
+          page: nextPage,
+          pageSize: 100,
+          type: type === "all" ? undefined : type,
+          from: from || undefined,
+        });
+        rows.push(...data.movements);
+        totalPages = data.pagination.totalPages;
+        nextPage += 1;
+      } while (nextPage <= totalPages);
+
+      downloadCsv(
+        `movements-${new Date().toISOString().slice(0, 10)}.csv`,
+        [
+          "Occurred at",
+          "Type",
+          "Product",
+          "Quantity",
+          "Unit",
+          "Reason",
+          "Note",
+          "Reference",
+          "User",
+          "Idempotency key",
+        ],
+        rows.map((movement) => [
+          movement.occurredAt,
+          movement.type,
+          movement.productName,
+          formatQty(movement.quantityMilli, unitById.get(movement.productId) ?? "piece", {
+            withUnit: false,
+          }),
+          unitById.get(movement.productId) ?? "piece",
+          movement.reason,
+          movement.note,
+          movement.reference,
+          movement.createdBy,
+          movement.idempotencyKey,
+        ]),
+      );
+    } catch (caught) {
+      setExportError(describeError(caught));
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -201,11 +254,11 @@ export default function MovementsPage() {
         <div className="relative">
           <Select
             value={type}
-            onChange={(event) => setType(event.target.value as TypeFilter)}
+            onChange={(event) => changeType(event.target.value as TypeFilter)}
             aria-label="Filter movements by type"
             className="h-10 w-40 pr-8"
           >
-            {(Object.keys(TYPE_KEYS) as TypeFilter[]).map((value) => (
+            {TYPE_FILTERS.map((value) => (
               <option key={value} value={value}>
                 {t(TYPE_KEYS[value])}
               </option>
@@ -224,7 +277,7 @@ export default function MovementsPage() {
               key={value}
               type="button"
               aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
+              onClick={() => changePeriod(value)}
               className={cn(
                 "h-8 rounded-sm px-2.5 text-[14px] font-semibold transition-colors",
                 period === value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
@@ -234,18 +287,35 @@ export default function MovementsPage() {
             </button>
           ))}
         </fieldset>
-        <Button variant="ghost" size="sm" onClick={exportCsv} className="ml-auto">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void exportCsv()}
+          disabled={exporting}
+          className="ml-auto"
+        >
           <Download size={14} strokeWidth={1.8} />
-          {t("common.exportCsv")}
+          {exporting ? t("common.loading") : t("common.exportCsv")}
         </Button>
         {resource.data ? (
           <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-ink-soft">
-            {t("movements.shown", { count: movements.length })}
+            {t("movements.shown", { count: total })}
           </span>
         ) : null}
       </div>
 
-      {movements.length > 0 ? <MovementFlowChart movements={movements} period={period} /> : null}
+      {exportError ? (
+        <p
+          role="alert"
+          className="mt-3 border border-beet/25 bg-beet/5 px-3 py-2 text-[12px] text-beet"
+        >
+          {exportError}
+        </p>
+      ) : null}
+
+      {movements.length > 0 ? (
+        <MovementFlowChart movements={movements} period={period} scopeLabel="Current page" />
+      ) : null}
 
       {resource.error && movements.length === 0 ? (
         <div className="mt-5">
@@ -261,7 +331,7 @@ export default function MovementsPage() {
         <RowsSkeleton rows={7} className="mt-5" />
       ) : null}
 
-      {!resource.loading && !resource.error && movements.length === 0 ? (
+      {!resource.loading && !resource.error && total === 0 ? (
         type === "all" && period === 30 ? (
           <div className="mt-5">
             <EmptyState
@@ -286,23 +356,33 @@ export default function MovementsPage() {
         )
       ) : null}
 
-      {movements.length > 0 ? (
+      {movements.length > 0 || (pagination?.total ?? 0) > 0 ? (
         <div className="mt-5">
-          <StaggerList key={`${type}-${period}-${movements.length}`}>
-            {movements.map((movement) => (
-              <MovementRow
-                key={movement.id}
-                movement={movement}
-                unit={unitById.get(movement.productId)}
-                currency={currency}
-              />
-            ))}
-          </StaggerList>
-          <p className="mt-3 text-[13px] text-ink-soft">
-            Showing the latest {movements.length} movements
-            {period > 0 ? ` from the last ${period} days` : ""}. Product names resolve from the
-            cached catalog.
-          </p>
+          {movements.length > 0 ? (
+            <StaggerList key={`${type}-${period}-${page}-${movements.length}`}>
+              {movements.map((movement) => (
+                <MovementRow
+                  key={movement.id}
+                  movement={movement}
+                  unit={unitById.get(movement.productId)}
+                  currency={currency}
+                />
+              ))}
+            </StaggerList>
+          ) : null}
+          {pagination ? (
+            <PaginationControl
+              pagination={pagination}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              disabled={resource.loading}
+            />
+          ) : null}
+          {movements.length > 0 ? (
+            <p className="mt-3 text-[13px] text-ink-soft">
+              Newest first. Product names resolve from the cached catalog.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </PageEnter>

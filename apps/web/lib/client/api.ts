@@ -5,7 +5,7 @@ import type {
   AiProviderConfig,
   AiProvidersResponse,
   AssistantReply,
-  AuditEntry,
+  AuditResponse,
   CatalogSnapshot,
   DashboardData,
   HealthResponse,
@@ -21,6 +21,7 @@ import type {
   Permission,
   PlatformOverview,
   PlatformUser,
+  PlatformUsersResponse,
   Product,
   ProductDetailResponse,
   ProductsResponse,
@@ -175,7 +176,8 @@ export const api = {
     }),
   removeMember: (userId: string) =>
     request<{ ok: true }>(`/api/org/members${query({ userId })}`, { method: "DELETE" }),
-  audit: (limit = 150) => request<{ entries: AuditEntry[] }>(`/api/org/audit${query({ limit })}`),
+  audit: (params: { page?: number; pageSize?: number; limit?: number } = {}) =>
+    request<AuditResponse>(`/api/org/audit${query(params)}`),
   memberPermissions: (userId: string) =>
     request<{ permissions: MemberPermissionState }>(
       `/api/org/members/permissions${query({ userId })}`,
@@ -210,6 +212,8 @@ export const api = {
     ),
 
   platformOverview: () => request<PlatformOverview>("/api/platform/overview"),
+  platformAudit: (params: { page?: number; pageSize?: number } = {}) =>
+    request<AuditResponse>(`/api/platform/audit${query(params)}`),
   platformOrgs: () => request<{ organizations: OrganizationSummary[] }>("/api/platform/orgs"),
   createPlatformOrg: (input: { name: string; slug?: string; plan?: string }) =>
     request<{ organization: OrganizationSummary }>("/api/platform/orgs", {
@@ -227,7 +231,9 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(input),
     }),
-  platformUsers: () => request<{ users: PlatformUser[] }>("/api/platform/users"),
+  platformUsers: (params: { page?: number; pageSize?: number } = {}) =>
+    request<PlatformUsersResponse>(`/api/platform/users${query(params)}`),
+  platformUserDirectory: () => request<{ users: PlatformUser[] }>("/api/platform/users?all=1"),
   createPlatformUser: (input: {
     username: string;
     name: string;
@@ -279,8 +285,26 @@ export const api = {
 
   dashboard: () => request<DashboardData>("/api/dashboard"),
 
-  products: (params: { q?: string; category?: string; status?: string } = {}) =>
-    request<ProductsResponse>(`/api/products${query(params)}`),
+  products: (
+    params: {
+      q?: string;
+      category?: string;
+      status?: string;
+      page?: number;
+      pageSize?: number;
+      all?: boolean;
+    } = {},
+  ) =>
+    request<ProductsResponse>(
+      `/api/products${query({
+        q: params.q,
+        category: params.category,
+        status: params.status,
+        page: params.page,
+        pageSize: params.pageSize,
+        all: params.all ? 1 : undefined,
+      })}`,
+    ),
 
   product: (id: string) =>
     request<ProductDetailResponse>(`/api/products/${encodeURIComponent(id)}`),
@@ -306,7 +330,15 @@ export const api = {
     }),
 
   movements: (
-    params: { type?: string; productId?: string; from?: string; to?: string; limit?: number } = {},
+    params: {
+      type?: string;
+      productId?: string;
+      from?: string;
+      to?: string;
+      page?: number;
+      pageSize?: number;
+      limit?: number;
+    } = {},
   ) => request<MovementsResponse>(`/api/movements${query(params)}`),
 
   createMovement: (input: MovementInput) =>

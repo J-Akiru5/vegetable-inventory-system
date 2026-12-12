@@ -35,6 +35,7 @@ import {
 } from "../../app/api/org/members/permissions/route";
 import { POST as memberPinPost } from "../../app/api/org/members/pin/route";
 import { GET as membersGet, PATCH as membersPatch } from "../../app/api/org/members/route";
+import { GET as platformAuditGet } from "../../app/api/platform/audit/route";
 import {
   DELETE as platformMembershipDelete,
   POST as platformMembershipPost,
@@ -288,6 +289,39 @@ describe("GET /api/products", () => {
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe("invalid_input");
   });
+
+  it("paginates products with totals, categories and an empty page beyond the end", async () => {
+    const first = await productsGet(getRequest("/api/products?page=1&pageSize=25", sessionCookie));
+    expect(first.status).toBe(200);
+    const firstBody = await first.json();
+    expect(firstBody.pagination).toMatchObject({
+      page: 1,
+      pageSize: 25,
+      from: 1,
+      hasPrevious: false,
+    });
+    expect(firstBody.pagination.total).toBe(firstBody.products.length);
+    expect(firstBody.categories).toContain("Leafy greens");
+
+    const beyond = await productsGet(
+      getRequest("/api/products?page=99&pageSize=25", sessionCookie),
+    );
+    expect(beyond.status).toBe(200);
+    const beyondBody = await beyond.json();
+    expect(beyondBody.products).toEqual([]);
+    expect(beyondBody.pagination.total).toBe(firstBody.pagination.total);
+    expect(beyondBody.pagination.from).toBe(0);
+
+    const complete = await productsGet(getRequest("/api/products?all=1", sessionCookie));
+    expect(complete.status).toBe(200);
+    expect((await complete.json()).products).toHaveLength(firstBody.pagination.total);
+
+    const invalid = await productsGet(
+      getRequest("/api/products?page=1&pageSize=10", sessionCookie),
+    );
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error.code).toBe("invalid_input");
+  });
 });
 
 describe("read APIs", () => {
@@ -524,6 +558,57 @@ describe("POST /api/movements", () => {
     );
     expect(rejected.status).toBe(400);
   });
+
+  it("paginates the ledger and applies filters per page", async () => {
+    const first = await movementsGet(
+      getRequest("/api/movements?page=1&pageSize=25", sessionCookie),
+    );
+    expect(first.status).toBe(200);
+    const firstBody = await first.json();
+    expect(firstBody.pagination).toMatchObject({
+      page: 1,
+      pageSize: 25,
+      from: 1,
+      hasPrevious: false,
+    });
+    expect(firstBody.pagination.total).toBeGreaterThanOrEqual(2);
+    expect(firstBody.movements.length).toBe(Math.min(firstBody.pagination.total, 25));
+
+    const beyond = await movementsGet(
+      getRequest("/api/movements?page=99&pageSize=25", sessionCookie),
+    );
+    expect(beyond.status).toBe(200);
+    const beyondBody = await beyond.json();
+    expect(beyondBody.movements).toEqual([]);
+    expect(beyondBody.pagination.total).toBe(firstBody.pagination.total);
+    expect(beyondBody.pagination.from).toBe(0);
+
+    const receives = await movementsGet(
+      getRequest("/api/movements?type=receive&page=1&pageSize=25", sessionCookie),
+    );
+    const receivesBody = await receives.json();
+    expect(receivesBody.pagination.total).toBeGreaterThanOrEqual(1);
+    expect(
+      receivesBody.movements.every((movement: { type: string }) => movement.type === "receive"),
+    ).toBe(true);
+
+    const filteredBeyond = await movementsGet(
+      getRequest("/api/movements?type=receive&page=99&pageSize=25", sessionCookie),
+    );
+    const filteredBeyondBody = await filteredBeyond.json();
+    expect(filteredBeyondBody.movements).toEqual([]);
+    expect(filteredBeyondBody.pagination.total).toBe(receivesBody.pagination.total);
+
+    const invalidPage = await movementsGet(
+      getRequest("/api/movements?page=0&pageSize=25", sessionCookie),
+    );
+    expect(invalidPage.status).toBe(400);
+
+    const invalidSize = await movementsGet(
+      getRequest("/api/movements?page=1&pageSize=33", sessionCookie),
+    );
+    expect(invalidSize.status).toBe(400);
+  });
 });
 
 describe("POST /api/sync", () => {
@@ -666,6 +751,53 @@ describe("super admin and AI configuration", () => {
     expect(allowed.status).toBe(200);
     const body = await allowed.json();
     expect(body.counts.organizations).toBeGreaterThanOrEqual(2);
+  });
+
+  it("paginates platform users and the platform audit trail", async () => {
+    const users = await platformUsersGet(
+      getRequest("/api/platform/users?page=1&pageSize=25", platformCookie),
+    );
+    expect(users.status).toBe(200);
+    const usersBody = await users.json();
+    expect(usersBody.pagination).toMatchObject({
+      page: 1,
+      pageSize: 25,
+      from: 1,
+      hasPrevious: false,
+    });
+    expect(usersBody.pagination.total).toBeGreaterThanOrEqual(2);
+    expect(usersBody.users.length).toBe(Math.min(usersBody.pagination.total, 25));
+
+    const usersBeyond = await platformUsersGet(
+      getRequest("/api/platform/users?page=99&pageSize=25", platformCookie),
+    );
+    const usersBeyondBody = await usersBeyond.json();
+    expect(usersBeyondBody.users).toEqual([]);
+    expect(usersBeyondBody.pagination.total).toBe(usersBody.pagination.total);
+
+    const directory = await platformUsersGet(
+      getRequest("/api/platform/users?all=1", platformCookie),
+    );
+    expect((await directory.json()).users).toHaveLength(usersBody.pagination.total);
+
+    const audit = await platformAuditGet(
+      getRequest("/api/platform/audit?page=1&pageSize=25", platformCookie),
+    );
+    expect(audit.status).toBe(200);
+    const auditBody = await audit.json();
+    expect(auditBody.pagination).toMatchObject({ page: 1, pageSize: 25, from: 1 });
+    expect(auditBody.pagination.total).toBeGreaterThan(0);
+    expect(auditBody.entries.length).toBe(Math.min(auditBody.pagination.total, 25));
+
+    const auditBeyond = await platformAuditGet(
+      getRequest("/api/platform/audit?page=99&pageSize=25", platformCookie),
+    );
+    const auditBeyondBody = await auditBeyond.json();
+    expect(auditBeyondBody.entries).toEqual([]);
+    expect(auditBeyondBody.pagination.total).toBe(auditBody.pagination.total);
+
+    const denied = await platformAuditGet(getRequest("/api/platform/audit"));
+    expect(denied.status).toBe(401);
   });
 
   it("rejects a public plain-HTTP provider URL", async () => {
@@ -837,6 +969,32 @@ describe("organization audit trail", () => {
     expect(Array.isArray(body.entries)).toBe(true);
     expect(body.entries.length).toBeGreaterThan(0);
     expect(body.entries[0]).toHaveProperty("action");
+  });
+
+  it("paginates the organization audit trail and returns an empty page beyond the end", async () => {
+    const first = await orgAuditGet(getRequest("/api/org/audit?page=1&pageSize=25", sessionCookie));
+    expect(first.status).toBe(200);
+    const firstBody = await first.json();
+    expect(firstBody.pagination).toMatchObject({
+      page: 1,
+      pageSize: 25,
+      from: 1,
+      hasPrevious: false,
+    });
+    expect(firstBody.pagination.total).toBeGreaterThan(0);
+    expect(firstBody.entries.length).toBe(Math.min(firstBody.pagination.total, 25));
+
+    const beyond = await orgAuditGet(
+      getRequest("/api/org/audit?page=99&pageSize=25", sessionCookie),
+    );
+    const beyondBody = await beyond.json();
+    expect(beyondBody.entries).toEqual([]);
+    expect(beyondBody.pagination.total).toBe(firstBody.pagination.total);
+
+    const invalid = await orgAuditGet(
+      getRequest("/api/org/audit?page=1&pageSize=30", sessionCookie),
+    );
+    expect(invalid.status).toBe(400);
   });
 });
 it("throttles repeated failures without locking another client", async () => {

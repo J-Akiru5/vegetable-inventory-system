@@ -10,6 +10,7 @@ import {
   trimmed,
   verifyPinHash,
 } from "./core";
+import { normalizePageRequest, type PageRequest, type PageResult } from "./pagination";
 import { AppError } from "./types";
 
 /**
@@ -393,20 +394,45 @@ export function authenticateByPin(pin: string): PlatformUser[] {
   return matches;
 }
 
-export function listUsers(): Array<
-  PlatformUser & { memberships: MembershipSummary[]; platformAdmin: boolean }
-> {
+export type PlatformUserSummary = PlatformUser & {
+  memberships: MembershipSummary[];
+  platformAdmin: boolean;
+};
+
+function withPlatformDetails(row: UserRow): PlatformUserSummary {
+  const user = mapUser(row);
+  return {
+    ...user,
+    memberships: listUserMemberships(user.id),
+    platformAdmin: isPlatformAdmin(user.id),
+  };
+}
+
+export function listUsers(): PlatformUserSummary[] {
   const rows = getDb()
-    .prepare("SELECT * FROM users ORDER BY name COLLATE NOCASE")
+    .prepare("SELECT * FROM users ORDER BY name COLLATE NOCASE, username COLLATE NOCASE, id")
     .all() as unknown as UserRow[];
-  return rows.map((row) => {
-    const user = mapUser(row);
-    return {
-      ...user,
-      memberships: listUserMemberships(user.id),
-      platformAdmin: isPlatformAdmin(user.id),
-    };
-  });
+  return rows.map(withPlatformDetails);
+}
+
+export function listUsersPage(pageRequest: PageRequest = {}): PageResult<PlatformUserSummary> {
+  const { page, pageSize, limit, offset } = normalizePageRequest(pageRequest);
+  const totalRow = getDb().prepare("SELECT COUNT(*) AS total FROM users").get() as {
+    total: number;
+  };
+  const rows = getDb()
+    .prepare(
+      `SELECT * FROM users
+       ORDER BY name COLLATE NOCASE, username COLLATE NOCASE, id
+       LIMIT ? OFFSET ?`,
+    )
+    .all(limit, offset) as unknown as UserRow[];
+  return {
+    items: rows.map(withPlatformDetails),
+    total: int(totalRow.total),
+    page,
+    pageSize,
+  };
 }
 
 export function isPlatformAdmin(userId: string): boolean {
@@ -927,29 +953,21 @@ export interface AuditEntry {
   createdAt: string;
 }
 
-export function listAudit(orgId: string | null | undefined, limit = 50): AuditEntry[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT a.*, o.name AS org_name FROM audit_log a
-       LEFT JOIN organizations o ON o.id = a.org_id
-       ${orgId ? "WHERE a.org_id = ?" : ""}
-       ORDER BY a.created_at DESC LIMIT ?`,
-    )
-    .all(
-      ...(orgId ? [orgId, Math.min(200, Math.max(1, limit))] : [Math.min(200, Math.max(1, limit))]),
-    ) as Array<{
-    id: string;
-    org_id: string | null;
-    org_name: string | null;
-    actor_id: string | null;
-    actor: string;
-    action: string;
-    entity: string;
-    entity_id: string | null;
-    detail_json: string | null;
-    created_at: string;
-  }>;
-  return rows.map((row) => ({
+interface AuditRow {
+  id: string;
+  org_id: string | null;
+  org_name: string | null;
+  actor_id: string | null;
+  actor: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  detail_json: string | null;
+  created_at: string;
+}
+
+function mapAudit(row: AuditRow): AuditEntry {
+  return {
     id: row.id,
     orgId: row.org_id,
     orgName: text(row.org_name),
@@ -960,7 +978,49 @@ export function listAudit(orgId: string | null | undefined, limit = 50): AuditEn
     entityId: row.entity_id,
     detail: row.detail_json ? safeJson(row.detail_json) : null,
     createdAt: row.created_at,
-  }));
+  };
+}
+
+const AUDIT_SELECT = `SELECT a.*, o.name AS org_name FROM audit_log a
+  LEFT JOIN organizations o ON o.id = a.org_id`;
+
+export function listAudit(orgId: string | null | undefined, limit = 50): AuditEntry[] {
+  const rows = getDb()
+    .prepare(
+      `${AUDIT_SELECT}
+       ${orgId ? "WHERE a.org_id = ?" : ""}
+       ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
+    )
+    .all(
+      ...(orgId ? [orgId, Math.min(200, Math.max(1, limit))] : [Math.min(200, Math.max(1, limit))]),
+    ) as unknown as AuditRow[];
+  return rows.map(mapAudit);
+}
+
+export function listAuditPage(
+  orgId: string | null | undefined,
+  pageRequest: PageRequest = {},
+): PageResult<AuditEntry> {
+  const { page, pageSize, limit, offset } = normalizePageRequest(pageRequest, 200);
+  const where = orgId ? "WHERE a.org_id = ?" : "";
+  const scope = orgId ? [orgId] : [];
+  const totalRow = getDb()
+    .prepare(`SELECT COUNT(*) AS total FROM audit_log a ${where}`)
+    .get(...scope) as { total: number };
+  const rows = getDb()
+    .prepare(
+      `${AUDIT_SELECT}
+       ${where}
+       ORDER BY a.created_at DESC, a.id DESC
+       LIMIT ? OFFSET ?`,
+    )
+    .all(...scope, limit, offset) as unknown as AuditRow[];
+  return {
+    items: rows.map(mapAudit),
+    total: int(totalRow.total),
+    page,
+    pageSize,
+  };
 }
 
 function safeJson(value: string): unknown {

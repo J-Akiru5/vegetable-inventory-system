@@ -2,6 +2,8 @@ import {
   addMember,
   createUser,
   listUsers,
+  listUsersPage,
+  paginationMeta,
   setPlatformAdmin,
   updateUser,
   writeAudit,
@@ -9,6 +11,7 @@ import {
 import {
   errorResponse,
   jsonError,
+  parsePageQuery,
   platformUserCreateSchema,
   platformUserPatchSchema,
   readJson,
@@ -22,7 +25,18 @@ export async function GET(request: Request) {
   const auth = await requirePlatformAdmin(request);
   if (!auth.ok) return auth.response;
   try {
-    return Response.json({ users: listUsers() });
+    const params = new URL(request.url).searchParams;
+    // The attach-existing picker needs the complete directory; the rendered
+    // users list is always paginated.
+    if (params.get("all") === "1") {
+      return Response.json({ users: listUsers() });
+    }
+    const pageQuery = parsePageQuery(params);
+    const result = listUsersPage(pageQuery);
+    return Response.json({
+      users: result.items,
+      pagination: paginationMeta(result.total, result.page, result.pageSize),
+    });
   } catch (error) {
     return jsonError(error);
   }

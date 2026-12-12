@@ -17,7 +17,10 @@ const {
   getDb,
   getProduct,
   getReports,
+  listMovementsPage,
   listProducts,
+  listProductsPage,
+  paginationMeta,
   resetDatabase,
   syncMovements,
   updateProduct,
@@ -721,6 +724,142 @@ describe("settings validation", () => {
     expect(settings.storeName).toBe("Test Stall");
     expect(settings.currency).toBe("PHP");
     expect(settings.expiryWarningDays).toBe("5");
+  });
+});
+
+describe("pagination", () => {
+  it("pages movements newest-first with stable ordering, totals and filters", () => {
+    const product = makeProduct();
+    for (let day = 1; day <= 7; day += 1) {
+      receive(product.id, 1000, {
+        occurredAt: `2026-12-0${day}T08:00:00.000Z`,
+        key: `page-receive-${day}`,
+      });
+    }
+    createMovement(ORG, {
+      type: "issue",
+      productId: product.id,
+      quantityMilli: 1000,
+      occurredAt: "2026-11-30T08:00:00.000Z",
+      idempotencyKey: "page-issue",
+    });
+
+    const first = listMovementsPage(ORG, {}, { page: 1, pageSize: 2 });
+    expect(first.total).toBe(8);
+    expect(first.page).toBe(1);
+    expect(first.pageSize).toBe(2);
+    expect(first.items).toHaveLength(2);
+    expect(first.items.map((movement) => movement.occurredAt)).toEqual([
+      "2026-12-07T08:00:00.000Z",
+      "2026-12-06T08:00:00.000Z",
+    ]);
+
+    const repeated = listMovementsPage(ORG, {}, { page: 1, pageSize: 2 });
+    expect(repeated.items.map((movement) => movement.id)).toEqual(
+      first.items.map((movement) => movement.id),
+    );
+
+    const second = listMovementsPage(ORG, {}, { page: 2, pageSize: 2 });
+    expect(second.items).toHaveLength(2);
+    expect(second.items.some((movement) => first.items.some((row) => row.id === movement.id))).toBe(
+      false,
+    );
+    expect(second.items[0]?.occurredAt).toBe("2026-12-05T08:00:00.000Z");
+
+    const meta = paginationMeta(first.total, first.page, first.pageSize);
+    expect(meta).toMatchObject({
+      page: 1,
+      pageSize: 2,
+      total: 8,
+      totalPages: 4,
+      from: 1,
+      to: 2,
+      hasPrevious: false,
+      hasNext: true,
+    });
+
+    const last = listMovementsPage(ORG, {}, { page: 4, pageSize: 2 });
+    expect(last.items).toHaveLength(2);
+    expect(last.items[1]?.occurredAt).toBe("2026-11-30T08:00:00.000Z");
+
+    const beyond = listMovementsPage(ORG, {}, { page: 9, pageSize: 2 });
+    expect(beyond.items).toEqual([]);
+    expect(beyond.total).toBe(8);
+    expect(paginationMeta(beyond.total, beyond.page, beyond.pageSize)).toMatchObject({
+      totalPages: 4,
+      from: 0,
+      to: 0,
+      hasPrevious: true,
+      hasNext: false,
+    });
+
+    const receives = listMovementsPage(ORG, { type: "receive" }, { page: 1, pageSize: 3 });
+    expect(receives.total).toBe(7);
+    expect(receives.items).toHaveLength(3);
+    const receivesLast = listMovementsPage(ORG, { type: "receive" }, { page: 3, pageSize: 3 });
+    expect(receivesLast.total).toBe(7);
+    expect(receivesLast.items).toHaveLength(1);
+
+    const empty = listMovementsPage(ORG, { type: "waste" }, { page: 1, pageSize: 25 });
+    expect(empty.total).toBe(0);
+    expect(empty.items).toEqual([]);
+    expect(paginationMeta(empty.total, empty.page, empty.pageSize)).toMatchObject({
+      totalPages: 0,
+      from: 0,
+      to: 0,
+      hasPrevious: false,
+      hasNext: false,
+    });
+
+    expect(captureError(() => listMovementsPage(ORG, {}, { page: 0, pageSize: 25 }))).toMatchObject(
+      { code: "invalid_input" },
+    );
+    expect(
+      captureError(() => listMovementsPage(ORG, {}, { page: 1, pageSize: 101 })),
+    ).toMatchObject({ code: "invalid_input" });
+  });
+
+  it("pages products by name with filtered totals and categories", () => {
+    const names = ["PAGE Alpha", "PAGE Bravo", "PAGE Charlie", "PAGE Delta", "PAGE Echo"];
+    for (const [index, name] of names.entries()) {
+      createProduct(ORG, {
+        sku: `PAGE-${index}`,
+        name,
+        category: "Test category",
+        unit: "kg",
+      });
+    }
+
+    const all = listProducts(ORG, { q: "PAGE" });
+    expect(all).toHaveLength(5);
+
+    const first = listProductsPage(ORG, { q: "PAGE" }, { page: 1, pageSize: 2 });
+    expect(first.total).toBe(5);
+    expect(first.items).toHaveLength(2);
+    expect(first.items[0]?.name).toBe("PAGE Alpha");
+    expect(first.categories).toContain("Test category");
+    expect(first.filteredValueCentavos).toBe(0);
+
+    const second = listProductsPage(ORG, { q: "PAGE" }, { page: 2, pageSize: 2 });
+    const third = listProductsPage(ORG, { q: "PAGE" }, { page: 3, pageSize: 2 });
+    expect([...first.items, ...second.items, ...third.items].map((product) => product.id)).toEqual(
+      all.map((product) => product.id),
+    );
+    expect(second.items).toHaveLength(2);
+    expect(third.items).toHaveLength(1);
+
+    const beyond = listProductsPage(ORG, { q: "PAGE" }, { page: 9, pageSize: 2 });
+    expect(beyond.total).toBe(5);
+    expect(beyond.items).toEqual([]);
+    expect(beyond.categories).toContain("Test category");
+
+    const none = listProductsPage(ORG, { q: "PAGE nothing" }, { page: 1, pageSize: 2 });
+    expect(none.total).toBe(0);
+    expect(none.items).toEqual([]);
+
+    expect(captureError(() => listProductsPage(ORG, {}, { page: 1, pageSize: 0 }))).toMatchObject({
+      code: "invalid_input",
+    });
   });
 });
 

@@ -9,6 +9,9 @@ this project adheres to Semantic Versioning.
 
 - `pnpm qa:accessibility` captures the dashboard in light, dark, wide and mobile viewports and reports
   computed contrast, type sizes, card gaps and horizontal overflow.
+- Server-side pagination for the movements ledger, inventory, organization audit, platform users and
+  the platform audit trail, with bounded page sizes (25/50/100), total counts, URL-backed page state
+  and one accessible Previous/Next control.
 
 ### Changed
 
@@ -16,6 +19,9 @@ this project adheres to Semantic Versioning.
   values scale with the viewport.
 - The dashboard KPI cells and section groups now form one flush ledger board with a shared 2px ink rule
   (black in light mode, white in dark mode) and zero gaps between cards.
+- List APIs now return a `pagination` object beside the existing rows. Selectors and worklists that
+  need the complete active set (receive, reorder, platform attach) request `all=1`; the movements
+  `limit` query remains for legacy export callers.
 
 ### Fixed
 

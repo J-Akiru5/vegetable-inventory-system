@@ -1,7 +1,14 @@
-import { createProduct, listProducts } from "@vis/db";
+import {
+  createProduct,
+  listProductCategories,
+  listProducts,
+  listProductsPage,
+  paginationMeta,
+} from "@vis/db";
 import {
   errorResponse,
   jsonError,
+  parsePageQuery,
   productCreateSchema,
   readJson,
   requireAuth,
@@ -21,12 +28,32 @@ export async function GET(request: Request) {
     if (!status.success) {
       return errorResponse("invalid_input", "status must be one of all, ok, low, out", 400);
     }
-    const products = listProducts(auth.context.orgId as string, {
+    const orgId = auth.context.orgId as string;
+    const filter = {
       q: url.searchParams.get("q")?.trim() || undefined,
       category: url.searchParams.get("category")?.trim() || undefined,
       status: status.data,
+    };
+
+    // Selectors and worklists (receive, reorder, CSV) ask for the complete set
+    // explicitly; every rendered list uses page/pageSize.
+    if (url.searchParams.get("all") === "1") {
+      const products = listProducts(orgId, filter);
+      return Response.json({
+        products,
+        categories: listProductCategories(orgId),
+        filteredValueCentavos: products.reduce((sum, product) => sum + product.valueCentavos, 0),
+      });
+    }
+
+    const pageQuery = parsePageQuery(url.searchParams);
+    const result = listProductsPage(orgId, filter, pageQuery);
+    return Response.json({
+      products: result.items,
+      pagination: paginationMeta(result.total, result.page, result.pageSize),
+      categories: result.categories,
+      filteredValueCentavos: result.filteredValueCentavos,
     });
-    return Response.json({ products });
   } catch (error) {
     return jsonError(error);
   }
