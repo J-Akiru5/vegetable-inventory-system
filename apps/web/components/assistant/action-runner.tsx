@@ -85,6 +85,7 @@ export function AssistantActionRunner() {
 
   useEffect(() => {
     if (!pending) return;
+    const actionSet = pending;
     let cancelled = false;
     const isCancelled = () => cancelled;
     resetCues();
@@ -158,7 +159,7 @@ export function AssistantActionRunner() {
 
     async function run() {
       window.dispatchEvent(new CustomEvent("vis:assistant-action"));
-      for (const action of pending.actions) {
+      for (const action of actionSet.actions) {
         if (isCancelled()) return;
         if (action.type === "navigate") {
           const description = describeAssistantAction(action);
@@ -172,7 +173,7 @@ export function AssistantActionRunner() {
           await runHighlight(action);
         }
       }
-      if (!isCancelled()) acknowledge(pending.id);
+      if (!isCancelled()) acknowledge(actionSet.id);
     }
 
     void run();
