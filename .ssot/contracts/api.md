@@ -25,7 +25,7 @@ type MovementType = "receive" | "issue" | "waste" | "adjust" | "return";
 type StockStatus = "ok" | "low" | "out";
 
 interface Product {
-  id: string; sku: string; name: string; category: string; unit: Unit;
+  id: string; sku: string; barcode: string | null; name: string; category: string; unit: Unit;
   reorderPointMilli: number; shelfLifeDays: number; defaultCostCentavos: number;
   isActive: boolean; createdAt: string; updatedAt: string;
   stockMilli: number; valueCentavos: number; lotCount: number;
@@ -77,15 +77,16 @@ interface Supplier {
 ## Products
 
 `GET /api/products?q=&category=&status=` → `{ products: Product[] }`
-- `q` matches name or SKU, case-insensitive.
+- `q` matches name, SKU or barcode, case-insensitive.
 - `status` is `all` (default), `low`, `out`, `ok`.
 - `category` exact match.
 
 `GET /api/products/:id` → `{ product: Product; lots: Lot[]; movements: Movement[] }`
 - The detail route returns the latest 100 movements. Use `GET /api/movements?productId=` for more.
 
-`POST /api/products` body `{ sku, name, category, unit, reorderPointMilli?, shelfLifeDays?, defaultCostCentavos? }` → `{ product: Product }` (201).
+`POST /api/products` body `{ sku, barcode?, name, category, unit, reorderPointMilli?, shelfLifeDays?, defaultCostCentavos? }` → `{ product: Product }` (201).
 - When `reorderPointMilli` is omitted, the `lowStockDefaultMilli` setting is used.
+- `barcode` is optional and unique per organization; a duplicate returns `409 conflict`.
 
 `PATCH /api/products/:id` body partial of the same, plus `isActive?: boolean` → `{ product: Product }`.
 

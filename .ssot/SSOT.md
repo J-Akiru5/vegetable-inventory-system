@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `4f7d5a4`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `8f7a15a`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -102,6 +102,9 @@ The read-only API audit found semantic gaps; the contract was clarified, not bro
 5. **Date filters** accept ISO timestamps or `YYYY-MM-DD`; date-only `to` includes the day.
 6. **Product detail** returns the latest 100 movements; `PATCH` accepts `isActive`.
 7. **Catalog snapshot** includes only lots with positive stock.
+8. **Catalog management:** products carry an optional unique `barcode`; `GET /api/products?q=` matches
+   name, SKU or barcode. `POST/PATCH /api/products` accept it. Reorder worklist and CSV exports are
+   client-side projections, not new API contracts.
 
 ## 9. Blockers
 

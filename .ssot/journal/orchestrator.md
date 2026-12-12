@@ -48,3 +48,5 @@
 - Local port moved to 3100 because another app occupies 3000; screenshots and live login served at http://localhost:3100.
 
 - Movement page chart added (recharts 3.11.3): daily row counts by type + mix bars. Issue #12 closed; develop 4f7d5a4. Screenshots refreshed at 390x844 and 1440x1000.
+
+- Catalog increment (issue #13, develop 8f7a15a): Inter font, product barcode/create/edit, barcode search, reorder worklist, CSV exports. 18 DB tests. Live QA passed.
