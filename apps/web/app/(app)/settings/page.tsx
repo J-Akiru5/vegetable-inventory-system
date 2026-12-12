@@ -359,7 +359,7 @@ export default function SettingsPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               {can("manage_members") ? (
                 <Link href="/settings/members">
-                  <Button variant="secondary">
+                  <Button variant="secondary" data-assistant-target="settings-members">
                     <Users size={15} />
                     {t("settings.openMembers")}
                   </Button>
@@ -367,7 +367,7 @@ export default function SettingsPage() {
               ) : null}
               {can("manage_ai") ? (
                 <Link href="/settings/ai">
-                  <Button variant="secondary">
+                  <Button variant="secondary" data-assistant-target="settings-ai">
                     <Sparkles size={15} />
                     {t("settings.openAi")}
                   </Button>
@@ -375,7 +375,7 @@ export default function SettingsPage() {
               ) : null}
               {can("manage_settings") ? (
                 <Link href="/settings/audit">
-                  <Button variant="secondary">
+                  <Button variant="secondary" data-assistant-target="settings-audit">
                     <ShieldCheck size={15} />
                     {t("settings.openAudit")}
                   </Button>

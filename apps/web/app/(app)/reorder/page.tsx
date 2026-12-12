@@ -121,7 +121,7 @@ export default function ReorderPage() {
                 {copied ? "Copied" : "Copy list"}
               </Button>
             ) : null}
-            <Link href="/receive">
+            <Link href="/receive" data-assistant-target="receive-stock">
               <Button>
                 <ArrowDownToLine size={15} strokeWidth={1.9} />
                 Receive stock
@@ -152,7 +152,7 @@ export default function ReorderPage() {
               title={t("reorder.noCatalog")}
               description={t("reorder.noCatalogBody")}
               action={
-                <Link href="/inventory">
+                <Link href="/inventory" data-assistant-target="nav-inventory">
                   <Button variant="secondary">Open inventory</Button>
                 </Link>
               }

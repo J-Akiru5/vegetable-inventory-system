@@ -1,10 +1,17 @@
+import {
+  ASSISTANT_ACTION_PROMPT,
+  type AssistantAction,
+  localActionsForMessage,
+  parseAssistantReply,
+} from "./actions";
 import { resolveRuntimeChain } from "./config";
 import { type AssistantLocale, contextAsText, loadStallContext, systemPrompt } from "./context";
-import { localAnswer } from "./local";
+import { localActionReply, localAnswer } from "./local";
 import { type AiMessage, completeWithProvider } from "./providers";
 
 export interface AssistantReply {
   content: string;
+  actions: AssistantAction[];
   provider: string;
   model: string | null;
   local: boolean;
@@ -12,34 +19,62 @@ export interface AssistantReply {
   notice: string | null;
 }
 
+function localReply(
+  input: {
+    orgId: string;
+    message: string;
+    locale: AssistantLocale;
+  },
+  fallbackReason: "no_provider" | "provider_error",
+  notice: string,
+): AssistantReply {
+  const context = loadStallContext(input.orgId);
+  const actions = localActionsForMessage(input.message);
+  return {
+    content:
+      actions.length > 0
+        ? localActionReply(actions, input.locale)
+        : localAnswer(context, input.message, input.locale),
+    actions,
+    provider: "Local insights",
+    model: null,
+    local: true,
+    fallbackReason,
+    notice,
+  };
+}
+
 export async function answerChat(input: {
   orgId: string;
   messages: AiMessage[];
   locale: AssistantLocale;
 }): Promise<AssistantReply> {
-  const context = loadStallContext(input.orgId);
   const turns = input.messages.slice(-12);
+  const message = turns.at(-1)?.content ?? "";
   const chain = resolveRuntimeChain(input.orgId);
 
   if (chain.length === 0) {
-    return {
-      content: localAnswer(context, turns.at(-1)?.content ?? "", input.locale),
-      provider: "Local insights",
-      model: null,
-      local: true,
-      fallbackReason: "no_provider",
-      notice:
-        "No AI provider key is configured. This answer was computed locally from your ledger.",
-    };
+    return localReply(
+      { orgId: input.orgId, message, locale: input.locale },
+      "no_provider",
+      "No AI provider key is configured. This answer was computed locally from your ledger.",
+    );
   }
 
-  const prompt = `${systemPrompt(input.locale)}\n\nSTALL DATA\n${contextAsText(context)}`;
+  const context = loadStallContext(input.orgId);
+  const prompt = `${systemPrompt(input.locale)}\n\n${ASSISTANT_ACTION_PROMPT}\n\nSTALL DATA\n${contextAsText(context)}`;
   let lastError: unknown = null;
   for (const config of chain) {
     try {
       const completion = await completeWithProvider(config, prompt, turns);
+      const parsed = parseAssistantReply(completion.content);
       return {
-        content: completion.content,
+        content:
+          parsed.content ||
+          (parsed.actions.length > 0
+            ? localActionReply(parsed.actions, input.locale)
+            : completion.content),
+        actions: parsed.actions,
         provider: completion.label,
         model: completion.model,
         local: false,
@@ -55,14 +90,11 @@ export async function answerChat(input: {
     }
   }
 
-  return {
-    content: localAnswer(context, turns.at(-1)?.content ?? "", input.locale),
-    provider: "Local insights",
-    model: null,
-    local: true,
-    fallbackReason: "provider_error",
-    notice: lastError
+  return localReply(
+    { orgId: input.orgId, message, locale: input.locale },
+    "provider_error",
+    lastError
       ? "The configured AI provider did not answer. This reply was computed locally from your ledger."
       : "No AI provider answered. This reply was computed locally from your ledger.",
-  };
+  );
 }

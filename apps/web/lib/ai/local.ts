@@ -1,3 +1,5 @@
+import { translate } from "../i18n";
+import { type AssistantAction, describeAssistantAction } from "./actions";
 import { type AssistantLocale, money, qty as rawQty, type StallContext } from "./context";
 
 function listLow(context: StallContext, locale: AssistantLocale): string {
@@ -154,6 +156,29 @@ function summary(context: StallContext, locale: AssistantLocale): string {
   if (context.lowStock.length > 0) return `${base}\n\n${listLow(context, locale)}`;
   if (context.expiring.length > 0) return `${base}\n\n${listExpiring(context, locale)}`;
   return base;
+}
+
+/**
+ * Short acknowledgement for a deterministic navigation/highlight intent. The
+ * client executes the same whitelisted action, so this only explains it.
+ */
+export function localActionReply(actions: AssistantAction[], locale: AssistantLocale): string {
+  const action = actions[0];
+  if (!action) return "";
+  const description = describeAssistantAction(action);
+  const label = description ? translate(locale, description.labelKey) : "";
+  if (action.type === "navigate") {
+    return locale === "tl"
+      ? `Binubuksan ang ${label}.`
+      : locale === "hil"
+        ? `Ginabukas ang ${label}.`
+        : `Opening ${label}.`;
+  }
+  return locale === "tl"
+    ? `Itinuturo ko ang ${label} — tingnan ang naka-highlight na bahagi ng screen.`
+    : locale === "hil"
+      ? `Ginatumod ko ang ${label} — tan-awa ang naka-highlight nga bahin sang screen.`
+      : `I'm pointing to ${label} — look for the highlighted control on the screen.`;
 }
 
 /**

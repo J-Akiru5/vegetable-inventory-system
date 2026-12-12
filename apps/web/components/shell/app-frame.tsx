@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { AssistantChatProvider } from "@/components/assistant/assistant-provider";
 import { useAuth } from "@/components/providers/auth-provider";
 import { SyncProvider } from "@/lib/offline/sync";
 import { AppShell } from "./app-shell";
@@ -13,7 +14,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   return (
     <SyncProvider key={session?.org?.id ?? "signed-out"}>
-      <AppShell>{children}</AppShell>
+      <AssistantChatProvider>
+        <AppShell>{children}</AppShell>
+      </AssistantChatProvider>
     </SyncProvider>
   );
 }

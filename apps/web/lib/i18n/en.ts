@@ -360,6 +360,17 @@ export const en = {
   "assistant.provider": "Answered by {provider}",
   "assistant.clear": "New chat",
   "assistant.error": "The assistant could not answer. Try again.",
+  "assistant.open": "Open assistant",
+  "assistant.close": "Close assistant",
+  "assistant.dockHint":
+    "Ask a question — I can open the right screen and point to the control you need.",
+  "assistant.actionsLabel": "Actions",
+  "assistant.actionChipOpen": "Open {target}",
+  "assistant.actionChipPoint": "Point to {target}",
+  "assistant.actionOpening": "Opening {target}.",
+  "assistant.actionPointing": "Pointing to {target}.",
+  "assistant.actionMissing": "I could not find {target} on this screen.",
+  "assistant.pointingAt": "Here: {target}",
   "settings.aiTitle": "AI provider settings",
   "settings.aiDescription":
     "The key is encrypted at rest and used only by the server. Leave the key blank to keep the current one.",

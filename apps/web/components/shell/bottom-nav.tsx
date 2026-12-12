@@ -16,6 +16,7 @@ import { useEffect, useRef } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { usePrefersReducedMotion } from "@/components/ui/motion";
+import { assistantNavTarget } from "@/lib/ai/actions";
 import type { Permission } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -90,6 +91,7 @@ function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
+      data-assistant-target={assistantNavTarget(item.href)}
       className="flex select-none flex-col items-center justify-center gap-1 outline-offset-[-4px]"
     >
       <span ref={iconRef} className="flex h-8 items-center justify-center">

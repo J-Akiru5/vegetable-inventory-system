@@ -407,7 +407,7 @@ export default function ReceivePage() {
             ) : null}
 
             <div className="hidden items-center gap-2 pt-1 lg:flex">
-              <Button type="submit" size="lg" disabled={busy}>
+              <Button type="submit" size="lg" disabled={busy} data-assistant-target="receive-stock">
                 {busy ? "Recording…" : "Receive stock"}
               </Button>
               <Button
@@ -481,7 +481,14 @@ export default function ReceivePage() {
           className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-10 border-t border-line bg-paper px-4 py-3 lg:hidden"
           style={{ paddingBottom: "0.75rem" }}
         >
-          <Button type="submit" form="receive-form" size="lg" className="w-full" disabled={busy}>
+          <Button
+            type="submit"
+            form="receive-form"
+            size="lg"
+            className="w-full"
+            disabled={busy}
+            data-assistant-target="receive-stock"
+          >
             {busy ? "Recording…" : "Receive stock"}
           </Button>
         </div>

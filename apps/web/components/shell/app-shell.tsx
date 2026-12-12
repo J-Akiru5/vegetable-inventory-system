@@ -24,9 +24,12 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { AssistantActionRunner } from "@/components/assistant/action-runner";
+import { AssistantDock } from "@/components/assistant/assistant-dock";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { useTheme } from "@/components/providers/theme-provider";
+import { assistantNavTarget } from "@/lib/ai/actions";
 import { localTodayLabel } from "@/lib/client/format";
 import type { Permission } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
@@ -98,6 +101,7 @@ function GlobalSearch() {
           onChange={(event) => setValue(event.target.value)}
           placeholder={`${t("common.search")} — ${t("inventory.searchPlaceholder")}`}
           aria-label={t("common.search")}
+          data-assistant-target="global-search"
           className="h-8 w-64 rounded-sm border border-line bg-raised pl-8 pr-2 text-[12px] text-ink placeholder:text-ink-soft/80 focus:border-leaf focus:outline-none"
         />
       </form>
@@ -113,6 +117,7 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
+      data-assistant-target={assistantNavTarget(item.href)}
       className={cn(
         "group flex items-center gap-3 rounded px-2.5 py-2 text-[13.5px] font-medium transition-colors",
         active
@@ -216,6 +221,7 @@ function ThemeButton({ dark = false }: { dark?: boolean }) {
       onClick={() => setTheme(next)}
       aria-label={t(next === "dark" ? "theme.dark" : "theme.light")}
       title={t(next === "dark" ? "theme.dark" : "theme.light")}
+      data-assistant-target="theme-toggle"
       className={cn(
         "flex h-7 w-7 items-center justify-center rounded border transition-colors",
         dark
@@ -280,6 +286,7 @@ function UserAvatar() {
   return (
     <Link
       href="/settings"
+      data-assistant-target="nav-settings"
       className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised font-mono text-[11px] font-medium text-leaf"
     >
       <span aria-hidden="true">{initial}</span>
@@ -369,6 +376,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {can("record_movements") ? (
             <Link
               href="/receive"
+              data-assistant-target="receive-stock"
               className="mt-3 flex h-11 items-center justify-center gap-2 rounded border border-celery/60 bg-celery text-[13px] font-bold text-leaf-deep transition-colors hover:bg-celery/90"
             >
               <ArrowDownToLine size={17} strokeWidth={1.9} aria-hidden="true" />
@@ -384,6 +392,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ThemeButton dark />
               <Link
                 href="/settings"
+                data-assistant-target="nav-settings"
                 className="flex h-7 w-7 items-center justify-center rounded border border-on-dark/15 text-on-dark/60 transition-colors hover:bg-on-dark/10 hover:text-on-dark"
               >
                 <Settings size={15} strokeWidth={1.8} aria-hidden="true" />
@@ -444,6 +453,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <BottomNav pathname={pathname} />
+      <AssistantActionRunner />
+      <AssistantDock />
     </div>
   );
 }
