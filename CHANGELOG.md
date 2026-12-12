@@ -12,6 +12,11 @@ this project adheres to Semantic Versioning.
 - Server-side pagination for the movements ledger, inventory, organization audit, platform users and
   the platform audit trail, with bounded page sizes (25/50/100), total counts, URL-backed page state
   and one accessible Previous/Next control.
+- Global assistant dock: a floating bubble with a desktop right-side panel and a mobile sheet, sharing
+  conversation state with `/assistant`. Provider replies may include whitelisted navigate/point-at actions;
+  the client highlights the target control and never executes arbitrary URLs, selectors or JavaScript.
+- Public `/welcome` advertisement page with product screenshots, truthful local-first copy, metadata/Open
+  Graph tags, and a CTA to `/login`. Signed-out `/` redirects there; protected routes still require a session.
 
 ### Changed
 
@@ -22,6 +27,8 @@ this project adheres to Semantic Versioning.
 - List APIs now return a `pagination` object beside the existing rows. Selectors and worklists that
   need the complete active set (receive, reorder, platform attach) request `all=1`; the movements
   `limit` query remains for legacy export callers.
+- The login page links back to the public product page; signed-out `/` now lands on `/welcome` instead
+  of the login form.
 
 ### Fixed
 
