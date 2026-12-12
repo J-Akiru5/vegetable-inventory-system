@@ -93,6 +93,10 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-038 | Server-side pagination for ledger, inventory, audit and platform lists | orchestrator | #22 | done |
 | VIS-039 | Public advertisement landing page and public routing | orchestrator | #23 | done |
 | VIS-040 | Supabase Auth + Postgres RLS migration (schema/auth/data verified; app refactor pending) | orchestrator | #24 | in progress |
+| VIS-041 | Async Postgres repository layer | db subagent | #24 | in progress |
+| VIS-042 | Supabase Auth email/password and sessions | auth subagent | #24 | in progress |
+| VIS-043 | Dexie offline cache/outbox under Supabase Auth | offline subagent | #24 | in progress |
+| VIS-044 | Vercel production config and env validation | deploy subagent | #24 | in progress |
 
 ## 6. API contract
 
