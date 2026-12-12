@@ -11,14 +11,21 @@ const IV_BYTES = 12;
 const KEY_VERSION = 1;
 
 function masterKey(): Buffer {
-  const raw = process.env.AI_SECRET_KEY?.trim() || process.env.APP_SECRET?.trim();
-  if (!raw || raw === "dev-only-change-this-secret") {
+  const dedicated = process.env.AI_SECRET_KEY?.trim();
+  if (dedicated) {
+    return /^[0-9a-fA-F]{64}$/.test(dedicated)
+      ? Buffer.from(dedicated, "hex")
+      : createHash("sha256").update(dedicated).digest();
+  }
+  const fallback = process.env.APP_SECRET?.trim();
+  if (!fallback || fallback === "dev-only-change-this-secret") {
     throw new Error(
       "Set AI_SECRET_KEY or a private APP_SECRET before storing an AI key. Run `pnpm setup`.",
     );
   }
-  if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex");
-  return createHash("sha256").update(raw).digest();
+  // Domain separation: the session HMAC key and the AI encryption key must not
+  // be the same bytes even when they come from the same local secret.
+  return createHash("sha256").update(`vis:ai-fallback:${fallback}`).digest();
 }
 
 function additionalData(provider: string, scope: string): Buffer {

@@ -49,5 +49,10 @@ passed unless the screenshot or command output exists.
 - [x] Viewer navigation hides create/receive actions; API returns 403.
 - [x] Super-admin sidebar hides empty tenant sections; platform-only bottom nav shows Super admin.
 - [x] No console errors in the headless QA run (favicon 404 fixed with metadata icons).
+- [x] Desktop sidebar focus ring uses celery on the dark surface (contrast >= 3:1).
+- [x] Mobile header has no horizontal overflow at 390px; assistant composer clears the bottom nav.
+- [x] Assistant transcript is an aria-live log; thinking and notices use status semantics.
+- [x] Member permission editor expands, grants/revokes/resets, and blocks the last owner losing manage_members.
+- [x] Settings includes self-service PIN change and an organization audit link.
 
 Evidence: `docs/qa/dark-hil-*`, `docs/qa/platform-*`, `docs/qa/mobile-tl-*`; run `pnpm qa:platform`.

@@ -46,7 +46,7 @@ import { createSessionToken } from "../../lib/auth";
 const testDir = mkdtempSync(join(tmpdir(), "vis-api-test-"));
 process.env.DATABASE_PATH = join(testDir, "test.db");
 process.env.APP_PIN = "2468";
-process.env.APP_SECRET = "test-only-secret";
+process.env.APP_SECRET = "test-only-secret-at-least-32-characters";
 
 let sessionCookie = "";
 let viewerCookie = "";

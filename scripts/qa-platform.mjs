@@ -76,6 +76,9 @@ async function adminCapture(browser) {
   await page.goto(`${base}/more`, { waitUntil: "networkidle" });
   saved.push(await shot(page, "dark-hil-more"));
 
+  await page.goto(`${base}/settings`, { waitUntil: "networkidle" });
+  saved.push(await shot(page, "dark-hil-settings"));
+
   await context.close();
   return { saved, errors };
 }

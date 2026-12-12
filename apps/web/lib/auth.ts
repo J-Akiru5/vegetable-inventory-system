@@ -15,9 +15,9 @@ export interface SessionPayload {
 
 function secret(): string {
   const value = process.env.APP_SECRET?.trim();
-  if (!value || value === "dev-only-change-this-secret") {
+  if (!value || value === "dev-only-change-this-secret" || value.length < 32) {
     throw new Error(
-      "APP_SECRET is not set to a private value. Run `pnpm setup` and restart the app.",
+      "APP_SECRET must be a private value of at least 32 characters. Run `pnpm setup` and restart the app.",
     );
   }
   return value;
