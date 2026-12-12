@@ -34,7 +34,7 @@ import {
   PATCH as memberPermissionsPatch,
 } from "../../app/api/org/members/permissions/route";
 import { POST as memberPinPost } from "../../app/api/org/members/pin/route";
-import { GET as membersGet } from "../../app/api/org/members/route";
+import { GET as membersGet, PATCH as membersPatch } from "../../app/api/org/members/route";
 import {
   DELETE as platformMembershipDelete,
   POST as platformMembershipPost,
@@ -749,6 +749,20 @@ describe("AI assistant", () => {
       ),
     );
     expect(viewer.status).toBe(200);
+  });
+});
+
+describe("member roles", () => {
+  it("keeps a member from changing their own role", async () => {
+    const response = await membersPatch(
+      patchRequest(
+        "/api/org/members",
+        { userId: DEFAULT_ADMIN_USER_ID, role: "viewer" },
+        sessionCookie,
+      ),
+    );
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("conflict");
   });
 });
 

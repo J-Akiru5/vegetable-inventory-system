@@ -73,6 +73,7 @@ this project adheres to Semantic Versioning.
 - An `adjust` movement without `direction` is rejected instead of silently decrementing stock.
 - Revoked memberships no longer expose organization metadata or count as an authenticated session.
 - Member permission overrides can be managed from the UI; the last owner cannot lose `manage_members`.
+- Members cannot change their own role from the UI or the API, preventing an accidental self-lockout.
 
 ## [0.1.0] - 2026-12-12
 

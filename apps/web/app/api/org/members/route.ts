@@ -48,6 +48,9 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
   const parsed = memberRoleSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
+  if (parsed.data.userId === auth.context.userId) {
+    return errorResponse("conflict", "You cannot change your own role", 409);
+  }
   try {
     const member = updateMemberRole(
       auth.context.orgId as string,
