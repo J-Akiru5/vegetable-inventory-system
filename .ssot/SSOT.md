@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `8e28004`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `843298b`), `ssot` (this branch), `feat/database`, `feat/backend`, `feat/frontend`
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -63,7 +63,7 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-014 | Settings and login polish | frontend | #7 | done |
 | VIS-015 | Offline cache, outbox, PWA, service worker | frontend | #8 | done |
 | VIS-016 | Design QA, mobile/desktop screenshots, a11y | orchestrator | #9 | done |
-| VIS-017 | Integration, tests, docs, release prep | orchestrator | #9 | review |
+| VIS-017 | Integration, tests, docs, release prep | orchestrator | #9 | done |
 
 ## 6. API contract
 

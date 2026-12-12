@@ -30,3 +30,15 @@
 - Issues #3, #4, #5 closed with evidence; #6–#8 closed after frontend integration; #9 remains for
   release handoff. Main promotion and tag are owner actions.
 
+
+## 2026-12-12 — v0.1.0 complete on develop
+
+- Final `develop`: `843298b`. Feature branches merged and preserved; `main` remains at the bootstrap
+  commit `8e28004` because release promotion is an owner action.
+- Issues #1, #3–#9 closed with evidence. #10 is the owner release handoff (promote + tag v0.1.0);
+  #11 is the post-release hardening backlog.
+- Gate: `pnpm db:reset`, 17 DB tests, 21 API tests, typecheck, lint, build, release check.
+- Evidence: 18 screenshots in `docs/qa/`; `scripts/qa-offline.mjs` verifies queued issue → sync once;
+  `scripts/qa-pwa.mjs` verifies production service worker + offline dashboard.
+- No deployment, no tag, no main push.
+
