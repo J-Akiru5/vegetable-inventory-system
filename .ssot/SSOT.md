@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `347c114`), `ssot` (this branch)
+**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `2cf86f7`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -89,6 +89,10 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-034 | Platform attach/detach of existing accounts across organizations | orchestrator | #14 | done |
 | VIS-035 | Session-generation revocation on PIN change (schema v3) | orchestrator | #14 | done |
 | VIS-036 | Accessibility: larger type, AA contrast, flush 2px dashboard board | orchestrator | #20 | done |
+| VIS-037 | Global assistant dock with guided navigation and point-at actions | orchestrator | #21 | done |
+| VIS-038 | Server-side pagination for ledger, inventory, audit and platform lists | orchestrator | #22 | done |
+| VIS-039 | Public advertisement landing page and public routing | orchestrator | #23 | done |
+| VIS-040 | Supabase Auth + Postgres RLS migration (planned, blocked) | orchestrator | #24 | blocked |
 
 ## 6. API contract
 
@@ -125,6 +129,10 @@ and motion rules are not suggestions. Frontend changes that alter them need an S
 | D19 | Never auto-attach a global account to another tenant | Prevents username/email collision hijacks; only restore a revoked member of the same organization. |
 | D20 | `APP_SECRET` fails closed | The old known default permitted session forgery; `pnpm setup` writes a random secret to `apps/web/.env.local`. |
 | D21 | Session generation in the signed token | A PIN change increments `users.session_version`; old tokens fail DB revalidation. The active device gets a fresh cookie. |
+| D22 | Assistant dock action protocol | Server returns only whitelisted `navigate`/`highlight` actions; the client never executes arbitrary URLs, selectors or JS. |
+| D23 | Server-side pagination | List routes use bounded 25/50/100 pages and return a shared `pagination` object. Complete-set selectors use `all=1`; the offline catalog stays complete. |
+| D24 | Public `/welcome` surface | Signed-out `/` redirects to the public advertisement page; protected routes still redirect to `/login?next=...` with a safe local path. |
+| D25 | Supabase Auth + Postgres RLS target | Owner-selected migration: Supabase Auth + RLS, keep Dexie offline cache/outbox, migrate current SQLite data. Blocked on credential rotation and the staff auth-method decision; issue #24. |
 
 ## 8a. Contract amendments (2026-12-12, post-audit)
 
@@ -171,7 +179,11 @@ The read-only API audit found semantic gaps; the contract was clarified, not bro
 
 ## 9. Blockers
 
-- None at dispatch. Resource level is amber; avoid parallel heavy builds.
+- **Supabase migration (#24) is blocked before implementation:** the pooler password pasted into chat must be
+  rotated; the new `SUPABASE_DB_URL` belongs only in gitignored `apps/web/.env.local`. The staff auth method
+  (email/password, phone OTP, or synthetic email + PIN) must be chosen before Supabase Auth can replace the
+  current PIN login. Production migrations and `main` deployment remain separate owner decisions.
+- Resource level is amber/red during heavy work; schedule builds deliberately.
 
 ## 10. Agent journal rule
 

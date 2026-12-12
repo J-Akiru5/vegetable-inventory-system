@@ -23,6 +23,8 @@ Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `too_many_attempts`, `inv
   `org: null` and `redirectTo: "/superadmin"`.
 - Five failures per client/account in five minutes return `429 too_many_attempts` with
   `details.retryAfterSeconds`. Failed attempts are audited.
+- Public routes are `/welcome`, `/login` and `/offline`. A signed-out `/` redirects to `/welcome`; other
+  protected paths redirect to `/login?next=...` with a safe local `next` value.
 
 `POST /api/auth/logout` → `{ ok: true }`, clears the cookie.
 
@@ -130,10 +132,12 @@ interface Supplier {
 
 ## Products
 
-`GET /api/products?q=&category=&status=` → `{ products: Product[] }`
+`GET /api/products?q=&category=&status=&page=&pageSize=` → `{ products, pagination, categories, filteredValueCentavos }`
 - `q` matches name, SKU or barcode, case-insensitive.
 - `status` is `all` (default), `low`, `out`, `ok`.
 - `category` exact match.
+- `page` is 1-based; `pageSize` is 25, 50 or 100 (default 25). `all=1` returns the complete filtered active set
+  for selectors and worklists.
 
 `GET /api/products/:id` → `{ product: Product; lots: Lot[]; movements: Movement[] }`
 - The detail route returns the latest 100 movements. Use `GET /api/movements?productId=` for more.
@@ -151,10 +155,15 @@ interface Supplier {
 
 ## Movements
 
-`GET /api/movements?type=&productId=&from=&to=&limit=` → `{ movements: Movement[] }`
-- default `limit` 100, max 500, newest first.
+`GET /api/movements?type=&productId=&from=&to=&page=&pageSize=` → `{ movements, pagination }`
+- `page` is 1-based; `pageSize` is 25, 50 or 100 (default 25). Stable order: `occurred_at DESC,
+  created_at DESC, id DESC`.
+- Legacy `limit` (1–500) remains for export callers.
 - `from`/`to` accept an ISO timestamp or `YYYY-MM-DD`; date-only `to` includes the whole day.
-- Malformed dates return `400 invalid_input`.
+- Malformed dates or an invalid page/pageSize return `400 invalid_input`.
+
+`Pagination` is `{ page, pageSize, total, totalPages, from, to, hasPrevious, hasNext }`. A page beyond the
+end returns an empty array with the real total and `from/to = 0`.
 
 `POST /api/movements` body:
 
@@ -317,14 +326,18 @@ stored key. Public provider URLs must use HTTPS; plain HTTP is accepted only for
 and cloud metadata hosts are rejected.
 
 `POST /api/ai/chat` body `{ messages: Array<{ role: "user" | "assistant", content: string }>, locale?: "en" | "tl" | "hil" }`
-→ `{ content, provider, model, local, fallbackReason, notice }`. Requires `use_ai`. The server resolves the
-organization's providers first, then platform providers, and falls back to a deterministic local, data-grounded
-answer when no key is configured or every provider fails.
+→ `{ content, provider, model, local, fallbackReason, notice, actions }`. Requires `use_ai`. The server resolves
+the organization's providers first, then platform providers, and falls back to a deterministic local,
+data-grounded answer when no key is configured or every provider fails.
+- `actions?: AssistantAction[]` contains only whitelisted `{ type: "navigate", path }` or
+  `{ type: "highlight", target }` entries. External URLs, query strings, arbitrary selectors and unknown
+  routes/targets are rejected server-side; normal text replies remain unchanged.
 
 ## Organization audit
 
-`GET /api/org/audit?limit=150` requires `manage_settings` and returns
-`{ entries: AuditEntry[] }` scoped to the active organization.
+`GET /api/org/audit?page=&pageSize=` requires `manage_settings` and returns
+`{ entries, pagination }` scoped to the active organization. `limit` (1–200) remains for legacy callers;
+page sizes are 25/50/100.
 
 ## Platform (super admin)
 
@@ -339,17 +352,19 @@ All routes require `platform_admins` authority, not a tenant role.
 
 - `GET /api/platform/overview` → counts, organizations, recent audit.
 - `GET /api/platform/orgs` → `{ organizations }`; `POST` creates; `PATCH` updates name/slug/status/plan.
-- `GET /api/platform/users` → `{ users }` with memberships and platform-admin flag; `POST` creates a user and
-  optional membership; `PATCH` updates name/email/PIN/active/platform-admin. Self-deactivation and self-demotion
-  are refused.
+- `GET /api/platform/users?page=&pageSize=` → `{ users, pagination }` with memberships and platform-admin flag;
+  `all=1` returns the complete directory for the attach picker. `POST` creates a user and optional membership;
+  `PATCH` updates name/email/PIN/active/platform-admin. Self-deactivation and self-demotion are refused.
+- `GET /api/platform/audit?page=&pageSize=` → `{ entries, pagination }` for the platform audit trail.
 - `GET /api/platform/ai?orgId=` lists platform defaults or an organization's rows; `POST`/`PATCH`/`DELETE` mirror
   the organization AI routes and accept `orgId` (null/empty = platform).
 - `POST /api/platform/ai/test?id=&orgId=` tests a configured provider.
 
 ## Organization audit
 
-`GET /api/org/audit?limit=150` requires `manage_settings` and returns
-`{ entries: AuditEntry[] }` scoped to the active organization.
+`GET /api/org/audit?page=&pageSize=` requires `manage_settings` and returns
+`{ entries, pagination }` scoped to the active organization. `limit` (1–200) remains for legacy callers;
+page sizes are 25/50/100.
 
 ## Health
 
