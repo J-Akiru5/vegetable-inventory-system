@@ -44,7 +44,7 @@ const PLACEHOLDER_MARKERS = [
 ];
 
 /** A public variable name that carries server-only material. */
-const PUBLIC_LEAK_PATTERN = /(SECRET|SERVICE_ROLE|PASSWORD|DATABASE_URL|DB_URL)/i;
+const PUBLIC_LEAK_PATTERN = /(SECRET|SERVICE_ROLE|SERVICE_KEY|PASSWORD|DATABASE_URL|DB_URL)/i;
 
 function trimmed(name) {
   const raw = process.env[name];
