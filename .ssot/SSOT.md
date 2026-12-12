@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `2cf86f7`), `ssot` (this branch)
+**Branches:** `main` (release, `ec1bec2`), `develop` (integration, `2cf86f7`), `feat/supabase-migration` (`29e5f6b`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -92,7 +92,7 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-037 | Global assistant dock with guided navigation and point-at actions | orchestrator | #21 | done |
 | VIS-038 | Server-side pagination for ledger, inventory, audit and platform lists | orchestrator | #22 | done |
 | VIS-039 | Public advertisement landing page and public routing | orchestrator | #23 | done |
-| VIS-040 | Supabase Auth + Postgres RLS migration (planned, blocked) | orchestrator | #24 | blocked |
+| VIS-040 | Supabase Auth + Postgres RLS migration | orchestrator | #24 | in progress |
 
 ## 6. API contract
 
@@ -179,10 +179,10 @@ The read-only API audit found semantic gaps; the contract was clarified, not bro
 
 ## 9. Blockers
 
-- **Supabase migration (#24) is blocked before implementation:** the pooler password pasted into chat must be
+- **Supabase migration (#24):** the Postgres schema and RLS baseline are applied to the development project. The pooler password pasted into chat must still be
   rotated; the new `SUPABASE_DB_URL` belongs only in gitignored `apps/web/.env.local`. The staff auth method
   (email/password, phone OTP, or synthetic email + PIN) must be chosen before Supabase Auth can replace the
-  current PIN login. Production migrations and `main` deployment remain separate owner decisions.
+  current PIN login. The service-role key and Maam Mary trial email/password are needed for auth users. Production migrations and `main` deployment remain separate owner decisions.
 - Resource level is amber/red during heavy work; schedule builds deliberately.
 
 ## 10. Agent journal rule
