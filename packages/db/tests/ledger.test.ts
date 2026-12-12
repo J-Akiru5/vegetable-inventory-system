@@ -10,6 +10,7 @@ process.env.DATABASE_PATH = join(tempDir, "ledger.db");
 const {
   AppError,
   closeDatabase,
+  DEFAULT_ORG_ID,
   createMovement,
   createProduct,
   getDashboard,
@@ -27,11 +28,13 @@ type Product = Awaited<ReturnType<typeof createProduct>>;
 type MovementResult = ReturnType<typeof createMovement>;
 type AppErrorInstance = InstanceType<typeof AppError>;
 
+const ORG = DEFAULT_ORG_ID;
+
 let productSeq = 0;
 
 function makeProduct(): Product {
   productSeq += 1;
-  return createProduct({
+  return createProduct(ORG, {
     sku: `TEST-${productSeq}`,
     name: `Test vegetable ${productSeq}`,
     category: "Test category",
@@ -55,7 +58,7 @@ function receive(
   quantityMilli: number,
   options: ReceiveOptions = {},
 ): MovementResult {
-  return createMovement({
+  return createMovement(ORG, {
     type: "receive",
     productId,
     quantityMilli,
@@ -111,14 +114,14 @@ describe("ledger projection", () => {
     const lotId = received.movement.lotId;
     expect(lotId).toBeTruthy();
 
-    createMovement({
+    createMovement(ORG, {
       type: "issue",
       productId: product.id,
       lotId: lotId ?? undefined,
       quantityMilli: 3000,
       idempotencyKey: "stock-issue",
     });
-    createMovement({
+    createMovement(ORG, {
       type: "waste",
       productId: product.id,
       lotId: lotId ?? undefined,
@@ -126,14 +129,14 @@ describe("ledger projection", () => {
       reason: "trim",
       idempotencyKey: "stock-waste",
     });
-    createMovement({
+    createMovement(ORG, {
       type: "return",
       productId: product.id,
       lotId: lotId ?? undefined,
       quantityMilli: 1000,
       idempotencyKey: "stock-return",
     });
-    createMovement({
+    createMovement(ORG, {
       type: "adjust",
       direction: "out",
       productId: product.id,
@@ -142,7 +145,7 @@ describe("ledger projection", () => {
       reason: "count correction",
       idempotencyKey: "stock-adjust-out",
     });
-    createMovement({
+    createMovement(ORG, {
       type: "adjust",
       direction: "in",
       productId: product.id,
@@ -181,7 +184,9 @@ describe("ledger projection", () => {
     }
 
     // The adjustment-in without a lot created its own adjustment lot.
-    const adjustmentLot = getProduct(product.id).lots.find((lot) => lot.lotCode.startsWith("ADJ-"));
+    const adjustmentLot = getProduct(ORG, product.id).lots.find((lot) =>
+      lot.lotCode.startsWith("ADJ-"),
+    );
     expect(adjustmentLot).toBeDefined();
     expect(adjustmentLot?.stockMilli).toBe(300);
     expect(adjustmentLot?.unitCostCentavos).toBe(5000);
@@ -210,7 +215,7 @@ describe("overdraw protection", () => {
     const lotId = received.movement.lotId ?? "";
 
     const explicit = captureError(() =>
-      createMovement({
+      createMovement(ORG, {
         type: "issue",
         productId: product.id,
         lotId,
@@ -222,7 +227,7 @@ describe("overdraw protection", () => {
     expect(explicit.details).toEqual({ availableMilli: 1000 });
 
     const fefo = captureError(() =>
-      createMovement({
+      createMovement(ORG, {
         type: "issue",
         productId: product.id,
         quantityMilli: 1001,
@@ -241,7 +246,7 @@ describe("overdraw protection", () => {
     expect(count.n).toBe(1);
     expect(stockOf(product.id).stockMilli).toBe(1000);
 
-    createMovement({
+    createMovement(ORG, {
       type: "issue",
       productId: product.id,
       lotId,
@@ -251,7 +256,7 @@ describe("overdraw protection", () => {
     expect(stockOf(product.id).stockMilli).toBe(0);
 
     const empty = captureError(() =>
-      createMovement({
+      createMovement(ORG, {
         type: "issue",
         productId: product.id,
         lotId,
@@ -296,21 +301,21 @@ describe("idempotent movement creation", () => {
       idempotencyKey: "duplicate-key",
     };
 
-    const first = createMovement(payload);
+    const first = createMovement(ORG, payload);
     expect(first.duplicate).toBeUndefined();
 
-    const second = createMovement(payload);
+    const second = createMovement(ORG, payload);
     expect(second.duplicate).toBe(true);
     expect(second.movement.id).toBe(first.movement.id);
     expect(second.movement.quantityMilli).toBe(5000);
 
-    const reuse = captureError(() => createMovement({ ...payload, quantityMilli: 4000 }));
+    const reuse = captureError(() => createMovement(ORG, { ...payload, quantityMilli: 4000 }));
     expect(reuse.code).toBe("idempotency_reuse");
     expect(reuse.status).toBe(409);
 
     // Reuse is detected before payload validation, so a different payload is
     // reported as a conflict rather than as invalid input.
-    const invalidReuse = captureError(() => createMovement({ ...payload, quantityMilli: 0 }));
+    const invalidReuse = captureError(() => createMovement(ORG, { ...payload, quantityMilli: 0 }));
     expect(invalidReuse.code).toBe("idempotency_reuse");
 
     const db = getDb();
@@ -332,8 +337,8 @@ describe("offline sync", () => {
       idempotencyKey: "sync-key",
     };
 
-    const first = createMovement(input);
-    const results = syncMovements([input, { ...input, quantityMilli: 500 }]);
+    const first = createMovement(ORG, input);
+    const results = syncMovements(ORG, [input, { ...input, quantityMilli: 500 }]);
 
     expect(results).toHaveLength(2);
     expect(results[0]?.status).toBe("duplicate");
@@ -365,7 +370,7 @@ describe("FEFO allocation", () => {
       key: "fefo-early",
     });
 
-    const issued = createMovement({
+    const issued = createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 1500,
@@ -395,7 +400,7 @@ describe("FEFO allocation", () => {
 
     // FEFO order would prefer the tiny lot, but a movement cannot split lots,
     // so the earliest lot that can cover the whole quantity wins.
-    const issued = createMovement({
+    const issued = createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 2000,
@@ -403,12 +408,14 @@ describe("FEFO allocation", () => {
     });
     expect(issued.movement.lotId).toBe(late.movement.lotId);
 
-    const earlyStock = getProduct(product.id).lots.find((lot) => lot.id === early.movement.lotId);
+    const earlyStock = getProduct(ORG, product.id).lots.find(
+      (lot) => lot.id === early.movement.lotId,
+    );
     expect(earlyStock?.stockMilli).toBe(1000);
     expect(stockOf(product.id).stockMilli).toBe(4000);
 
     const error = captureError(() =>
-      createMovement({
+      createMovement(ORG, {
         type: "issue",
         productId: product.id,
         quantityMilli: 4000,
@@ -436,7 +443,7 @@ describe("FEFO allocation", () => {
       key: "fefo-dated",
     });
 
-    const issued = createMovement({
+    const issued = createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 1000,
@@ -453,7 +460,7 @@ describe("movement validation", () => {
     const received = receive(product.id, 5000, { lotCode: "LOT-VALID", key: "valid-receive" });
     const lotId = received.movement.lotId ?? "";
 
-    const cases: Array<{ name: string; input: Parameters<typeof createMovement>[0] }> = [
+    const cases: Array<{ name: string; input: Parameters<typeof createMovement>[1] }> = [
       {
         name: "waste without a reason",
         input: {
@@ -549,7 +556,7 @@ describe("movement validation", () => {
     ];
 
     for (const testCase of cases) {
-      const error = captureError(() => createMovement(testCase.input));
+      const error = captureError(() => createMovement(ORG, testCase.input));
       expect(error.code, testCase.name).toBe("invalid_input");
     }
 
@@ -557,7 +564,7 @@ describe("movement validation", () => {
     expect((db.prepare("SELECT COUNT(*) AS n FROM movements").get() as { n: number }).n).toBe(1);
     expect(stockOf(product.id).stockMilli).toBe(5000);
 
-    const validAdjust = createMovement({
+    const validAdjust = createMovement(ORG, {
       type: "adjust",
       direction: "out",
       productId: product.id,
@@ -581,11 +588,12 @@ describe("movement validation", () => {
       db
         .prepare(
           `INSERT INTO movements
-           (id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
-           VALUES (?, ?, ?, 'waste', -100, 5000, NULL, NULL, NULL, ?, 'Admin', ?, ?)`,
+           (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+           VALUES (?, ?, ?, ?, 'waste', -100, 5000, NULL, NULL, NULL, ?, 'Admin', ?, ?)`,
         )
         .run(
           randomUUID(),
+          ORG,
           received.movement.lotId,
           product.id,
           now,
@@ -616,14 +624,14 @@ describe("dashboard and report money", () => {
     });
     const lotId = received.movement.lotId ?? "";
 
-    const issued = createMovement({
+    const issued = createMovement(ORG, {
       type: "issue",
       productId: product.id,
       lotId,
       quantityMilli: 1000,
       idempotencyKey: "money-issue",
     });
-    const wasted = createMovement({
+    const wasted = createMovement(ORG, {
       type: "waste",
       productId: product.id,
       lotId,
@@ -638,17 +646,17 @@ describe("dashboard and report money", () => {
     expect(stockOf(product.id).stockMilli).toBe(1000);
     expect(stockOf(product.id).valueCentavos).toBe(6500);
 
-    const productDetail = getProduct(product.id).product;
+    const productDetail = getProduct(ORG, product.id).product;
     expect(productDetail.valueCentavos).toBe(6500);
 
-    const dashboard = getDashboard();
+    const dashboard = getDashboard(ORG);
     expect(dashboard.kpis.inventoryValueCentavos).toBe(6500);
     expect(dashboard.kpis.waste7dCentavos).toBe(3250);
     expect(dashboard.categoryBreakdown).toEqual([
       { category: "Test category", valueCentavos: 6500 },
     ]);
 
-    const report = getReports(7);
+    const report = getReports(ORG, 7);
     expect(report.days).toBe(7);
     expect(report.totals.receivedCentavos).toBe(16250);
     expect(report.totals.issuedCentavos).toBe(6500);
@@ -673,7 +681,7 @@ describe("client cost trust", () => {
     const product = makeProduct();
     receive(product.id, 1000, { cost: 5000, lotCode: "LOT-COST", key: "cost-receive" });
 
-    const issued = createMovement({
+    const issued = createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 100,
@@ -687,14 +695,14 @@ describe("client cost trust", () => {
 
 describe("settings validation", () => {
   it("rejects invalid numeric values instead of silently coercing", () => {
-    expect(() => updateSettings({ expiryWarningDays: "abc" })).toThrow(AppError);
-    expect(() => updateSettings({ expiryWarningDays: "0" })).toThrow(AppError);
-    expect(() => updateSettings({ lowStockDefaultMilli: "-1" })).toThrow(AppError);
-    expect(() => updateSettings({ currency: "peso" })).toThrow(AppError);
+    expect(() => updateSettings(ORG, { expiryWarningDays: "abc" })).toThrow(AppError);
+    expect(() => updateSettings(ORG, { expiryWarningDays: "0" })).toThrow(AppError);
+    expect(() => updateSettings(ORG, { lowStockDefaultMilli: "-1" })).toThrow(AppError);
+    expect(() => updateSettings(ORG, { currency: "peso" })).toThrow(AppError);
   });
 
   it("accepts and normalizes valid values", () => {
-    const settings = updateSettings({
+    const settings = updateSettings(ORG, {
       storeName: "  Test Stall  ",
       currency: "php",
       expiryWarningDays: "5",
@@ -707,7 +715,7 @@ describe("settings validation", () => {
 
 describe("catalog barcode", () => {
   it("creates, finds, updates and protects a unique barcode", () => {
-    const product = createProduct({
+    const product = createProduct(ORG, {
       sku: "VEG-BAR-1",
       barcode: "4800000000901",
       name: "Barcode test",
@@ -716,10 +724,12 @@ describe("catalog barcode", () => {
       reorderPointMilli: 1000,
     });
     expect(product.barcode).toBe("4800000000901");
-    expect(listProducts({ q: "4800000000901" }).map((entry) => entry.id)).toContain(product.id);
+    expect(listProducts(ORG, { q: "4800000000901" }).map((entry) => entry.id)).toContain(
+      product.id,
+    );
 
     expect(() =>
-      createProduct({
+      createProduct(ORG, {
         sku: "VEG-BAR-2",
         barcode: "4800000000901",
         name: "Duplicate barcode",
@@ -728,8 +738,10 @@ describe("catalog barcode", () => {
       }),
     ).toThrow(AppError);
 
-    const updated = updateProduct(product.id, { barcode: "4800000000902" });
+    const updated = updateProduct(ORG, product.id, { barcode: "4800000000902" });
     expect(updated.barcode).toBe("4800000000902");
-    expect(listProducts({ q: "4800000000902" }).map((entry) => entry.id)).toContain(product.id);
+    expect(listProducts(ORG, { q: "4800000000902" }).map((entry) => entry.id)).toContain(
+      product.id,
+    );
   });
 });

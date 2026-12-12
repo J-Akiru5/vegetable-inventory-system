@@ -15,6 +15,8 @@ import { useMemo, useState } from "react";
 import { MovementRow } from "@/components/data/movement-row";
 import { type MovementMode, MovementSheet } from "@/components/data/movement-sheet";
 import { ProductSheet } from "@/components/data/product-sheet";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { StatusBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, PageSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
@@ -53,6 +55,8 @@ export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
   const id = typeof params?.id === "string" ? params.id : "";
   const sync = useSync();
+  const { can } = useAuth();
+  const { t, category } = useI18n();
   const resource = useResource<ProductDetailResponse>(id ? `/api/products/${id}` : null, () =>
     api.product(id),
   );
@@ -110,27 +114,33 @@ export default function ProductDetailPage() {
       {product ? (
         <>
           <PageHeader
-            eyebrow={`${product.category} · ${product.sku}`}
+            eyebrow={`${category(product.category)} · ${product.sku}`}
             title={product.name}
-            description="Stock is the sum of the ledger, never an edited number. Oldest-expiring lots are listed first."
+            description={t("inventory.description")}
             actions={
               <>
-                <Button variant="ghost" onClick={() => setEditOpen(true)}>
-                  <Pencil size={15} strokeWidth={1.8} />
-                  Edit
-                </Button>
-                <Button variant="secondary" onClick={() => openSheet("issue")}>
-                  <ClipboardList size={15} strokeWidth={1.8} />
-                  Issue
-                </Button>
-                <Button variant="danger" onClick={() => openSheet("waste")}>
-                  <Trash2 size={15} strokeWidth={1.8} />
-                  Waste
-                </Button>
-                <Button variant="secondary" onClick={() => openSheet("adjust")}>
-                  <SlidersHorizontal size={15} strokeWidth={1.8} />
-                  Adjust
-                </Button>
+                {can("manage_catalog") ? (
+                  <Button variant="ghost" onClick={() => setEditOpen(true)}>
+                    <Pencil size={15} strokeWidth={1.8} />
+                    {t("common.edit")}
+                  </Button>
+                ) : null}
+                {can("record_movements") ? (
+                  <>
+                    <Button variant="secondary" onClick={() => openSheet("issue")}>
+                      <ClipboardList size={15} strokeWidth={1.8} />
+                      {t("movements.issue")}
+                    </Button>
+                    <Button variant="danger" onClick={() => openSheet("waste")}>
+                      <Trash2 size={15} strokeWidth={1.8} />
+                      {t("movements.waste")}
+                    </Button>
+                    <Button variant="secondary" onClick={() => openSheet("adjust")}>
+                      <SlidersHorizontal size={15} strokeWidth={1.8} />
+                      {t("movements.adjust")}
+                    </Button>
+                  </>
+                ) : null}
               </>
             }
           />

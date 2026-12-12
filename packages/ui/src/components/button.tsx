@@ -11,7 +11,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants: Record<Variant, string> = {
   primary:
-    "border border-leaf bg-leaf text-paper hover:bg-leaf-deep hover:border-leaf-deep disabled:opacity-40",
+    "border border-leaf bg-leaf text-[color:var(--btn-primary-text)] hover:bg-[color:var(--btn-primary-hover)] hover:border-[color:var(--btn-primary-hover)] disabled:opacity-40",
   secondary:
     "border border-line bg-raised text-ink hover:border-ink/30 hover:bg-paper disabled:opacity-40",
   ghost: "border border-transparent bg-transparent text-ink-soft hover:bg-ink/5",

@@ -1,5 +1,13 @@
+import {
+  getSessionContext,
+  listUserMemberships,
+  type MemberRole,
+  type Organization,
+  type Permission,
+  type SessionContext,
+} from "@vis/db";
 import { SESSION_COOKIE, verifySessionToken } from "../auth";
-import { unauthorizedError } from "./errors";
+import { errorResponse, unauthorizedError } from "./errors";
 
 export function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get("cookie");
@@ -19,15 +27,124 @@ export function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
+export interface AuthContext {
+  userId: string;
+  userName: string;
+  username: string;
+  email: string | null;
+  orgId: string | null;
+  orgName: string | null;
+  orgSlug: string | null;
+  org: Organization | null;
+  role: MemberRole | null;
+  membershipId: string | null;
+  permissions: Permission[];
+  platformAdmin: boolean;
+}
+
+export type AuthResult = { ok: true; context: AuthContext } | { ok: false; response: Response };
+
+function toAuthContext(context: SessionContext): AuthContext {
+  return {
+    userId: context.user.id,
+    userName: context.user.name,
+    username: context.user.username,
+    email: context.user.email,
+    orgId: context.org?.id ?? null,
+    orgName: context.org?.name ?? null,
+    orgSlug: context.org?.slug ?? null,
+    org: context.org,
+    role: context.membership?.role ?? null,
+    membershipId: context.membership?.id ?? null,
+    permissions: context.permissions,
+    platformAdmin: context.platformAdmin,
+  };
+}
+
+export async function getAuthContext(request: Request): Promise<AuthContext | null> {
+  const payload = await verifySessionToken(readCookie(request, SESSION_COOKIE));
+  if (!payload) return null;
+  const context = getSessionContext(payload.sub, payload.org || null);
+  return context ? toAuthContext(context) : null;
+}
+
 export async function isAuthenticated(request: Request): Promise<boolean> {
-  return verifySessionToken(readCookie(request, SESSION_COOKIE));
+  const context = await getAuthContext(request);
+  return Boolean(context && (context.org || context.platformAdmin));
 }
 
 /**
- * Returns a 401 response when the session cookie is missing or invalid,
- * or null when the request may continue.
+ * Route-handler guard. `permission` is checked against the tenant role and
+ * per-membership overrides; a platform-only session fails a tenant permission
+ * closed. Platform routes use `requirePlatformAdmin` instead.
  */
-export async function requireSession(request: Request): Promise<Response | null> {
-  if (await isAuthenticated(request)) return null;
-  return unauthorizedError();
+export async function requireAuth(request: Request, permission?: Permission): Promise<AuthResult> {
+  const context = await getAuthContext(request);
+  if (!context) return { ok: false, response: unauthorizedError() };
+  if (permission) {
+    if (!context.orgId) {
+      return {
+        ok: false,
+        response: errorResponse("forbidden", "Choose an organization first", 403),
+      };
+    }
+    if (!contextHasPermissionFromContext(context, permission)) {
+      return {
+        ok: false,
+        response: errorResponse(
+          "forbidden",
+          `Your role does not allow ${permission.replaceAll("_", " ")}`,
+          403,
+        ),
+      };
+    }
+  }
+  return { ok: true, context };
+}
+
+export async function requirePlatformAdmin(request: Request): Promise<AuthResult> {
+  const context = await getAuthContext(request);
+  if (!context) return { ok: false, response: unauthorizedError() };
+  if (!context.platformAdmin) {
+    return {
+      ok: false,
+      response: errorResponse("forbidden", "Platform administrator access is required", 403),
+    };
+  }
+  return { ok: true, context };
+}
+
+function contextHasPermissionFromContext(context: AuthContext, permission: Permission): boolean {
+  return context.permissions.includes(permission);
+}
+
+export function sessionSummary(context: AuthContext) {
+  return {
+    authenticated: true as const,
+    user: {
+      id: context.userId,
+      name: context.userName,
+      username: context.username,
+      email: context.email,
+    },
+    org: context.org
+      ? {
+          id: context.org.id,
+          name: context.org.name,
+          slug: context.org.slug,
+          status: context.org.status,
+          plan: context.org.plan,
+          role: context.role,
+        }
+      : null,
+    memberships: listUserMemberships(context.userId).map((membership) => ({
+      orgId: membership.orgId,
+      orgName: membership.orgName,
+      orgSlug: membership.orgSlug,
+      orgStatus: membership.orgStatus,
+      role: membership.role,
+    })),
+    permissions: context.permissions,
+    platformAdmin: context.platformAdmin,
+  };
 }

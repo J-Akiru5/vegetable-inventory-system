@@ -7,7 +7,105 @@ export const movementTypeSchema = z.enum(["receive", "issue", "waste", "adjust",
 export const stockStatusSchema = z.enum(["all", "ok", "low", "out"]);
 
 export const loginSchema = z.object({
+  username: z.string().trim().max(120).optional(),
   pin: z.string().min(1, "PIN is required"),
+  orgSlug: z.string().trim().max(48).optional(),
+});
+
+export const orgSwitchSchema = z.object({
+  orgId: z.string().trim().min(1, "Organization is required"),
+});
+
+export const memberCreateSchema = z.object({
+  username: z.string().trim().min(3).max(32),
+  name: z.string().trim().min(1).max(80),
+  email: z.email().optional(),
+  pin: z.string().regex(/^\d{4,8}$/, "PIN must be 4–8 digits"),
+  role: z.enum(["owner", "admin", "manager", "staff", "viewer"]),
+});
+
+export const memberRoleSchema = z.object({
+  userId: z.string().trim().min(1),
+  role: z.enum(["owner", "admin", "manager", "staff", "viewer"]),
+});
+
+export const orgCreateSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  slug: z.string().trim().max(48).optional(),
+  plan: z.enum(["stall", "market", "network"]).optional(),
+});
+
+export const orgPatchSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  slug: z.string().trim().max(48).optional(),
+  status: z.enum(["active", "suspended", "archived"]).optional(),
+  plan: z.enum(["stall", "market", "network"]).optional(),
+});
+
+export const platformOrgPatchSchema = orgPatchSchema.extend({
+  id: z.string().trim().min(1),
+});
+
+export const platformUserCreateSchema = z.object({
+  username: z.string().trim().min(3).max(32),
+  name: z.string().trim().min(1).max(80),
+  email: z.email().optional(),
+  pin: z.string().regex(/^\d{4,8}$/, "PIN must be 4–8 digits"),
+  orgId: z.string().trim().optional(),
+  role: z.enum(["owner", "admin", "manager", "staff", "viewer"]).optional(),
+  platformAdmin: z.boolean().optional(),
+});
+
+export const platformUserPatchSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(80).optional(),
+  email: z.email().nullable().optional(),
+  pin: z
+    .string()
+    .regex(/^\d{4,8}$/)
+    .optional(),
+  isActive: z.boolean().optional(),
+  platformAdmin: z.boolean().optional(),
+});
+
+const aiProviderKindSchema = z.enum([
+  "openai",
+  "openai-compatible",
+  "gemini",
+  "anthropic",
+  "opencode-go",
+]);
+
+export const aiProviderSchema = z.object({
+  id: z.string().trim().optional(),
+  orgId: z.string().trim().nullable().optional(),
+  provider: aiProviderKindSchema,
+  label: z.string().trim().max(60).optional(),
+  baseUrl: z.string().trim().max(300).optional().nullable(),
+  model: z.string().trim().max(120).optional().nullable(),
+  apiKeyEnv: z.string().trim().max(80).optional().nullable(),
+  apiKey: z.string().trim().max(500).optional(),
+  clearKey: z.boolean().optional(),
+  enabled: z.boolean().optional(),
+  priority: z.number().int().min(0).max(9999).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const aiChatSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().trim().min(1).max(4000),
+      }),
+    )
+    .min(1)
+    .max(24),
+  locale: z.enum(["en", "tl", "hil"]).optional(),
+});
+
+export const aiTestSchema = z.object({
+  prompt: z.string().trim().min(1).max(1000).optional(),
 });
 
 export const productCreateSchema = z.object({

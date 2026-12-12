@@ -1,0 +1,312 @@
+"use client";
+
+import { Button, Input, Label, Select } from "@vis/ui";
+import { CircleAlert, Clock, Mail, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
+import { ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
+import { PageEnter } from "@/components/ui/motion";
+import { PageHeader, Section } from "@/components/ui/page-header";
+import { api, describeError } from "@/lib/client/api";
+import { formatDateTime } from "@/lib/client/format";
+import type { Member, MemberRole } from "@/lib/client/types";
+import type { MessageKey } from "@/lib/i18n";
+
+const ROLES: MemberRole[] = ["owner", "admin", "manager", "staff", "viewer"];
+
+export default function MembersPage() {
+  const { session, can, refresh: refreshAuth } = useAuth();
+  const { t } = useI18n();
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busyUser, setBusyUser] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    username: "",
+    email: "",
+    pin: "",
+    role: "staff" as MemberRole,
+  });
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const response = await api.members();
+      setMembers(response.members);
+    } catch (caught) {
+      setError(describeError(caught));
+      setMembers([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (can("manage_members")) void load();
+  }, [can, load]);
+
+  async function saveRole(member: Member, role: MemberRole) {
+    setBusyUser(member.userId);
+    setError("");
+    setNotice("");
+    try {
+      await api.updateMemberRole(member.userId, role);
+      setNotice(t("members.saved"));
+      await load();
+      if (member.userId === session?.user.id) await refreshAuth();
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setBusyUser("");
+    }
+  }
+
+  async function remove(member: Member) {
+    if (!window.confirm(`${t("members.remove")} ${member.name}?`)) return;
+    setBusyUser(member.userId);
+    setError("");
+    setNotice("");
+    try {
+      await api.removeMember(member.userId);
+      setNotice(t("members.removed"));
+      await load();
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setBusyUser("");
+    }
+  }
+
+  async function addMember(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError("");
+    if (!form.name.trim() || !form.username.trim() || !/^\d{4,8}$/.test(form.pin)) {
+      setFormError("Name, username and a 4–8 digit PIN are required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createMember({
+        name: form.name.trim(),
+        username: form.username.trim().toLowerCase(),
+        email: form.email.trim() || undefined,
+        pin: form.pin,
+        role: form.role,
+      });
+      setForm({ name: "", username: "", email: "", pin: "", role: "staff" });
+      setAddOpen(false);
+      setNotice(t("members.saved"));
+      await load();
+    } catch (caught) {
+      setFormError(describeError(caught));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!can("manage_members")) {
+    return (
+      <PageEnter>
+        <PageHeader eyebrow={t("members.title")} title={t("common.permissionDenied")} />
+        <div className="mt-6">
+          <Link href="/settings">
+            <Button variant="secondary">{t("nav.settings")}</Button>
+          </Link>
+        </div>
+      </PageEnter>
+    );
+  }
+
+  return (
+    <PageEnter>
+      <PageHeader
+        eyebrow={t("members.title")}
+        title={t("members.title")}
+        description={t("members.description")}
+        actions={
+          <Button onClick={() => setAddOpen((value) => !value)}>
+            <UserPlus size={15} />
+            {t("members.add")}
+          </Button>
+        }
+      />
+
+      {addOpen ? (
+        <form onSubmit={addMember} className="mt-6 border border-line bg-raised p-4 sm:p-5">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{t("members.addTitle")}</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="member-name" hint={t("common.required")}>
+                {t("members.name")}
+              </Label>
+              <Input
+                id="member-name"
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                placeholder="Maria Santos"
+              />
+            </div>
+            <div>
+              <Label htmlFor="member-username" hint={t("common.required")}>
+                {t("members.username")}
+              </Label>
+              <Input
+                id="member-username"
+                value={form.username}
+                onChange={(event) => setForm({ ...form, username: event.target.value })}
+                placeholder="maria"
+                autoComplete="off"
+              />
+            </div>
+            <div>
+              <Label htmlFor="member-email" hint={t("common.optional")}>
+                {t("members.email")}
+              </Label>
+              <Input
+                id="member-email"
+                type="email"
+                value={form.email}
+                onChange={(event) => setForm({ ...form, email: event.target.value })}
+                placeholder="maria@stall.local"
+              />
+            </div>
+            <div>
+              <Label htmlFor="member-pin" hint="4–8 digits">
+                {t("members.pin")}
+              </Label>
+              <Input
+                id="member-pin"
+                inputMode="numeric"
+                value={form.pin}
+                onChange={(event) =>
+                  setForm({ ...form, pin: event.target.value.replace(/\D/g, "").slice(0, 8) })
+                }
+                placeholder="••••"
+                className="num"
+              />
+            </div>
+            <div>
+              <Label htmlFor="member-role">{t("members.role")}</Label>
+              <Select
+                id="member-role"
+                value={form.role}
+                onChange={(event) => setForm({ ...form, role: event.target.value as MemberRole })}
+              >
+                {ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {t(`role.${role}` as MessageKey)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          {formError ? (
+            <p role="alert" className="mt-3 flex items-start gap-2 text-[12.5px] text-beet">
+              <CircleAlert size={14} className="mt-0.5 shrink-0" />
+              {formError}
+            </p>
+          ) : null}
+          <div className="mt-4 flex gap-2">
+            <Button type="submit" disabled={saving}>
+              {saving ? t("common.saving") : t("members.add")}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+
+      {error ? (
+        <div className="mt-6">
+          <ErrorPanel title={t("error.generic")} message={error} onRetry={load} />
+        </div>
+      ) : null}
+      {notice ? (
+        <p className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf">
+          {notice}
+        </p>
+      ) : null}
+
+      <Section eyebrow={t("members.title")} title={t("superadmin.members")} className="mt-7">
+        {!members ? <RowsSkeleton rows={4} /> : null}
+        {members?.map((member) => {
+          const self = member.userId === session?.user.id;
+          return (
+            <div
+              key={member.membershipId}
+              className="grid gap-3 border-b border-line/70 py-4 last:border-0 sm:grid-cols-[1.4fr_0.8fr_0.8fr_auto] sm:items-center"
+            >
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+                  {member.name}
+                  {self ? (
+                    <span className="rounded-sm bg-leaf/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-leaf">
+                      {t("common.you")}
+                    </span>
+                  ) : null}
+                  {member.role === "owner" ? (
+                    <ShieldCheck size={13} className="text-leaf" aria-label="Owner" />
+                  ) : null}
+                </p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">
+                  <span className="font-mono">@{member.username}</span>
+                  {member.email ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Mail size={11} />
+                      {member.email}
+                    </span>
+                  ) : null}
+                </p>
+                <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-muted">
+                  <Clock size={11} />
+                  {member.lastLoginAt
+                    ? `${t("members.lastLogin")}: ${formatDateTime(member.lastLoginAt)}`
+                    : t("common.never")}
+                </p>
+              </div>
+              <div>
+                <Select
+                  id={`role-${member.userId}`}
+                  aria-label={`${t("members.role")} — ${member.name}`}
+                  value={member.role}
+                  disabled={busyUser === member.userId}
+                  onChange={(event) => void saveRole(member, event.target.value as MemberRole)}
+                  className="h-9"
+                >
+                  {ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {t(`role.${role}` as MessageKey)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="text-[11px] text-muted">
+                {member.isActive ? t("common.active") : t("common.inactive")}
+              </div>
+              <div className="sm:text-right">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={self || busyUser === member.userId}
+                  onClick={() => void remove(member)}
+                  title={t("members.remove")}
+                >
+                  <Trash2 size={14} />
+                  <span className="sr-only">{t("members.remove")}</span>
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+        {members && members.length === 0 ? (
+          <p className="py-4 text-[13px] text-ink-soft">{t("members.empty")}</p>
+        ) : null}
+      </Section>
+    </PageEnter>
+  );
+}

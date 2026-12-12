@@ -8,13 +8,17 @@ import {
   RefreshCw,
   ScrollText,
   Settings,
+  ShieldCheck,
   ShoppingBasket,
   Smartphone,
+  Sparkles,
   Truck,
   Wifi,
   WifiOff,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel } from "@/components/ui/feedback";
 import { PageEnter } from "@/components/ui/motion";
@@ -25,10 +29,18 @@ import { useSync } from "@/lib/offline/sync";
 
 const LINKS = [
   {
+    href: "/assistant",
+    label: "Assistant",
+    description: "Ask about stock, expiry, waste and value",
+    icon: Sparkles,
+    permission: "use_ai",
+  },
+  {
     href: "/reorder",
     label: "Reorder",
     description: "Suggested purchase list for low stock",
     icon: ShoppingBasket,
+    permission: "view_inventory",
   },
   {
     href: "/suppliers",
@@ -54,10 +66,31 @@ const LINKS = [
     description: "Store name, currency, expiry rules, export",
     icon: Settings,
   },
-];
+  {
+    href: "/superadmin",
+    label: "Super admin",
+    description: "Organizations, users and platform AI",
+    icon: ShieldCheck,
+    platformOnly: true,
+  },
+] as Array<{
+  href: string;
+  label: string;
+  description: string;
+  icon: typeof ShoppingBasket;
+  permission?: "use_ai" | "view_inventory";
+  platformOnly?: boolean;
+}>;
 
 export default function MorePage() {
   const sync = useSync();
+  const { t } = useI18n();
+  const { can, session, switchOrg } = useAuth();
+  const links = LINKS.filter(
+    (entry) =>
+      (!entry.permission || can(entry.permission)) &&
+      (!entry.platformOnly || session?.platformAdmin),
+  );
   const unitById = new Map<string, Unit>(
     (sync.catalog?.products ?? []).map((product) => [product.id, product.unit]),
   );
@@ -67,14 +100,44 @@ export default function MorePage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="More"
-        title="Everything else"
-        description="Sync, suppliers, reports and the stall's rules."
+        eyebrow={t("nav.more")}
+        title={t("more.title")}
+        description={t("more.description")}
       />
 
       <div className="mt-6 grid gap-9 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-9">
-          <Section eyebrow="Connection" title="Sync">
+          {session && session.memberships.length > 1 ? (
+            <Section
+              eyebrow={t("more.organization")}
+              title={session.org?.name ?? t("more.organization")}
+            >
+              <label className="block">
+                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                  Active organization
+                </span>
+                <select
+                  value={session.org?.id ?? ""}
+                  onChange={(event) => {
+                    if (event.target.value) void switchOrg(event.target.value);
+                  }}
+                  className="mt-1 h-10 w-full rounded border border-line bg-raised px-3 text-sm text-ink focus:border-leaf focus:outline-none"
+                >
+                  {session.memberships.map((membership) => (
+                    <option key={membership.orgId} value={membership.orgId}>
+                      {membership.orgName} · {membership.role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="mt-2 text-[11.5px] text-ink-soft">
+                Products, movements, settings and queued offline records are scoped to the active
+                organization.
+              </p>
+            </Section>
+          ) : null}
+
+          <Section eyebrow={t("more.connection")} title="Sync">
             <div className="border border-line bg-raised px-4 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
@@ -128,7 +191,7 @@ export default function MorePage() {
             </p>
           </Section>
 
-          <Section eyebrow="Needs a decision" title="Conflicts">
+          <Section eyebrow={t("more.conflicts")} title={t("more.conflicts")}>
             {conflicts.length === 0 ? (
               <EmptyPanel
                 title="No conflicts"
@@ -215,9 +278,9 @@ export default function MorePage() {
         </div>
 
         <div className="space-y-9">
-          <Section eyebrow="Shortcuts" title="Go to">
+          <Section eyebrow={t("more.shortcuts")} title={t("more.goTo")}>
             <div className="border-t border-line">
-              {LINKS.map((entry) => {
+              {links.map((entry) => {
                 const Icon = entry.icon;
                 return (
                   <Link
@@ -241,7 +304,7 @@ export default function MorePage() {
             </div>
           </Section>
 
-          <Section eyebrow="PWA" title="Install on the stall phone">
+          <Section eyebrow="PWA" title={t("more.pwa")}>
             <div className="flex items-start gap-3 border border-line bg-raised px-4 py-4">
               <Smartphone size={18} className="mt-0.5 shrink-0 text-leaf" />
               <p className="max-w-[46ch] text-[12px] leading-relaxed text-ink-soft">

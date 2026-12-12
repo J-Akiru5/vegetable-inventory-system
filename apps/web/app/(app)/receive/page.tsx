@@ -4,6 +4,7 @@ import { Button, cn, EmptyState, Input, Label, Select } from "@vis/ui";
 import { Check, ChevronDown, CircleAlert, CloudOff, PackageOpen, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { type SelectHTMLAttributes, useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/components/providers/language-provider";
 import { ErrorPanel } from "@/components/ui/feedback";
 import { PageEnter } from "@/components/ui/motion";
 import { PageHeader } from "@/components/ui/page-header";
@@ -62,6 +63,7 @@ function SelectField({
 }
 
 export default function ReceivePage() {
+  const { t } = useI18n();
   const sync = useSync();
   const productsResource = useResource<ProductsResponse>("/api/products", () => api.products());
   const suppliersResource = useResource<SuppliersResponse>("/api/suppliers", () => api.suppliers());
@@ -171,9 +173,9 @@ export default function ReceivePage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Receive"
-        title="Book in a delivery"
-        description="Product, supplier, lot, weight, cost, expiry. Six facts and the ledger does the rest."
+        eyebrow={t("receive.eyebrow")}
+        title={t("receive.title")}
+        description={t("receive.description")}
       />
 
       {!sync.online ? (
@@ -253,8 +255,8 @@ export default function ReceivePage() {
         <div className="mt-6 grid gap-8 pb-16 lg:grid-cols-[1.15fr_0.85fr] lg:pb-0">
           <form id="receive-form" onSubmit={submit} className="space-y-4">
             <div>
-              <Label htmlFor="receive-product" hint="Required">
-                Product
+              <Label htmlFor="receive-product" hint={t("common.required")}>
+                {t("receive.product")}
               </Label>
               <SelectField
                 id="receive-product"
@@ -277,8 +279,8 @@ export default function ReceivePage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="receive-lot" hint="Required">
-                  Lot code
+                <Label htmlFor="receive-lot" hint={t("common.required")}>
+                  {t("receive.lotCode")}
                 </Label>
                 <Input
                   id="receive-lot"
@@ -296,8 +298,8 @@ export default function ReceivePage() {
                 ) : null}
               </div>
               <div>
-                <Label htmlFor="receive-supplier" hint="Optional">
-                  Supplier
+                <Label htmlFor="receive-supplier" hint={t("common.optional")}>
+                  {t("receive.supplier")}
                 </Label>
                 <SelectField
                   id="receive-supplier"
@@ -320,7 +322,7 @@ export default function ReceivePage() {
                   htmlFor="receive-quantity"
                   hint={product ? unitLabel(product.unit) : "Quantity"}
                 >
-                  Quantity
+                  {t("receive.quantity")}
                 </Label>
                 <Input
                   id="receive-quantity"
@@ -341,7 +343,7 @@ export default function ReceivePage() {
               </div>
               <div>
                 <Label htmlFor="receive-cost" hint={`Unit cost · ${currency}`}>
-                  Unit cost
+                  {t("receive.unitCost")}
                 </Label>
                 <Input
                   id="receive-cost"
@@ -363,8 +365,8 @@ export default function ReceivePage() {
             </div>
 
             <div>
-              <Label htmlFor="receive-expiry" hint="Optional">
-                Expiry date
+              <Label htmlFor="receive-expiry" hint={t("common.optional")}>
+                {t("receive.expiry")}
               </Label>
               <Input
                 id="receive-expiry"
@@ -381,8 +383,8 @@ export default function ReceivePage() {
             </div>
 
             <div>
-              <Label htmlFor="receive-note" hint="Optional">
-                Note
+              <Label htmlFor="receive-note" hint={t("common.optional")}>
+                {t("receive.note")}
               </Label>
               <textarea
                 id="receive-note"

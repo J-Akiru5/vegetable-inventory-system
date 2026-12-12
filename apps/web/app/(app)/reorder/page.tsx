@@ -4,6 +4,7 @@ import { Button, EmptyState, StockBar } from "@vis/ui";
 import { ArrowDownToLine, ClipboardCopy, Download, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useI18n } from "@/components/providers/language-provider";
 import { StatusBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
@@ -24,6 +25,7 @@ interface ReorderRow {
 }
 
 export default function ReorderPage() {
+  const { t } = useI18n();
   const sync = useSync();
   const resource = useResource<ProductsResponse>("/api/products", () => api.products());
   const [copied, setCopied] = useState(false);
@@ -108,9 +110,9 @@ export default function ReorderPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Reorder"
-        title="What to buy next"
-        description="Products at or below their reorder point, with a suggested order that refills to twice the threshold. Supplier and cost come from the most recent lot."
+        eyebrow={t("reorder.eyebrow")}
+        title={t("reorder.title")}
+        description={t("reorder.description")}
         actions={
           <>
             {rows.length > 0 ? (
@@ -135,7 +137,7 @@ export default function ReorderPage() {
       {resource.error && products.length === 0 ? (
         <div className="mt-6">
           <ErrorPanel
-            title="The reorder list did not load"
+            title={t("reorder.didNotLoad")}
             message={resource.error}
             onRetry={resource.refresh}
           />
@@ -147,8 +149,8 @@ export default function ReorderPage() {
           {products.length === 0 ? (
             <EmptyState
               icon={ShoppingBasket}
-              title="No catalog yet"
-              description="Add products and receive a first lot; the reorder list will appear here."
+              title={t("reorder.noCatalog")}
+              description={t("reorder.noCatalogBody")}
               action={
                 <Link href="/inventory">
                   <Button variant="secondary">Open inventory</Button>
@@ -156,10 +158,7 @@ export default function ReorderPage() {
               }
             />
           ) : (
-            <EmptyPanel
-              title="Nothing to reorder"
-              description="Every product is above its reorder point. The next delivery can wait."
-            />
+            <EmptyPanel title={t("reorder.empty")} description={t("reorder.emptyBody")} />
           )}
         </div>
       ) : null}
@@ -169,33 +168,31 @@ export default function ReorderPage() {
           <div className="grid gap-5 border-y border-line py-4 sm:grid-cols-3">
             <div>
               <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                Products to buy
+                {t("reorder.productsToBuy")}
               </div>
               <div className="num mt-1 text-2xl">{rows.length}</div>
             </div>
             <div>
               <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                Estimated cost
+                {t("reorder.estimatedCost")}
               </div>
               <div className="num mt-1 text-2xl">{formatMoney(totalCentavos, currency)}</div>
             </div>
             <div>
               <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                Suggested refill
+                {t("reorder.target")}
               </div>
-              <div className="mt-1 text-[12.5px] text-ink-soft">
-                Target = 2 × reorder point, so the next delivery covers a full cycle.
-              </div>
+              <div className="mt-1 text-[12.5px] text-ink-soft">{t("reorder.targetBody")}</div>
             </div>
           </div>
 
           <Section
-            eyebrow="Purchase plan"
-            title="Order list"
+            eyebrow={t("reorder.purchasePlan")}
+            title={t("reorder.orderList")}
             action={
               <Button variant="ghost" size="sm" onClick={exportCsv}>
                 <Download size={14} strokeWidth={1.8} />
-                Export CSV
+                {t("common.exportCsv")}
               </Button>
             }
           >
@@ -228,26 +225,26 @@ export default function ReorderPage() {
                   </div>
                   <div>
                     <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted">
-                      Suggested
+                      {t("reorder.suggested")}
                     </div>
                     <div className="num mt-0.5 text-[15px] font-medium text-leaf">
                       {formatQty(row.suggestedMilli, row.product.unit)}
                     </div>
                     <div className="mt-0.5 text-[11px] text-muted">
-                      stock {formatQty(row.product.stockMilli, row.product.unit)}
+                      {t("reorder.stock")} {formatQty(row.product.stockMilli, row.product.unit)}
                     </div>
                   </div>
                   <div>
                     <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted">
-                      Supplier
+                      {t("common.supplier")}
                     </div>
                     <div className="mt-0.5 text-[12.5px] text-ink-soft">
-                      {row.supplier ?? "No lot supplier"}
+                      {row.supplier ?? t("reorder.noSupplier")}
                     </div>
                   </div>
                   <div className="sm:text-right">
                     <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted">
-                      Est. cost
+                      {t("reorder.estimated")}
                     </div>
                     <div className="num mt-0.5 text-[14px] font-medium">
                       {formatMoney(row.estimatedCentavos, currency)}

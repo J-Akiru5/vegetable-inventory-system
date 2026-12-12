@@ -5,6 +5,7 @@ import { ChevronDown, CloudOff, Download, ScrollText, TriangleAlert } from "luci
 import { useMemo, useState } from "react";
 import { MovementFlowChart } from "@/components/data/movement-flow-chart";
 import { MovementRow } from "@/components/data/movement-row";
+import { useI18n } from "@/components/providers/language-provider";
 import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
@@ -20,21 +21,24 @@ import { useSync } from "@/lib/offline/sync";
 type TypeFilter = "all" | MovementType;
 type Period = 7 | 30 | 90 | 0;
 
-const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
-  { value: "all", label: "All types" },
-  { value: "receive", label: "Received" },
-  { value: "issue", label: "Issued" },
-  { value: "waste", label: "Waste" },
-  { value: "adjust", label: "Adjusted" },
-  { value: "return", label: "Returned" },
-];
+const TYPE_KEYS: Record<
+  TypeFilter,
+  | "common.all"
+  | "movements.receive"
+  | "movements.issue"
+  | "movements.waste"
+  | "movements.adjust"
+  | "movements.return"
+> = {
+  all: "common.all",
+  receive: "movements.receive",
+  issue: "movements.issue",
+  waste: "movements.waste",
+  adjust: "movements.adjust",
+  return: "movements.return",
+};
 
-const PERIODS: { value: Period; label: string }[] = [
-  { value: 7, label: "7 days" },
-  { value: 30, label: "30 days" },
-  { value: 90, label: "90 days" },
-  { value: 0, label: "All" },
-];
+const PERIODS: Period[] = [7, 30, 90, 0];
 
 function queuedQuantity(row: OutboxRow, unit?: Unit): string {
   const payload = row.payload;
@@ -88,6 +92,7 @@ function QueuedRow({ row, unit }: { row: OutboxRow; unit?: Unit }) {
 }
 
 export default function MovementsPage() {
+  const { t } = useI18n();
   const sync = useSync();
   const [type, setType] = useState<TypeFilter>("all");
   const [period, setPeriod] = useState<Period>(30);
@@ -153,9 +158,9 @@ export default function MovementsPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Ledger"
-        title="Movements"
-        description="Every stock change, newest first. Stock is the sum of these rows — nothing edits it directly."
+        eyebrow={t("movements.eyebrow")}
+        title={t("movements.eyebrow")}
+        description={t("movements.description")}
       />
 
       {queued.length > 0 ? (
@@ -175,7 +180,7 @@ export default function MovementsPage() {
               onClick={() => void sync.flush()}
               disabled={!sync.online || sync.syncing}
             >
-              Sync now
+              {t("common.syncNow")}
             </Button>
           </div>
           <div className="px-3">
@@ -200,9 +205,9 @@ export default function MovementsPage() {
             aria-label="Filter movements by type"
             className="h-10 w-40 pr-8"
           >
-            {TYPE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {(Object.keys(TYPE_KEYS) as TypeFilter[]).map((value) => (
+              <option key={value} value={value}>
+                {t(TYPE_KEYS[value])}
               </option>
             ))}
           </Select>
@@ -214,28 +219,28 @@ export default function MovementsPage() {
         </div>
         <fieldset className="flex rounded border border-line bg-raised p-0.5">
           <legend className="sr-only">Filter movements by period</legend>
-          {PERIODS.map((option) => (
+          {PERIODS.map((value) => (
             <button
-              key={option.value}
+              key={value}
               type="button"
-              aria-pressed={period === option.value}
-              onClick={() => setPeriod(option.value)}
+              aria-pressed={period === value}
+              onClick={() => setPeriod(value)}
               className={cn(
                 "h-8 rounded-sm px-2.5 text-[12px] font-semibold transition-colors",
-                period === option.value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
+                period === value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
               )}
             >
-              {option.label}
+              {value === 0 ? t("common.all") : `${value}d`}
             </button>
           ))}
         </fieldset>
         <Button variant="ghost" size="sm" onClick={exportCsv} className="ml-auto">
           <Download size={14} strokeWidth={1.8} />
-          Export CSV
+          {t("common.exportCsv")}
         </Button>
         {resource.data ? (
           <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-            {movements.length} shown
+            {t("movements.shown", { count: movements.length })}
           </span>
         ) : null}
       </div>
@@ -245,7 +250,7 @@ export default function MovementsPage() {
       {resource.error && movements.length === 0 ? (
         <div className="mt-5">
           <ErrorPanel
-            title="Movements did not load"
+            title={t("movements.didNotLoad")}
             message={resource.error}
             onRetry={resource.refresh}
           />
@@ -261,19 +266,19 @@ export default function MovementsPage() {
           <div className="mt-5">
             <EmptyState
               icon={ScrollText}
-              title="No movements yet"
-              description="The ledger starts with the first receive. Every issue, waste and adjustment lands here too."
+              title={t("movements.empty")}
+              description={t("movements.emptyBody")}
             />
           </div>
         ) : (
           <div className="mt-5">
             <EmptyPanel
               icon={ScrollText}
-              title="Nothing in this window"
-              description="No movements match this type and period. Widen the period or clear the filter."
+              title={t("movements.empty")}
+              description={t("movements.emptyBody")}
               action={
                 <Button variant="secondary" size="sm" onClick={resetFilters}>
-                  Clear filters
+                  {t("inventory.clear")}
                 </Button>
               }
             />

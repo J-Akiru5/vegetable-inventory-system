@@ -1,16 +1,28 @@
 // Typed fetch layer over the frozen API contract. Same-origin only.
 
 import type {
+  AiProviderConfig,
+  AiProvidersResponse,
+  AssistantReply,
   CatalogSnapshot,
   DashboardData,
   HealthResponse,
+  LoginResponse,
+  Member,
+  MemberRole,
+  MembersResponse,
   MovementInput,
   MovementResponse,
   MovementsResponse,
+  OrganizationSummary,
+  PlatformOverview,
+  PlatformUser,
   Product,
   ProductDetailResponse,
   ProductsResponse,
   ReportsData,
+  SessionData,
+  SessionResponse,
   SettingsResponse,
   Supplier,
   SuppliersResponse,
@@ -101,14 +113,132 @@ function query(params: Record<string, string | number | undefined>): string {
   return text ? `?${text}` : "";
 }
 
+export interface AiProviderDraft {
+  id?: string;
+  orgId?: string | null;
+  provider: AiProviderConfig["provider"];
+  label?: string;
+  baseUrl?: string | null;
+  model?: string | null;
+  apiKeyEnv?: string | null;
+  apiKey?: string;
+  clearKey?: boolean;
+  enabled?: boolean;
+  priority?: number;
+}
+
 export const api = {
-  session: () => request<{ authenticated: boolean }>("/api/auth/session"),
-  login: (pin: string) =>
-    request<{ ok: true; user: { name: string } }>("/api/auth/login", {
+  session: () => request<SessionResponse>("/api/auth/session"),
+  login: (input: { username?: string; pin: string; orgSlug?: string }) =>
+    request<LoginResponse>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ pin }),
+      body: JSON.stringify(input),
     }),
   logout: () => request<{ ok: true }>("/api/auth/logout", { method: "POST" }),
+  switchOrg: (orgId: string) =>
+    request<{ ok: true; session: SessionData }>("/api/auth/org", {
+      method: "POST",
+      body: JSON.stringify({ orgId }),
+    }),
+
+  assistant: (messages: Array<{ role: "user" | "assistant"; content: string }>, locale: string) =>
+    request<AssistantReply>("/api/ai/chat", {
+      method: "POST",
+      body: JSON.stringify({ messages, locale }),
+    }),
+
+  members: () => request<MembersResponse>("/api/org/members"),
+  createMember: (input: {
+    username: string;
+    name: string;
+    email?: string;
+    pin: string;
+    role: MemberRole;
+  }) =>
+    request<{ member: Member }>("/api/org/members", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updateMemberRole: (userId: string, role: MemberRole) =>
+    request<{ member: Member }>("/api/org/members", {
+      method: "PATCH",
+      body: JSON.stringify({ userId, role }),
+    }),
+  removeMember: (userId: string) =>
+    request<{ ok: true }>(`/api/org/members${query({ userId })}`, { method: "DELETE" }),
+
+  aiProviders: () => request<AiProvidersResponse>("/api/org/ai"),
+  saveAiProvider: (input: AiProviderDraft) =>
+    request<{ provider: AiProviderConfig }>("/api/org/ai", {
+      method: input.id ? "PATCH" : "POST",
+      body: JSON.stringify(input),
+    }),
+  deleteAiProvider: (id: string) =>
+    request<{ ok: true }>(`/api/org/ai${query({ id })}`, { method: "DELETE" }),
+  testAiProvider: (id: string) =>
+    request<{ ok: boolean; reply: string; provider: string; model: string }>(
+      `/api/org/ai/test${query({ id })}`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
+
+  platformOverview: () => request<PlatformOverview>("/api/platform/overview"),
+  platformOrgs: () => request<{ organizations: OrganizationSummary[] }>("/api/platform/orgs"),
+  createPlatformOrg: (input: { name: string; slug?: string; plan?: string }) =>
+    request<{ organization: OrganizationSummary }>("/api/platform/orgs", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updatePlatformOrg: (input: {
+    id: string;
+    name?: string;
+    slug?: string;
+    status?: string;
+    plan?: string;
+  }) =>
+    request<{ organization: OrganizationSummary }>("/api/platform/orgs", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  platformUsers: () => request<{ users: PlatformUser[] }>("/api/platform/users"),
+  createPlatformUser: (input: {
+    username: string;
+    name: string;
+    email?: string;
+    pin: string;
+    orgId?: string;
+    role?: MemberRole;
+    platformAdmin?: boolean;
+  }) =>
+    request<{ user: PlatformUser }>("/api/platform/users", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updatePlatformUser: (input: {
+    id: string;
+    name?: string;
+    email?: string | null;
+    pin?: string;
+    isActive?: boolean;
+    platformAdmin?: boolean;
+  }) =>
+    request<{ user: PlatformUser }>("/api/platform/users", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  platformAiProviders: (orgId?: string) =>
+    request<AiProvidersResponse>(`/api/platform/ai${query({ orgId })}`),
+  savePlatformAiProvider: (input: AiProviderDraft) =>
+    request<{ provider: AiProviderConfig }>("/api/platform/ai", {
+      method: input.id ? "PATCH" : "POST",
+      body: JSON.stringify(input),
+    }),
+  deletePlatformAiProvider: (id: string, orgId?: string) =>
+    request<{ ok: true }>(`/api/platform/ai${query({ id, orgId })}`, { method: "DELETE" }),
+  testPlatformAiProvider: (id: string, orgId?: string) =>
+    request<{ ok: boolean; reply: string; provider: string; model: string }>(
+      `/api/platform/ai/test${query({ id, orgId })}`,
+      { method: "POST", body: JSON.stringify({}) },
+    ),
 
   dashboard: () => request<DashboardData>("/api/dashboard"),
 

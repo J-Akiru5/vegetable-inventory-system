@@ -1,9 +1,25 @@
 "use client";
 
 import { Button, Input, Label, Select } from "@vis/ui";
-import { CircleAlert, Database, Download, LogOut, RefreshCw, Store } from "lucide-react";
+import {
+  Building2,
+  CircleAlert,
+  Database,
+  Download,
+  Languages,
+  LogOut,
+  Palette,
+  RefreshCw,
+  Sparkles,
+  Store,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
+import { type ThemeChoice, useTheme } from "@/components/providers/theme-provider";
 import { ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
@@ -23,6 +39,9 @@ const CURRENCIES = ["PHP", "USD", "EUR", "GBP", "INR", "IDR", "MYR", "THB", "VND
 export default function SettingsPage() {
   const router = useRouter();
   const sync = useSync();
+  const { session, can } = useAuth();
+  const { t, locale, setLocale, labels, locales } = useI18n();
+  const { theme, setTheme } = useTheme();
   const resource = useResource<SettingsResponse>("/api/settings", () => api.settings());
 
   const [initialized, setInitialized] = useState(false);
@@ -98,7 +117,7 @@ export default function SettingsPage() {
       const payload = {
         exportedAt: new Date().toISOString(),
         app: "Vegetable Inventory",
-        version: "0.1.0",
+        version: "0.2.0",
         catalog,
         movements,
         reports,
@@ -141,9 +160,9 @@ export default function SettingsPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Settings"
-        title="The stall's rules"
-        description="Stored locally on this machine. Currency and expiry rules show up across the ledger."
+        eyebrow={t("settings.eyebrow")}
+        title={t("settings.title")}
+        description={t("settings.description")}
       />
 
       {!sync.online ? (
@@ -167,11 +186,11 @@ export default function SettingsPage() {
       {resource.data ? (
         <div className="mt-6 max-w-2xl space-y-8">
           <form onSubmit={save}>
-            <Section eyebrow="Identity" title="Store">
+            <Section eyebrow={t("settings.identity")} title={t("settings.store")}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="settings-store" hint="Required">
-                    Store name
+                  <Label htmlFor="settings-store" hint={t("common.required")}>
+                    {t("settings.storeName")}
                   </Label>
                   <Input
                     id="settings-store"
@@ -182,7 +201,7 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <Label htmlFor="settings-currency" hint="Display only">
-                    Currency
+                    {t("settings.currency")}
                   </Label>
                   <Select
                     id="settings-currency"
@@ -203,11 +222,15 @@ export default function SettingsPage() {
               </div>
             </Section>
 
-            <Section eyebrow="Stock rules" title="Warnings" className="mt-8">
+            <Section
+              eyebrow={t("settings.stockRules")}
+              title={t("settings.warnings")}
+              className="mt-8"
+            >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="settings-expiry" hint="1–90 days">
-                    Expiry warning window
+                  <Label htmlFor="settings-expiry" hint={t("settings.expiryHint")}>
+                    {t("settings.expiry")}
                   </Label>
                   <Input
                     id="settings-expiry"
@@ -221,8 +244,8 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  <Label htmlFor="settings-lowstock" hint="Optional">
-                    Default low-stock threshold
+                  <Label htmlFor="settings-lowstock" hint={t("common.optional")}>
+                    {t("settings.lowStock")}
                   </Label>
                   <Input
                     id="settings-lowstock"
@@ -254,8 +277,8 @@ export default function SettingsPage() {
               ) : null}
 
               <div className="mt-4 flex items-center gap-2">
-                <Button type="submit" disabled={busy || !sync.online}>
-                  {busy ? "Saving…" : "Save settings"}
+                <Button type="submit" disabled={busy || !sync.online || !can("manage_settings")}>
+                  {busy ? t("common.saving") : t("settings.save")}
                 </Button>
                 <Button
                   type="button"
@@ -275,7 +298,102 @@ export default function SettingsPage() {
             </Section>
           </form>
 
-          <Section eyebrow="Local data" title="Export and cache">
+          <Section
+            eyebrow="Organization"
+            title={session?.org?.name ?? t("nav.platform")}
+            className="mt-8"
+          >
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                  {t("common.role")}
+                </p>
+                <p className="mt-1 text-[13px] font-medium">
+                  {session?.org?.role ? t(`role.${session.org.role}` as never) : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                  {t("superadmin.plan")}
+                </p>
+                <p className="mt-1 text-[13px] font-medium">
+                  {session?.org?.plan ? t(`superadmin.plan.${session.org.plan}` as never) : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                  {t("superadmin.organizations")}
+                </p>
+                <p className="mt-1 text-[13px] font-medium">{session?.memberships.length ?? 0}</p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {can("manage_members") ? (
+                <Link href="/settings/members">
+                  <Button variant="secondary">
+                    <Users size={15} />
+                    {t("settings.openMembers")}
+                  </Button>
+                </Link>
+              ) : null}
+              {can("manage_ai") ? (
+                <Link href="/settings/ai">
+                  <Button variant="secondary">
+                    <Sparkles size={15} />
+                    {t("settings.openAi")}
+                  </Button>
+                </Link>
+              ) : null}
+              {session?.platformAdmin ? (
+                <Link href="/superadmin">
+                  <Button variant="ghost">
+                    <Building2 size={15} />
+                    {t("nav.superadmin")}
+                  </Button>
+                </Link>
+              ) : null}
+            </div>
+            <p className="mt-3 max-w-[62ch] text-[11.5px] leading-relaxed text-ink-soft">
+              {t("settings.membersBody")}
+            </p>
+          </Section>
+
+          <Section eyebrow={t("settings.appearance")} title={t("settings.theme")} className="mt-8">
+            <div className="flex flex-wrap gap-2">
+              {(["light", "dark", "system"] as ThemeChoice[]).map((choice) => (
+                <Button
+                  key={choice}
+                  type="button"
+                  variant={theme === choice ? "primary" : "secondary"}
+                  onClick={() => setTheme(choice)}
+                >
+                  <Palette size={14} />
+                  {t(`theme.${choice}` as "theme.light")}
+                </Button>
+              ))}
+            </div>
+            <div className="mt-5">
+              <p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                <Languages size={12} />
+                {t("settings.language")}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {locales.map((entry) => (
+                  <Button
+                    key={entry}
+                    type="button"
+                    size="sm"
+                    variant={locale === entry ? "primary" : "secondary"}
+                    onClick={() => setLocale(entry)}
+                  >
+                    {labels[entry]}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </Section>
+
+          <Section eyebrow={t("settings.localData")} title={t("settings.exportCache")}>
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -303,12 +421,15 @@ export default function SettingsPage() {
             </div>
           </Section>
 
-          <Section eyebrow="Account" title="Session">
+          <Section eyebrow={t("settings.account")} title={t("settings.session")}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[13px] font-medium">Admin · PIN session</p>
+                <p className="text-[13px] font-medium">
+                  {session?.user.name ?? "Account"} ·{" "}
+                  {session?.org?.role ? t(`role.${session.org.role}` as never) : "Platform"}
+                </p>
                 <p className="mt-0.5 text-[12px] text-ink-soft">
-                  The session lasts seven days on this device. Queued movements survive logout
+                  {t("login.offlineNote")} Queued movements survive logout
                   {sync.pending > 0 ? ` (${sync.pending} waiting)` : ""}.
                 </p>
               </div>
@@ -323,11 +444,11 @@ export default function SettingsPage() {
             </div>
           </Section>
 
-          <Section eyebrow="About" title="Local-first ledger" className="pb-4">
+          <Section eyebrow={t("settings.about")} title={t("settings.localFirst")} className="pb-4">
             <div className="flex items-start gap-3 text-[12.5px] text-ink-soft">
               <Store size={16} className="mt-0.5 shrink-0 text-leaf" />
               <p className="max-w-[62ch] leading-relaxed">
-                Version 0.1.0. Everything runs on this machine: SQLite for the ledger, IndexedDB for
+                Version 0.2.0. Everything runs on this machine: SQLite for the ledger, IndexedDB for
                 the offline cache and outbox. No cloud account, no external sync.
               </p>
             </div>

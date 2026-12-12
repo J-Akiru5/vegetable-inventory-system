@@ -1,5 +1,6 @@
 import { cn, StockBar } from "@vis/ui";
 import Link from "next/link";
+import { useI18n } from "@/components/providers/language-provider";
 import { StatusBadge } from "@/components/ui/badges";
 import { expiryLabel, formatMoney, formatQty } from "@/lib/client/format";
 import type { Product } from "@/lib/client/types";
@@ -24,6 +25,7 @@ function ExpiryCell({ product }: { product: Product }) {
 }
 
 export function ProductRow({ product, currency = "PHP" }: { product: Product; currency?: string }) {
+  const { t, category } = useI18n();
   return (
     <Link
       href={`/inventory/${product.id}`}
@@ -46,7 +48,9 @@ export function ProductRow({ product, currency = "PHP" }: { product: Product; cu
             <div className="num text-[13.5px] font-medium">
               {formatMoney(product.valueCentavos, currency)}
             </div>
-            <div className="text-[10px] uppercase tracking-[0.1em] text-ink-soft">value</div>
+            <div className="text-[10px] uppercase tracking-[0.1em] text-ink-soft">
+              {t("inventory.value")}
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2.5">
@@ -63,7 +67,7 @@ export function ProductRow({ product, currency = "PHP" }: { product: Product; cu
         </div>
         <div className="flex items-center justify-between text-[11.5px]">
           <span className="text-ink-soft">
-            reorder {formatQty(product.reorderPointMilli, product.unit)}
+            {t("inventory.reorderPoint")} {formatQty(product.reorderPointMilli, product.unit)}
           </span>
           <ExpiryCell product={product} />
         </div>
@@ -81,7 +85,7 @@ export function ProductRow({ product, currency = "PHP" }: { product: Product; cu
             {product.lotCount} {product.lotCount === 1 ? "lot" : "lots"}
           </div>
         </div>
-        <div className="text-[12.5px] text-ink-soft">{product.category}</div>
+        <div className="text-[12.5px] text-ink-soft">{category(product.category)}</div>
         <div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="num text-[13px] font-medium">

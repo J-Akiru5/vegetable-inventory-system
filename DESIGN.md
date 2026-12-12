@@ -32,6 +32,29 @@ The interface should feel like a well-kept paper ledger from a good market stall
 
 Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. The accent is celery, not a gradient.
 
+### Dark theme
+
+`data-theme="dark"` swaps the same tokens rather than introducing a second design:
+
+| Token            | Dark value | Use                        |
+| ---------------- | ---------- | -------------------------- |
+| `--ink`          | `#E7EFE8`  | Primary text               |
+| `--ink-soft`     | `#B4C3B7`  | Secondary text             |
+| `--paper`        | `#0F1712`  | App background             |
+| `--paper-raised` | `#16211A`  | Inputs, sheets, rows       |
+| `--line`         | `#2A3A2F`  | Hairlines                  |
+| `--leaf`         | `#8FD694`  | Primary action, active nav |
+| `--leaf-deep`    | `#0A110D`  | Sidebar                    |
+| `--celery`       | `#C7E36B`  | Positive mark              |
+| `--carrot`       | `#F08A5D`  | Low stock                  |
+| `--beet`         | `#E07A9A`  | Waste / expiry             |
+| `--sky`          | `#8FC7BD`  | Informational              |
+| `--muted`        | `#8B9A8F`  | Metadata                   |
+
+Semantic extras: `--on-dark` (cream text on the sidebar in both themes), `--btn-primary-text` (cream in
+light, near-black in dark) and `--btn-primary-hover`. Charts and tooltips use the same CSS variables, so a
+theme switch repaints Recharts without a second chart configuration.
+
 ## Typography
 
 - Display + UI: **Inter** (400/500/600/700), used for page titles, body, labels and navigation.
@@ -51,7 +74,7 @@ Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. 
 ### Mobile (< 1024px)
 
 - No sidebar. A compact top bar with wordmark, sync chip, and account.
-- **Bottom navigation bar**, fixed, 5 items: Home, Stock, Receive, Log, More. Safe-area padding. Active item uses a celery underline/dot and filled icon.
+- **Bottom navigation bar**, fixed, 5 items: Home, Stock, Receive, Assistant, More. Safe-area padding. Active item uses a celery underline/dot and filled icon. Platform-only sessions see Super admin instead of tenant tabs.
 - "Receive" is the visual centre action but still a normal tab, not a floating action button.
 - Forms are full-screen sheets. Primary action is sticky above the bottom nav.
 - Tables become definition rows; never force horizontal scrolling for core data.
@@ -75,6 +98,25 @@ Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. 
 - Sheets: 220ms translate + fade; backdrop 160ms.
 - Respect `prefers-reduced-motion`: skip transforms and counters, keep state changes instant.
 - Animate transforms/opacity only. Never animate width/height/top/left in a list.
+
+## Theme and language controls
+
+- Theme: light, dark, system. A compact icon button in the header/sidebar toggles light/dark; Settings shows all
+  three. The choice is stored in `vis_theme` and resolved before paint by a small inline script.
+- Language: English, Tagalog, Hiligaynon. A compact select lives in the sidebar, the login header and Settings.
+  The choice is stored in `vis_locale` and sets `<html lang>` (`fil` for Tagalog).
+- Translation is an overlay: a missing Tagalog or Hiligaynon key falls back to English, never to a key name.
+- User-entered product names, SKUs and notes are data and are never translated. Known seed categories are mapped to
+  translated labels for display; unknown categories render exactly as entered.
+- Numbers stay integer math. Money uses the store currency symbol; dates and relative time use the selected
+  language. Unit labels use piraso/bigkis (Tagalog) and piraso/bugkos (Hiligaynon) where appropriate.
+
+## Charts
+
+- Recharts uses CSS variables: received `--leaf`, issued `--ink-soft`, waste `--beet`, adjust `--carrot`,
+  return `--sky`; grids use `--line`, ticks `--muted`, tooltips `--paper-raised`.
+- Never hardcode a hex in a chart; that is how dark mode breaks. The movement chart and reports trend must be
+  checked in both themes.
 
 ## Voice
 

@@ -3,6 +3,8 @@
 import { Badge, Button, EmptyState, Input, Label } from "@vis/ui";
 import { CircleAlert, Plus, Truck, X } from "lucide-react";
 import { useState } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
@@ -13,6 +15,8 @@ import { useResource } from "@/lib/client/use-resource";
 import { useSync } from "@/lib/offline/sync";
 
 export default function SuppliersPage() {
+  const { t } = useI18n();
+  const { can } = useAuth();
   const sync = useSync();
   const resource = useResource<SuppliersResponse>("/api/suppliers", () => api.suppliers());
 
@@ -66,22 +70,24 @@ export default function SuppliersPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Stall"
-        title="Suppliers"
-        description="Who the crates come from, and which lots belong to them."
+        eyebrow={t("suppliers.eyebrow")}
+        title={t("suppliers.title")}
+        description={t("suppliers.description")}
         actions={
-          <Button
-            variant={formOpen ? "secondary" : "primary"}
-            onClick={() => {
-              setFormOpen((open) => !open);
-              setError("");
-              setSaved("");
-            }}
-            disabled={!sync.online && !formOpen}
-          >
-            {formOpen ? <X size={15} /> : <Plus size={15} strokeWidth={2} />}
-            {formOpen ? "Close" : "Add supplier"}
-          </Button>
+          can("manage_suppliers") ? (
+            <Button
+              variant={formOpen ? "secondary" : "primary"}
+              onClick={() => {
+                setFormOpen((open) => !open);
+                setError("");
+                setSaved("");
+              }}
+              disabled={!sync.online && !formOpen}
+            >
+              {formOpen ? <X size={15} /> : <Plus size={15} strokeWidth={2} />}
+              {formOpen ? t("common.close") : t("suppliers.add")}
+            </Button>
+          ) : null
         }
       />
 
@@ -91,13 +97,13 @@ export default function SuppliersPage() {
         </p>
       ) : null}
 
-      {formOpen ? (
+      {formOpen && can("manage_suppliers") ? (
         <form onSubmit={submit} className="mt-5 border border-line bg-raised px-4 py-4">
-          <h2 className="font-display text-lg tracking-[-0.01em]">New supplier</h2>
+          <h2 className="font-display text-lg tracking-[-0.01em]">{t("suppliers.new")}</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="supplier-name" hint="Required">
-                Name
+              <Label htmlFor="supplier-name" hint={t("common.required")}>
+                {t("suppliers.name")}
               </Label>
               <Input
                 id="supplier-name"
@@ -108,8 +114,8 @@ export default function SuppliersPage() {
               />
             </div>
             <div>
-              <Label htmlFor="supplier-contact" hint="Optional">
-                Contact person
+              <Label htmlFor="supplier-contact" hint={t("common.optional")}>
+                {t("suppliers.contactPerson")}
               </Label>
               <Input
                 id="supplier-contact"
@@ -119,8 +125,8 @@ export default function SuppliersPage() {
               />
             </div>
             <div>
-              <Label htmlFor="supplier-phone" hint="Optional">
-                Phone
+              <Label htmlFor="supplier-phone" hint={t("common.optional")}>
+                {t("suppliers.phone")}
               </Label>
               <Input
                 id="supplier-phone"
@@ -132,8 +138,8 @@ export default function SuppliersPage() {
               />
             </div>
             <div>
-              <Label htmlFor="supplier-notes" hint="Optional">
-                Notes
+              <Label htmlFor="supplier-notes" hint={t("common.optional")}>
+                {t("suppliers.notes")}
               </Label>
               <Input
                 id="supplier-notes"
@@ -172,7 +178,7 @@ export default function SuppliersPage() {
               }}
               disabled={busy}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         </form>
@@ -181,7 +187,7 @@ export default function SuppliersPage() {
       {resource.error && suppliers.length === 0 ? (
         <div className="mt-5">
           <ErrorPanel
-            title="Suppliers did not load"
+            title={t("suppliers.didNotLoad")}
             message={resource.error}
             onRetry={resource.refresh}
           />
@@ -196,13 +202,15 @@ export default function SuppliersPage() {
         <div className="mt-5">
           <EmptyState
             icon={Truck}
-            title="No suppliers yet"
-            description="Add the farms and market stalls that deliver. Lots can then be traced back to them."
+            title={t("suppliers.empty")}
+            description={t("suppliers.emptyBody")}
             action={
-              <Button onClick={() => setFormOpen(true)} disabled={!sync.online}>
-                <Plus size={15} />
-                Add supplier
-              </Button>
+              can("manage_suppliers") ? (
+                <Button onClick={() => setFormOpen(true)} disabled={!sync.online}>
+                  <Plus size={15} />
+                  {t("suppliers.add")}
+                </Button>
+              ) : undefined
             }
           />
         </div>
@@ -210,12 +218,12 @@ export default function SuppliersPage() {
 
       {suppliers.length > 0 ? (
         <Section
-          eyebrow={fromCatalog ? "Cached" : undefined}
-          title="All suppliers"
+          eyebrow={fromCatalog ? t("common.cached") : undefined}
+          title={t("suppliers.all")}
           className="mt-6"
           action={
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-              {suppliers.length} on file
+              {suppliers.length}
             </span>
           }
         >
@@ -232,12 +240,12 @@ export default function SuppliersPage() {
                         </Badge>
                       ) : null}
                       <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">
-                        since {formatDate(supplier.createdAt)}
+                        {t("common.since")} {formatDate(supplier.createdAt)}
                       </span>
                     </div>
                   </div>
                   <div className="mt-0.5 text-[12.5px] text-ink-soft">
-                    {supplier.contactName ?? "No contact"}
+                    {supplier.contactName ?? t("suppliers.noContact")}
                     {supplier.phone ? <span className="num"> · {supplier.phone}</span> : null}
                   </div>
                   {supplier.notes ? (
@@ -258,7 +266,7 @@ export default function SuppliersPage() {
       {suppliers.length > 0 && resource.error ? (
         <div className="mt-5">
           <EmptyPanel
-            title="Could not refresh suppliers"
+            title={t("suppliers.didNotLoad")}
             description={resource.error}
             action={
               <Button variant="secondary" size="sm" onClick={resource.refresh}>

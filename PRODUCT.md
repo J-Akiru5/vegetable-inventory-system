@@ -33,9 +33,26 @@ The owner and two staff of a wet-market vegetable stall. They work standing up, 
 
 Dashboard, inventory list and product detail, receive stock, issue stock, waste/adjust, movements ledger, suppliers, reports, settings, PIN login, offline cache and queued writes, installable PWA.
 
-## Non-goals for v0.1.0
+## Scope for v0.2.0
 
-Multi-store, multi-tenant, purchasing approvals, barcode hardware, accounting integration, customer loyalty, delivery, card payments, cloud sync, mobile native apps.
+Light/dark/system themes; English, Tagalog and Hiligaynon; multiple organizations with an organization switcher;
+owner/admin/manager/staff/viewer roles with permission guards; member management; a super-admin console for
+organizations, users and platform AI; an AI assistant grounded in the active organization's ledger with encrypted,
+UI-configurable provider keys; and an in-place migration from v0.1.0 data.
+
+## Non-goals for v0.2.0
+
+Public signup, billing, email delivery, password reset, SSO, production cloud deployment, customer loyalty,
+delivery, card payments, native mobile apps, and write actions performed by the AI assistant. The assistant is
+read-only and answers from the ledger; it never records a movement.
+
+## Personas added in v0.2.0
+
+- **Owner:** runs one or more stalls, manages members, providers and settings.
+- **Manager:** runs day-to-day stock and suppliers without member or AI administration.
+- **Staff:** records movements and uses the assistant read-only.
+- **Viewer:** reads dashboards, stock and reports without changing anything.
+- **Platform steward:** a separate super-admin who manages organizations and platform-level AI, never a tenant role.
 
 ## Success signals
 

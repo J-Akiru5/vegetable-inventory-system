@@ -1,7 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import {
+  bool,
+  getDb,
+  int,
+  milliValueCentavos,
+  nowIso,
+  optionalInteger,
+  requireInteger,
+  stableStringify,
+  text,
+  transaction,
+  trimmed,
+  validIso,
+} from "./core";
 import {
   AppError,
   type Catalog,
@@ -22,141 +33,16 @@ import {
   type Unit,
 } from "./types";
 
+export * from "./ai";
+export * from "./core";
+export * from "./tenant";
 export * from "./types";
 
 const UNITS: Unit[] = ["kg", "g", "piece", "crate", "bunch"];
 const MOVEMENT_TYPES: Movement["type"][] = ["receive", "issue", "waste", "adjust", "return"];
 
-function findRoot(start = process.cwd()): string {
-  let dir = start;
-  for (;;) {
-    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
-    const parent = dirname(dir);
-    if (parent === dir) return start;
-    dir = parent;
-  }
-}
-
-function dbPath(): string {
-  const configured = process.env.DATABASE_PATH;
-  if (configured && configured.trim().length > 0) {
-    // Relative paths are written for the repository root in .env.example, even
-    // when a script is launched from packages/db by pnpm.
-    return resolve(findRoot(), configured);
-  }
-  return join(findRoot(), "data", "vegetable.db");
-}
-
-let database: DatabaseSync | null = null;
-
-export function getDb(): DatabaseSync {
-  if (database) return database;
-  const path = dbPath();
-  mkdirSync(dirname(path), { recursive: true });
-  database = new DatabaseSync(path);
-  database.exec("PRAGMA journal_mode = WAL;");
-  database.exec("PRAGMA foreign_keys = ON;");
-  database.exec("PRAGMA busy_timeout = 5000;");
-  return database;
-}
-
-export function closeDatabase(): void {
-  if (database) {
-    database.close();
-    database = null;
-  }
-}
-
-export function migrate(): void {
-  const db = getDb();
-  const source = new URL("./schema.sql", import.meta.url);
-  // Bundlers can move index.ts without copying schema.sql; fall back to the
-  // workspace source path before giving up.
-  const path = existsSync(source)
-    ? source
-    : join(findRoot(), "packages", "db", "src", "schema.sql");
-  db.exec(readFileSync(path, "utf8"));
-}
-
-export function resetDatabase(): void {
-  closeDatabase();
-  const path = dbPath();
-  for (const suffix of ["", "-wal", "-shm"]) {
-    rmSync(`${path}${suffix}`, { force: true });
-  }
-  migrate();
-}
-
-function transaction<T>(fn: () => T): T {
-  const db = getDb();
-  db.exec("BEGIN IMMEDIATE;");
-  try {
-    const result = fn();
-    db.exec("COMMIT;");
-    return result;
-  } catch (error) {
-    db.exec("ROLLBACK;");
-    throw error;
-  }
-}
-
-function nowIso(): string {
-  return new Date().toISOString();
-}
-
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-    a.localeCompare(b),
-  );
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
-}
-
 function hashRequest(value: unknown): string {
   return createHash("sha256").update(stableStringify(value)).digest("hex");
-}
-
-function int(value: unknown): number {
-  if (typeof value === "number") return Number.isFinite(value) ? Math.trunc(value) : 0;
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
-}
-
-function requireInteger(value: unknown, field: string, min = 0): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < min) {
-    throw new AppError("invalid_input", `${field} must be a whole number >= ${min}`);
-  }
-  return value;
-}
-
-function optionalInteger(value: unknown, field: string, fallback: number, min = 0): number {
-  if (value === undefined || value === null) return fallback;
-  return requireInteger(value, field, min);
-}
-
-function validIso(value: unknown, field: string): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string" || value.length === 0 || Number.isNaN(Date.parse(value))) {
-    throw new AppError("invalid_input", `${field} must be an ISO-8601 timestamp`);
-  }
-  return value;
-}
-
-function bool(value: unknown): boolean {
-  return int(value) === 1;
-}
-
-function text(value: unknown): string | null {
-  return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function trimmed(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function milliValueCentavos(quantityMilli: number, unitCostCentavos: number): number {
-  return Math.trunc((quantityMilli * unitCostCentavos + 500) / 1000);
 }
 
 function mapProduct(row: Record<string, unknown>): Product {
@@ -230,17 +116,17 @@ function mapMovement(row: Record<string, unknown>): Movement {
   };
 }
 
-function getProductSummary(id: string): Product {
-  const row = getDb().prepare("SELECT * FROM v_product_stock WHERE id = ?").get(id) as
-    | Record<string, unknown>
-    | undefined;
+function getProductSummary(orgId: string, id: string): Product {
+  const row = getDb()
+    .prepare("SELECT * FROM v_product_stock WHERE id = ? AND org_id = ?")
+    .get(id, orgId) as Record<string, unknown> | undefined;
   if (!row) throw new AppError("not_found", "Product not found", 404);
   return mapProduct(row);
 }
 
-export function listProducts(filter: ProductFilter = {}): Product[] {
-  const clauses: string[] = ["is_active = 1"];
-  const params: Array<string | number> = [];
+export function listProducts(orgId: string, filter: ProductFilter = {}): Product[] {
+  const clauses: string[] = ["org_id = ?", "is_active = 1"];
+  const params: Array<string | number> = [orgId];
   if (filter.q?.trim()) {
     clauses.push(
       "(lower(name) LIKE lower(?) ESCAPE '\\' OR lower(sku) LIKE lower(?) ESCAPE '\\' OR lower(coalesce(barcode, '')) LIKE lower(?) ESCAPE '\\')",
@@ -265,32 +151,36 @@ export function listProducts(filter: ProductFilter = {}): Product[] {
   return rows.map(mapProduct);
 }
 
-export function getProduct(id: string): {
+export function getProduct(
+  orgId: string,
+  id: string,
+): {
   product: Product;
   lots: Lot[];
   movements: Movement[];
 } {
-  const product = getProductSummary(id);
+  const product = getProductSummary(orgId, id);
   const lots = getDb()
     .prepare(
       `SELECT v.*, s.name AS supplier_name
        FROM v_lot_stock v
-       LEFT JOIN suppliers s ON s.id = v.supplier_id
-       WHERE v.product_id = ?
+       LEFT JOIN suppliers s ON s.id = v.supplier_id AND s.org_id = v.org_id
+       WHERE v.org_id = ? AND v.product_id = ?
        ORDER BY (v.expires_at IS NULL), v.expires_at, v.received_at, v.lot_code`,
     )
-    .all(id) as Record<string, unknown>[];
+    .all(orgId, id) as Record<string, unknown>[];
   const movements = getDb()
     .prepare(
       `SELECT m.*, p.name AS product_name
-       FROM movements m JOIN products p ON p.id = m.product_id
-       WHERE m.product_id = ? ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT 100`,
+       FROM movements m JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       WHERE m.org_id = ? AND m.product_id = ?
+       ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT 100`,
     )
-    .all(id) as Record<string, unknown>[];
+    .all(orgId, id) as Record<string, unknown>[];
   return { product, lots: lots.map(mapLot), movements: movements.map(mapMovement) };
 }
 
-export function createProduct(input: ProductInput): Product {
+export function createProduct(orgId: string, input: ProductInput): Product {
   if (!UNITS.includes(input.unit)) throw new AppError("invalid_input", "Invalid unit");
   const sku = input.sku?.trim();
   const name = input.name?.trim();
@@ -298,7 +188,7 @@ export function createProduct(input: ProductInput): Product {
   if (!sku || !name || !category) {
     throw new AppError("invalid_input", "SKU, name and category are required");
   }
-  const defaultReorder = int(getSettings().lowStockDefaultMilli ?? 0);
+  const defaultReorder = int(getSettings(orgId).lowStockDefaultMilli ?? 0);
   const reorderPointMilli = optionalInteger(
     input.reorderPointMilli,
     "reorderPointMilli",
@@ -313,11 +203,12 @@ export function createProduct(input: ProductInput): Product {
     getDb()
       .prepare(
         `INSERT INTO products
-         (id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+         (id, org_id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       )
       .run(
         id,
+        orgId,
         sku,
         barcode,
         name,
@@ -333,16 +224,16 @@ export function createProduct(input: ProductInput): Product {
     if (String(error).includes("products.barcode")) {
       throw new AppError("conflict", "Barcode already exists", 409);
     }
-    if (String(error).includes("UNIQUE")) {
+    if (String(error).includes("products.sku") || String(error).includes("UNIQUE")) {
       throw new AppError("conflict", "SKU already exists", 409);
     }
     throw error;
   }
-  return getProductSummary(id);
+  return getProductSummary(orgId, id);
 }
 
-export function updateProduct(id: string, patch: ProductPatch): Product {
-  getProductSummary(id);
+export function updateProduct(orgId: string, id: string, patch: ProductPatch): Product {
+  getProductSummary(orgId, id);
   const fields: string[] = [];
   const values: Array<string | number | null> = [];
   const add = (column: string, value: string | number | null) => {
@@ -386,58 +277,59 @@ export function updateProduct(id: string, patch: ProductPatch): Product {
     }
     add("is_active", patch.isActive ? 1 : 0);
   }
-  if (fields.length === 0) return getProductSummary(id);
+  if (fields.length === 0) return getProductSummary(orgId, id);
   add("updated_at", nowIso());
-  values.push(id);
+  values.push(id, orgId);
   try {
     getDb()
-      .prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`)
+      .prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ? AND org_id = ?`)
       .run(...values);
   } catch (error) {
     if (String(error).includes("products.barcode")) {
       throw new AppError("conflict", "Barcode already exists", 409);
     }
-    if (String(error).includes("UNIQUE")) {
+    if (String(error).includes("products.sku") || String(error).includes("UNIQUE")) {
       throw new AppError("conflict", "SKU already exists", 409);
     }
     throw error;
   }
-  return getProductSummary(id);
+  return getProductSummary(orgId, id);
 }
 
-export function listSuppliers(): Supplier[] {
+export function listSuppliers(orgId: string): Supplier[] {
   const rows = getDb()
     .prepare(
       `SELECT s.*, COUNT(l.id) AS lot_count
-       FROM suppliers s LEFT JOIN lots l ON l.supplier_id = s.id
-       WHERE s.is_active = 1
+       FROM suppliers s
+       LEFT JOIN lots l ON l.supplier_id = s.id AND l.org_id = s.org_id
+       WHERE s.org_id = ? AND s.is_active = 1
        GROUP BY s.id ORDER BY s.name COLLATE NOCASE`,
     )
-    .all() as Record<string, unknown>[];
+    .all(orgId) as Record<string, unknown>[];
   return rows.map(mapSupplier);
 }
 
-export function createSupplier(input: SupplierInput): Supplier {
+export function createSupplier(orgId: string, input: SupplierInput): Supplier {
   const name = input.name?.trim();
   if (!name) throw new AppError("invalid_input", "Supplier name is required");
   const id = randomUUID();
   getDb()
     .prepare(
-      `INSERT INTO suppliers (id, name, contact_name, phone, notes, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+      `INSERT INTO suppliers (id, org_id, name, contact_name, phone, notes, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
     )
     .run(
       id,
+      orgId,
       name,
       input.contactName?.trim() || null,
       input.phone?.trim() || null,
       input.notes?.trim() || null,
       nowIso(),
     );
-  const row = getDb().prepare("SELECT * FROM suppliers WHERE id = ?").get(id) as Record<
-    string,
-    unknown
-  >;
+  const row = getDb()
+    .prepare("SELECT * FROM suppliers WHERE id = ? AND org_id = ?")
+    .get(id, orgId) as Record<string, unknown>;
   return mapSupplier(row);
 }
 
@@ -453,9 +345,9 @@ function filterDate(value: string, endOfDay: boolean): string {
   return new Date(parsed).toISOString();
 }
 
-export function listMovements(filter: MovementFilter = {}): Movement[] {
-  const clauses: string[] = ["1 = 1"];
-  const params: Array<string | number> = [];
+export function listMovements(orgId: string, filter: MovementFilter = {}): Movement[] {
+  const clauses: string[] = ["m.org_id = ?"];
+  const params: Array<string | number> = [orgId];
   if (filter.type) {
     clauses.push("m.type = ?");
     params.push(filter.type);
@@ -477,7 +369,7 @@ export function listMovements(filter: MovementFilter = {}): Movement[] {
   const rows = getDb()
     .prepare(
       `SELECT m.*, p.name AS product_name
-       FROM movements m JOIN products p ON p.id = m.product_id
+       FROM movements m JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
        WHERE ${clauses.join(" AND ")}
        ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT ?`,
     )
@@ -485,26 +377,33 @@ export function listMovements(filter: MovementFilter = {}): Movement[] {
   return rows.map(mapMovement);
 }
 
-function getMovementRow(id: string): Movement {
+function getMovementRow(orgId: string, id: string): Movement {
   const row = getDb()
     .prepare(
       `SELECT m.*, p.name AS product_name
-       FROM movements m JOIN products p ON p.id = m.product_id WHERE m.id = ?`,
+       FROM movements m JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       WHERE m.id = ? AND m.org_id = ?`,
     )
-    .get(id) as Record<string, unknown> | undefined;
+    .get(id, orgId) as Record<string, unknown> | undefined;
   if (!row) throw new AppError("not_found", "Movement not found", 404);
   return mapMovement(row);
 }
 
-function lotStock(lotId: string): number {
+function lotStock(orgId: string, lotId: string): number {
   const row = getDb()
-    .prepare("SELECT COALESCE(SUM(quantity_milli), 0) AS stock FROM movements WHERE lot_id = ?")
-    .get(lotId) as { stock: number };
+    .prepare(
+      "SELECT COALESCE(SUM(quantity_milli), 0) AS stock FROM movements WHERE org_id = ? AND lot_id = ?",
+    )
+    .get(orgId, lotId) as { stock: number };
   return int(row.stock);
 }
 
-function findLotForProduct(lotId: string, productId: string): Record<string, unknown> {
-  const lot = getDb().prepare("SELECT * FROM lots WHERE id = ?").get(lotId) as
+function findLotForProduct(
+  orgId: string,
+  lotId: string,
+  productId: string,
+): Record<string, unknown> {
+  const lot = getDb().prepare("SELECT * FROM lots WHERE id = ? AND org_id = ?").get(lotId, orgId) as
     | Record<string, unknown>
     | undefined;
   if (!lot) throw new AppError("not_found", "Lot not found", 404);
@@ -514,12 +413,12 @@ function findLotForProduct(lotId: string, productId: string): Record<string, unk
   return lot;
 }
 
-function assertSupplier(supplierId: string | undefined | null): string | null {
+function assertSupplier(orgId: string, supplierId: string | undefined | null): string | null {
   const id = trimmed(supplierId);
   if (!id) return null;
-  const row = getDb().prepare("SELECT id FROM suppliers WHERE id = ?").get(id) as
-    | { id: string }
-    | undefined;
+  const row = getDb()
+    .prepare("SELECT id FROM suppliers WHERE id = ? AND org_id = ? AND is_active = 1")
+    .get(id, orgId) as { id: string } | undefined;
   if (!row) throw new AppError("invalid_input", "Supplier not found");
   return id;
 }
@@ -529,15 +428,15 @@ interface FefoLot {
   unitCostCentavos: number;
 }
 
-function fefoLot(productId: string, requiredMilli: number): FefoLot {
+function fefoLot(orgId: string, productId: string, requiredMilli: number): FefoLot {
   const lots = getDb()
     .prepare(
       `SELECT v.lot_id, v.stock_milli, v.unit_cost_centavos
        FROM v_lot_stock v
-       WHERE v.product_id = ? AND v.stock_milli > 0
+       WHERE v.org_id = ? AND v.product_id = ? AND v.stock_milli > 0
        ORDER BY (v.expires_at IS NULL), v.expires_at, v.received_at, v.lot_id`,
     )
-    .all(productId) as Array<{
+    .all(orgId, productId) as Array<{
     lot_id: string;
     stock_milli: number;
     unit_cost_centavos: number;
@@ -628,7 +527,10 @@ function validateMovementInput(input: MovementInput): void {
   validIso(input.lot?.expiresAt, "expiresAt");
 }
 
-export function createMovement(input: MovementInput): { movement: Movement; duplicate?: boolean } {
+export function createMovement(
+  orgId: string,
+  input: MovementInput,
+): { movement: Movement; duplicate?: boolean } {
   const idempotencyKey = trimmed(input.idempotencyKey);
   if (!idempotencyKey) {
     throw new AppError("invalid_input", "idempotencyKey is required");
@@ -638,8 +540,10 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
 
   return transaction(() => {
     const existing = db
-      .prepare("SELECT request_hash, response_json FROM idempotency_keys WHERE key = ?")
-      .get(idempotencyKey) as { request_hash: string; response_json: string } | undefined;
+      .prepare(
+        "SELECT request_hash, response_json FROM idempotency_keys WHERE org_id = ? AND key = ?",
+      )
+      .get(orgId, idempotencyKey) as { request_hash: string; response_json: string } | undefined;
     if (existing) {
       if (existing.request_hash !== requestHash) {
         throw new AppError(
@@ -652,19 +556,16 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
       return { movement, duplicate: true };
     }
 
-    // A key that is not known yet must identify a valid movement.
     validateMovementInput(input);
     const productId = trimmed(input.productId);
     const productRow = db
-      .prepare("SELECT * FROM products WHERE id = ? AND is_active = 1")
-      .get(productId) as Record<string, unknown> | undefined;
+      .prepare("SELECT * FROM products WHERE id = ? AND org_id = ? AND is_active = 1")
+      .get(productId, orgId) as Record<string, unknown> | undefined;
     if (!productRow) throw new AppError("not_found", "Product not found", 404);
 
     const at = input.occurredAt ? new Date(input.occurredAt).toISOString() : nowIso();
     let lotId = trimmed(input.lotId) || undefined;
     let lotRow: Record<string, unknown> | undefined;
-    // Cost is authoritative only for inbound stock. Issue/waste/return use the
-    // lot's recorded cost so a client cannot rewrite historical valuation.
     const costAllowed =
       input.type === "receive" || (input.type === "adjust" && input.direction === "in");
     let unitCost: number | undefined =
@@ -674,29 +575,29 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
 
     if (input.type === "receive" || input.type === "return") {
       if (lotId) {
-        lotRow = findLotForProduct(lotId, productId);
+        lotRow = findLotForProduct(orgId, lotId, productId);
       } else {
         const lotCode = trimmed(input.lot?.lotCode);
         if (!lotCode) {
           throw new AppError("invalid_input", "A lot is required to receive stock");
         }
         const existingLot = db
-          .prepare("SELECT * FROM lots WHERE product_id = ? AND lot_code = ?")
-          .get(productId, lotCode) as Record<string, unknown> | undefined;
+          .prepare("SELECT * FROM lots WHERE org_id = ? AND product_id = ? AND lot_code = ?")
+          .get(orgId, productId, lotCode) as Record<string, unknown> | undefined;
         if (existingLot) {
           lotRow = existingLot;
           lotId = String(existingLot.id);
         } else {
-          const supplierId = assertSupplier(input.lot?.supplierId);
+          const supplierId = assertSupplier(orgId, input.lot?.supplierId);
           const cost = unitCost ?? Math.max(0, int(productRow.default_cost_centavos));
           const expiresAt = input.lot?.expiresAt
             ? new Date(input.lot.expiresAt).toISOString()
             : null;
           lotId = randomUUID();
           db.prepare(
-            `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(lotId, productId, supplierId, lotCode, at, expiresAt, cost, nowIso());
+            `INSERT INTO lots (id, org_id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(lotId, orgId, productId, supplierId, lotCode, at, expiresAt, cost, nowIso());
           lotRow = { id: lotId, unit_cost_centavos: cost };
           unitCost = cost;
         }
@@ -705,17 +606,25 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
       const cost = unitCost ?? Math.max(0, int(productRow.default_cost_centavos));
       lotId = randomUUID();
       db.prepare(
-        `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
-         VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)`,
-      ).run(lotId, productId, `ADJ-${at.slice(0, 10)}-${lotId.slice(0, 6)}`, at, cost, nowIso());
+        `INSERT INTO lots (id, org_id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
+         VALUES (?, ?, ?, NULL, ?, ?, NULL, ?, ?)`,
+      ).run(
+        lotId,
+        orgId,
+        productId,
+        `ADJ-${at.slice(0, 10)}-${lotId.slice(0, 6)}`,
+        at,
+        cost,
+        nowIso(),
+      );
       lotRow = { id: lotId, unit_cost_centavos: cost };
       unitCost = cost;
     } else if (!lotId) {
-      const fefo = fefoLot(productId, input.quantityMilli);
+      const fefo = fefoLot(orgId, productId, input.quantityMilli);
       lotId = fefo.id;
       lotRow = { id: fefo.id, unit_cost_centavos: fefo.unitCostCentavos };
     } else {
-      lotRow = findLotForProduct(lotId, productId);
+      lotRow = findLotForProduct(orgId, lotId, productId);
     }
 
     if (unitCost === undefined && lotRow) {
@@ -738,7 +647,7 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
           availableMilli: 0,
         });
       }
-      const available = lotStock(lotId);
+      const available = lotStock(orgId, lotId);
       if (available + signed < 0) {
         throw new AppError("insufficient_stock", "Not enough stock in this lot", 409, {
           availableMilli: available,
@@ -749,10 +658,11 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
     const id = randomUUID();
     db.prepare(
       `INSERT INTO movements
-       (id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
+      orgId,
       lotId ?? null,
       productId,
       input.type,
@@ -766,20 +676,24 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
       idempotencyKey,
       nowIso(),
     );
-    db.prepare("UPDATE products SET updated_at = ? WHERE id = ?").run(nowIso(), productId);
+    db.prepare("UPDATE products SET updated_at = ? WHERE id = ? AND org_id = ?").run(
+      nowIso(),
+      productId,
+      orgId,
+    );
 
-    const movement = getMovementRow(id);
+    const movement = getMovementRow(orgId, id);
     db.prepare(
-      "INSERT INTO idempotency_keys (key, request_hash, response_json, created_at) VALUES (?, ?, ?, ?)",
-    ).run(idempotencyKey, requestHash, JSON.stringify(movement), nowIso());
+      "INSERT INTO idempotency_keys (org_id, key, request_hash, response_json, created_at) VALUES (?, ?, ?, ?, ?)",
+    ).run(orgId, idempotencyKey, requestHash, JSON.stringify(movement), nowIso());
     return { movement };
   });
 }
 
-export function syncMovements(inputs: MovementInput[]): SyncResult[] {
+export function syncMovements(orgId: string, inputs: MovementInput[]): SyncResult[] {
   return inputs.map((input) => {
     try {
-      const result = createMovement(input);
+      const result = createMovement(orgId, input);
       return {
         idempotencyKey: input.idempotencyKey,
         status: result.duplicate ? "duplicate" : "synced",
@@ -807,46 +721,46 @@ export function syncMovements(inputs: MovementInput[]): SyncResult[] {
   });
 }
 
-export function getDashboard(): Dashboard {
+export function getDashboard(orgId: string): Dashboard {
   const db = getDb();
-  const warningDays = Math.max(0, int(getSettings().expiryWarningDays ?? "3"));
-  const products = listProducts({ status: "all" });
+  const warningDays = Math.max(0, int(getSettings(orgId).expiryWarningDays ?? "3"));
+  const products = listProducts(orgId, { status: "all" });
   const lowStock = products.filter((p) => p.status !== "ok").slice(0, 8);
   const now = new Date();
   const warning = new Date(now.getTime() + warningDays * 86_400_000).toISOString();
   const expiringRows = db
     .prepare(
       `SELECT v.*, s.name AS supplier_name
-       FROM v_lot_stock v LEFT JOIN suppliers s ON s.id = v.supplier_id
-       WHERE v.stock_milli > 0 AND v.expires_at IS NOT NULL AND v.expires_at <= ?
+       FROM v_lot_stock v LEFT JOIN suppliers s ON s.id = v.supplier_id AND s.org_id = v.org_id
+       WHERE v.org_id = ? AND v.stock_milli > 0 AND v.expires_at IS NOT NULL AND v.expires_at <= ?
        ORDER BY v.expires_at LIMIT 8`,
     )
-    .all(warning) as Record<string, unknown>[];
+    .all(orgId, warning) as Record<string, unknown>[];
   const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
   const waste = db
     .prepare(
       `SELECT CAST((COALESCE(SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0)), 0) + 500) / 1000 AS INTEGER) AS value
        FROM movements m
-       LEFT JOIN lots l ON l.id = m.lot_id
-       LEFT JOIN products p ON p.id = m.product_id
-       WHERE m.type = 'waste' AND m.occurred_at >= ?`,
+       LEFT JOIN lots l ON l.id = m.lot_id AND l.org_id = m.org_id
+       LEFT JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       WHERE m.org_id = ? AND m.type = 'waste' AND m.occurred_at >= ?`,
     )
-    .get(since) as { value: number };
+    .get(orgId, since) as { value: number };
   const count = db
-    .prepare("SELECT COUNT(*) AS n FROM movements WHERE occurred_at >= ?")
-    .get(since) as { n: number };
+    .prepare("SELECT COUNT(*) AS n FROM movements WHERE org_id = ? AND occurred_at >= ?")
+    .get(orgId, since) as { n: number };
   const expiringTotal = db
     .prepare(
       `SELECT COUNT(*) AS n FROM v_lot_stock
-       WHERE stock_milli > 0 AND expires_at IS NOT NULL AND expires_at <= ?`,
+       WHERE org_id = ? AND stock_milli > 0 AND expires_at IS NOT NULL AND expires_at <= ?`,
     )
-    .get(warning) as { n: number };
+    .get(orgId, warning) as { n: number };
   const breakdown = db
     .prepare(
       `SELECT category, SUM(value_centavos) AS value FROM v_product_stock
-       WHERE is_active = 1 GROUP BY category ORDER BY value DESC`,
+       WHERE org_id = ? AND is_active = 1 GROUP BY category ORDER BY value DESC`,
     )
-    .all() as Array<{ category: string; value: number }>;
+    .all(orgId) as Array<{ category: string; value: number }>;
 
   return {
     kpis: {
@@ -858,7 +772,7 @@ export function getDashboard(): Dashboard {
     },
     lowStock,
     expiring: expiringRows.map(mapLot),
-    recentMovements: listMovements({ limit: 8 }),
+    recentMovements: listMovements(orgId, { limit: 8 }),
     categoryBreakdown: breakdown.map((row) => ({
       category: row.category,
       valueCentavos: int(row.value),
@@ -867,7 +781,7 @@ export function getDashboard(): Dashboard {
   };
 }
 
-export function getReports(days = 7): Report {
+export function getReports(orgId: string, days = 7): Report {
   const db = getDb();
   const windowDays = Math.min(90, Math.max(1, int(days)));
   const since = new Date(Date.now() - windowDays * 86_400_000).toISOString();
@@ -877,28 +791,28 @@ export function getReports(days = 7): Report {
               SUM(ABS(m.quantity_milli)) AS quantity_milli,
               CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
        FROM movements m
-       LEFT JOIN lots l ON l.id = m.lot_id
-       LEFT JOIN products p ON p.id = m.product_id
-       WHERE m.type = 'waste' AND m.occurred_at >= ?
+       LEFT JOIN lots l ON l.id = m.lot_id AND l.org_id = m.org_id
+       LEFT JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       WHERE m.org_id = ? AND m.type = 'waste' AND m.occurred_at >= ?
        GROUP BY COALESCE(m.reason, 'unspecified') ORDER BY value_centavos DESC`,
     )
-    .all(since) as Array<{ reason: string; quantity_milli: number; value_centavos: number }>;
+    .all(orgId, since) as Array<{ reason: string; quantity_milli: number; value_centavos: number }>;
   const valueByCategory = db
     .prepare(
       `SELECT category, SUM(value_centavos) AS value_centavos FROM v_product_stock
-       WHERE is_active = 1 GROUP BY category ORDER BY value_centavos DESC`,
+       WHERE org_id = ? AND is_active = 1 GROUP BY category ORDER BY value_centavos DESC`,
     )
-    .all() as Array<{ category: string; value_centavos: number }>;
+    .all(orgId) as Array<{ category: string; value_centavos: number }>;
   const trend = db
     .prepare(
       `SELECT substr(occurred_at, 1, 10) AS date,
               SUM(CASE WHEN type IN ('receive','return') THEN quantity_milli ELSE 0 END) AS received_milli,
               SUM(CASE WHEN type = 'issue' THEN ABS(quantity_milli) ELSE 0 END) AS issued_milli,
               SUM(CASE WHEN type = 'waste' THEN ABS(quantity_milli) ELSE 0 END) AS wasted_milli
-       FROM movements WHERE occurred_at >= ?
+       FROM movements WHERE org_id = ? AND occurred_at >= ?
        GROUP BY substr(occurred_at, 1, 10) ORDER BY date`,
     )
-    .all(since) as Array<{
+    .all(orgId, since) as Array<{
     date: string;
     received_milli: number;
     issued_milli: number;
@@ -909,12 +823,12 @@ export function getReports(days = 7): Report {
       `SELECT m.product_id, p.name, SUM(ABS(m.quantity_milli)) AS quantity_milli,
               CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
        FROM movements m
-       JOIN products p ON p.id = m.product_id
-       LEFT JOIN lots l ON l.id = m.lot_id
-       WHERE m.type = 'waste' AND m.occurred_at >= ?
+       JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       LEFT JOIN lots l ON l.id = m.lot_id AND l.org_id = m.org_id
+       WHERE m.org_id = ? AND m.type = 'waste' AND m.occurred_at >= ?
        GROUP BY m.product_id, p.name ORDER BY value_centavos DESC LIMIT 5`,
     )
-    .all(since) as Array<{
+    .all(orgId, since) as Array<{
     product_id: string;
     name: string;
     quantity_milli: number;
@@ -927,11 +841,11 @@ export function getReports(days = 7): Report {
         CAST((SUM(CASE WHEN m.type = 'waste' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS wasted,
         CAST((SUM(CASE WHEN m.type = 'issue' THEN ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, p.default_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS issued
        FROM movements m
-       LEFT JOIN lots l ON l.id = m.lot_id
-       LEFT JOIN products p ON p.id = m.product_id
-       WHERE m.occurred_at >= ?`,
+       LEFT JOIN lots l ON l.id = m.lot_id AND l.org_id = m.org_id
+       LEFT JOIN products p ON p.id = m.product_id AND p.org_id = m.org_id
+       WHERE m.org_id = ? AND m.occurred_at >= ?`,
     )
-    .get(since) as { received: number; wasted: number; issued: number };
+    .get(orgId, since) as { received: number; wasted: number; issued: number };
 
   return {
     days: windowDays,
@@ -965,11 +879,10 @@ export function getReports(days = 7): Report {
   };
 }
 
-export function getSettings(): Record<string, string> {
-  const rows = getDb().prepare("SELECT key, value FROM settings").all() as Array<{
-    key: string;
-    value: string;
-  }>;
+export function getSettings(orgId: string): Record<string, string> {
+  const rows = getDb()
+    .prepare("SELECT key, value FROM settings WHERE org_id = ?")
+    .all(orgId) as Array<{ key: string; value: string }>;
   return Object.fromEntries(rows.map((row) => [row.key, row.value]));
 }
 
@@ -1007,44 +920,49 @@ function validateSetting(key: string, value: string): string {
   throw new AppError("invalid_input", `Unknown setting: ${key}`);
 }
 
-export function updateSettings(values: Record<string, string>): Record<string, string> {
+export function updateSettings(
+  orgId: string,
+  values: Record<string, string>,
+): Record<string, string> {
   const allowed = ["storeName", "currency", "lowStockDefaultMilli", "expiryWarningDays"];
   const db = getDb();
   transaction(() => {
     const statement = db.prepare(
-      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      `INSERT INTO settings (org_id, key, value) VALUES (?, ?, ?)
+       ON CONFLICT(org_id, key) DO UPDATE SET value = excluded.value`,
     );
     for (const key of allowed) {
       if (values[key] !== undefined) {
-        statement.run(key, validateSetting(key, String(values[key])));
+        statement.run(orgId, key, validateSetting(key, String(values[key])));
       }
     }
   });
-  return getSettings();
+  return getSettings(orgId);
 }
 
-export function getCatalog(): Catalog {
+export function getCatalog(orgId: string): Catalog {
   const db = getDb();
   const lots = db
     .prepare(
       `SELECT v.*, s.name AS supplier_name FROM v_lot_stock v
-       LEFT JOIN suppliers s ON s.id = v.supplier_id
-       WHERE v.stock_milli > 0 ORDER BY v.expires_at IS NULL, v.expires_at`,
+       LEFT JOIN suppliers s ON s.id = v.supplier_id AND s.org_id = v.org_id
+       WHERE v.org_id = ? AND v.stock_milli > 0
+       ORDER BY v.expires_at IS NULL, v.expires_at`,
     )
-    .all() as Record<string, unknown>[];
+    .all(orgId) as Record<string, unknown>[];
   const versionRow = db
     .prepare(
       `SELECT MAX(value) AS version FROM (
-         SELECT MAX(updated_at) AS value FROM products
-         UNION ALL SELECT MAX(created_at) AS value FROM movements
+         SELECT MAX(updated_at) AS value FROM products WHERE org_id = ?
+         UNION ALL SELECT MAX(created_at) AS value FROM movements WHERE org_id = ?
        )`,
     )
-    .get() as { version: string | null };
+    .get(orgId, orgId) as { version: string | null };
   return {
-    products: listProducts({ status: "all" }),
+    products: listProducts(orgId, { status: "all" }),
     lots: lots.map(mapLot),
-    suppliers: listSuppliers(),
-    settings: getSettings(),
+    suppliers: listSuppliers(orgId),
+    settings: getSettings(orgId),
     serverTime: nowIso(),
     version: versionRow.version ?? nowIso(),
   };
@@ -1052,5 +970,5 @@ export function getCatalog(): Catalog {
 
 export function getHealth(): { ok: true; version: string; db: "ok"; time: string } {
   getDb().prepare("SELECT 1").get();
-  return { ok: true, version: "0.1.0", db: "ok", time: nowIso() };
+  return { ok: true, version: "0.2.0", db: "ok", time: nowIso() };
 }

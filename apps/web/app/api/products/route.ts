@@ -4,7 +4,7 @@ import {
   jsonError,
   productCreateSchema,
   readJson,
-  requireSession,
+  requireAuth,
   stockStatusSchema,
   validationError,
 } from "../../../lib/http";
@@ -12,8 +12,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "view_inventory");
+  if (!auth.ok) return auth.response;
 
   try {
     const url = new URL(request.url);
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     if (!status.success) {
       return errorResponse("invalid_input", "status must be one of all, ok, low, out", 400);
     }
-    const products = listProducts({
+    const products = listProducts(auth.context.orgId as string, {
       q: url.searchParams.get("q")?.trim() || undefined,
       category: url.searchParams.get("category")?.trim() || undefined,
       status: status.data,
@@ -33,14 +33,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "manage_catalog");
+  if (!auth.ok) return auth.response;
 
   const parsed = productCreateSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const product = createProduct(parsed.data);
+    const product = createProduct(auth.context.orgId as string, parsed.data);
     return Response.json({ product }, { status: 201 });
   } catch (error) {
     return jsonError(error);

@@ -3,6 +3,20 @@
 
 import type { Unit } from "./types";
 
+export type FormatLocale = "en" | "tl" | "hil";
+
+let formatLocale: FormatLocale = "en";
+
+export function setFormatLocale(locale: FormatLocale): void {
+  formatLocale = locale;
+}
+
+function dateLocaleTag(): string {
+  if (formatLocale === "tl") return "fil-PH";
+  if (formatLocale === "hil") return "en-PH";
+  return "en-PH";
+}
+
 const CURRENCY_SYMBOLS: Record<string, string> = {
   PHP: "\u20b1",
   USD: "$",
@@ -49,16 +63,33 @@ export function formatMoney(centavos: number, currency = "PHP"): string {
   return `${negative ? "\u2212" : ""}${currencySymbol(currency)}${body}`;
 }
 
-const UNIT_LABELS: Record<Unit, [singular: string, plural: string]> = {
-  kg: ["kg", "kg"],
-  g: ["g", "g"],
-  piece: ["pc", "pcs"],
-  crate: ["crate", "crates"],
-  bunch: ["bunch", "bunches"],
+const UNIT_LABELS: Record<FormatLocale, Record<Unit, [singular: string, plural: string]>> = {
+  en: {
+    kg: ["kg", "kg"],
+    g: ["g", "g"],
+    piece: ["pc", "pcs"],
+    crate: ["crate", "crates"],
+    bunch: ["bunch", "bunches"],
+  },
+  tl: {
+    kg: ["kg", "kg"],
+    g: ["g", "g"],
+    piece: ["piraso", "piraso"],
+    crate: ["crate", "crate"],
+    bunch: ["bigkis", "bigkis"],
+  },
+  hil: {
+    kg: ["kg", "kg"],
+    g: ["g", "g"],
+    piece: ["piraso", "piraso"],
+    crate: ["crate", "crate"],
+    bunch: ["bugkos", "bugkos"],
+  },
 };
 
 export function unitLabel(unit: Unit, quantityMilli = 1000): string {
-  const [singular, plural] = UNIT_LABELS[unit] ?? [unit, unit];
+  const labels = UNIT_LABELS[formatLocale] ?? UNIT_LABELS.en;
+  const [singular, plural] = labels[unit] ?? [unit, unit];
   return Math.abs(quantityMilli) === 1000 ? singular : plural;
 }
 
@@ -132,19 +163,23 @@ function asDate(value: string | Date | null | undefined): Date | null {
 export function formatDate(value: string | Date | null | undefined): string {
   const date = asDate(value);
   if (!date) return "\u2014";
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString(dateLocaleTag(), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function formatDateShort(value: string | Date | null | undefined): string {
   const date = asDate(value);
   if (!date) return "\u2014";
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return date.toLocaleDateString(dateLocaleTag(), { day: "numeric", month: "short" });
 }
 
 export function formatTime(value: string | Date | null | undefined): string {
   const date = asDate(value);
   if (!date) return "\u2014";
-  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString(dateLocaleTag(), { hour: "2-digit", minute: "2-digit" });
 }
 
 export function formatDateTime(value: string | Date | null | undefined): string {
@@ -154,7 +189,7 @@ export function formatDateTime(value: string | Date | null | undefined): string 
 }
 
 export function localTodayLabel(now = new Date()): string {
-  return now.toLocaleDateString(undefined, {
+  return now.toLocaleDateString(dateLocaleTag(), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -176,7 +211,29 @@ export function daysUntil(
 
 export function expiryLabel(value: string | Date | null | undefined, now = new Date()): string {
   const days = daysUntil(value, now);
-  if (days === null) return "No expiry";
+  if (days === null) {
+    return formatLocale === "tl"
+      ? "Walang expiry"
+      : formatLocale === "hil"
+        ? "Wala expiry"
+        : "No expiry";
+  }
+  if (formatLocale === "tl") {
+    if (days < -1) return `Nag-expire ${Math.abs(days)} araw na ang nakalipas`;
+    if (days === -1) return "Nag-expire kahapon";
+    if (days === 0) return "Mag-e-expire ngayon";
+    if (days === 1) return "Mag-e-expire bukas";
+    if (days <= 30) return `Mag-e-expire sa ${days} araw`;
+    return `Mag-e-expire sa ${formatDate(value)}`;
+  }
+  if (formatLocale === "hil") {
+    if (days < -1) return `Nag-expire ${Math.abs(days)} ka adlaw na`;
+    if (days === -1) return "Nag-expire kahapon";
+    if (days === 0) return "Mag-expire subong";
+    if (days === 1) return "Mag-expire buas";
+    if (days <= 30) return `Mag-expire sa ${days} ka adlaw`;
+    return `Mag-expire sa ${formatDate(value)}`;
+  }
   if (days < -1) return `Expired ${Math.abs(days)} days ago`;
   if (days === -1) return "Expired yesterday";
   if (days === 0) return "Expires today";
@@ -186,16 +243,46 @@ export function expiryLabel(value: string | Date | null | undefined, now = new D
 }
 
 export function relativeTime(timestamp: number | null | undefined, now = Date.now()): string {
-  if (!timestamp) return "not yet";
+  const notYet =
+    formatLocale === "tl" ? "hindi pa" : formatLocale === "hil" ? "wala pa" : "not yet";
+  if (!timestamp) return notYet;
   const seconds = Math.round((now - timestamp) / 1000);
-  if (seconds < 10) return "just now";
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 10) {
+    return formatLocale === "tl"
+      ? "ngayon lang"
+      : formatLocale === "hil"
+        ? "subong lang"
+        : "just now";
+  }
+  if (seconds < 60) {
+    return formatLocale === "tl"
+      ? `${seconds}s ang nakalipas`
+      : formatLocale === "hil"
+        ? `${seconds}s ang nagligad`
+        : `${seconds}s ago`;
+  }
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) {
+    return formatLocale === "tl"
+      ? `${minutes}m ang nakalipas`
+      : formatLocale === "hil"
+        ? `${minutes}m ang nagligad`
+        : `${minutes}m ago`;
+  }
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) {
+    return formatLocale === "tl"
+      ? `${hours}o ang nakalipas`
+      : formatLocale === "hil"
+        ? `${hours}o ang nagligad`
+        : `${hours}h ago`;
+  }
   const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return formatLocale === "tl"
+    ? `${days}a ang nakalipas`
+    : formatLocale === "hil"
+      ? `${days}a ang nagligad`
+      : `${days}d ago`;
 }
 
 export function todayInputValue(now = new Date()): string {

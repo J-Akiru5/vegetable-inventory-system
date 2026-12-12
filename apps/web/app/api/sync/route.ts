@@ -3,7 +3,7 @@ import {
   jsonError,
   movementInputSchema,
   readJson,
-  requireSession,
+  requireAuth,
   syncBodySchema,
   validationError,
 } from "../../../lib/http";
@@ -18,7 +18,7 @@ function syncFailure(
   return { idempotencyKey, status, message };
 }
 
-function processItem(raw: unknown): SyncResult {
+function processItem(raw: unknown, orgId: string, createdBy: string): SyncResult {
   const parsed = movementInputSchema.safeParse(raw);
   if (!parsed.success) {
     const key =
@@ -30,7 +30,7 @@ function processItem(raw: unknown): SyncResult {
   }
 
   try {
-    const result = createMovement({ ...parsed.data, createdBy: "Admin" });
+    const result = createMovement(orgId, { ...parsed.data, createdBy });
     return {
       idempotencyKey: parsed.data.idempotencyKey,
       status: result.duplicate ? "duplicate" : "synced",
@@ -53,15 +53,17 @@ function processItem(raw: unknown): SyncResult {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "record_movements");
+  if (!auth.ok) return auth.response;
 
   const parsed = syncBodySchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
 
   try {
     return Response.json({
-      results: parsed.data.movements.map(processItem),
+      results: parsed.data.movements.map((item) =>
+        processItem(item, auth.context.orgId as string, auth.context.userName),
+      ),
       serverTime: new Date().toISOString(),
     });
   } catch (error) {

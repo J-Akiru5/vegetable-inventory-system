@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter } from "next/font/google";
+import { cookies } from "next/headers";
+import { AppProviders } from "@/components/providers";
+import type { ThemeChoice } from "@/components/providers/theme-provider";
+import { isLocale, type Locale } from "@/lib/i18n";
 import "./globals.css";
 
 const sans = Inter({
@@ -23,6 +27,10 @@ export const metadata: Metadata = {
   description: "A local-first ledger for a small vegetable stall.",
   applicationName: "Vegetable Inventory",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon-192.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -37,10 +45,39 @@ export const viewport: Viewport = {
   themeColor: "#f4f1e6",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+function themeCookie(value: string | undefined): ThemeChoice {
+  return value === "light" || value === "dark" || value === "system" ? value : "system";
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const storedLocale = cookieStore.get("vis_locale")?.value;
+  const locale: Locale = isLocale(storedLocale) ? storedLocale : "en";
+  const initialTheme = themeCookie(cookieStore.get("vis_theme")?.value);
+  const initialThemeResolved = initialTheme === "system" ? "light" : initialTheme;
+
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} ${mono.variable}`}>
-      <body>{children}</body>
+    <html
+      lang={locale === "tl" ? "fil" : locale}
+      data-theme={initialThemeResolved}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+      className={`${sans.variable} ${mono.variable}`}
+    >
+      <head>
+        <script
+          // Resolve system theme before paint; the provider keeps it in sync.
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: a tiny, static, first-party script prevents a theme flash.
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var c=document.cookie.match(/(?:^|; )vis_theme=([^;]+)/);var s=c?decodeURIComponent(c[1]):(localStorage.getItem('vis-theme')||'system');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body>
+        <AppProviders initialLocale={locale} initialTheme={initialTheme}>
+          {children}
+        </AppProviders>
+      </body>
     </html>
   );
 }

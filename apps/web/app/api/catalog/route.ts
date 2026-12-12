@@ -1,13 +1,13 @@
 import { getCatalog } from "@vis/db";
-import { jsonError, requireSession } from "../../../lib/http";
+import { jsonError, requireAuth } from "../../../lib/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "view_inventory");
+  if (!auth.ok) return auth.response;
   try {
-    return Response.json(getCatalog());
+    return Response.json(getCatalog(auth.context.orgId as string));
   } catch (error) {
     return jsonError(error);
   }

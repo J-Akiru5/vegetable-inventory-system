@@ -1,9 +1,11 @@
 "use client";
 
 import { Button, EmptyState, Stat, StockBar } from "@vis/ui";
-import { ArrowDownToLine, Clock, PackageOpen, ScrollText } from "lucide-react";
+import { ArrowDownToLine, Clock, PackageOpen, ScrollText, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { MovementRow } from "@/components/data/movement-row";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { EmptyPanel, ErrorPanel, RowsSkeleton, StatsSkeleton } from "@/components/ui/feedback";
 import { CountUp, PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
@@ -17,9 +19,11 @@ import { useSync } from "@/lib/offline/sync";
 function CategoryBars({
   categories,
   currency,
+  categoryName,
 }: {
   categories: DashboardData["categoryBreakdown"];
   currency: string;
+  categoryName: (value: string) => string;
 }) {
   if (categories.length === 0) {
     return <p className="text-[13px] text-ink-soft">No stock value yet.</p>;
@@ -32,7 +36,7 @@ function CategoryBars({
         .map((entry) => (
           <div key={entry.category} className="border-b border-line/70 py-2 last:border-0">
             <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
-              <span className="truncate font-medium">{entry.category}</span>
+              <span className="truncate font-medium">{categoryName(entry.category)}</span>
               <span className="num shrink-0">{formatMoney(entry.valueCentavos, currency)}</span>
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line/70">
@@ -51,6 +55,8 @@ function CategoryBars({
 
 export default function DashboardPage() {
   const sync = useSync();
+  const { can } = useAuth();
+  const { t, category } = useI18n();
   const resource = useResource<DashboardData>("/api/dashboard", () => api.dashboard());
   const currency = sync.catalog?.settings.currency ?? "PHP";
 
@@ -75,23 +81,35 @@ export default function DashboardPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Dashboard"
-        title="The stall, at a glance"
-        description="What the stock is worth, what needs reordering, what is expiring, and what spoiled this week."
+        eyebrow={t("dashboard.eyebrow")}
+        title={t("dashboard.title")}
+        description={t("dashboard.description")}
         actions={
           <>
-            <Link href="/movements" className="hidden sm:block">
-              <Button variant="secondary" size="md">
-                <ScrollText size={15} strokeWidth={1.8} />
-                Ledger
-              </Button>
-            </Link>
-            <Link href="/receive">
-              <Button size="md">
-                <ArrowDownToLine size={15} strokeWidth={1.9} />
-                Receive stock
-              </Button>
-            </Link>
+            {can("use_ai") ? (
+              <Link href="/assistant">
+                <Button variant="secondary" size="md">
+                  <Sparkles size={15} strokeWidth={1.8} />
+                  {t("dashboard.askAssistant")}
+                </Button>
+              </Link>
+            ) : null}
+            {can("view_movements") ? (
+              <Link href="/movements" className="hidden sm:block">
+                <Button variant="secondary" size="md">
+                  <ScrollText size={15} strokeWidth={1.8} />
+                  {t("movements.eyebrow")}
+                </Button>
+              </Link>
+            ) : null}
+            {can("record_movements") ? (
+              <Link href="/receive">
+                <Button size="md">
+                  <ArrowDownToLine size={15} strokeWidth={1.9} />
+                  {t("inventory.receiveStock")}
+                </Button>
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -131,15 +149,17 @@ export default function DashboardPage() {
         <div className="mt-6">
           <EmptyState
             icon={PackageOpen}
-            title="No stock yet"
-            description="The ledger is empty. Receive the first crate to see value, low stock and expiry here."
+            title={t("dashboard.noStock")}
+            description={t("dashboard.noStockBody")}
             action={
-              <Link href="/receive">
-                <Button>
-                  <ArrowDownToLine size={15} strokeWidth={1.9} />
-                  Receive the first crate
-                </Button>
-              </Link>
+              can("record_movements") ? (
+                <Link href="/receive">
+                  <Button>
+                    <ArrowDownToLine size={15} strokeWidth={1.9} />
+                    {t("inventory.receiveStock")}
+                  </Button>
+                </Link>
+              ) : undefined
             }
           />
         </div>
@@ -149,7 +169,7 @@ export default function DashboardPage() {
         <>
           <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-5 lg:grid-cols-4">
             <Stat
-              label="Inventory value"
+              label={t("dashboard.value")}
               value={
                 <CountUp
                   value={data.kpis.inventoryValueCentavos}
@@ -159,19 +179,19 @@ export default function DashboardPage() {
               hint="live ledger value"
             />
             <Stat
-              label="Low stock"
+              label={t("dashboard.low")}
               tone={data.kpis.lowStockCount > 0 ? "warn" : "default"}
               value={<CountUp value={data.kpis.lowStockCount} format={(value) => String(value)} />}
               hint="at or below reorder point"
             />
             <Stat
-              label="Expiring · 3 days"
+              label={t("dashboard.expiring")}
               tone={data.kpis.expiringCount > 0 ? "bad" : "default"}
               value={<CountUp value={data.kpis.expiringCount} format={(value) => String(value)} />}
               hint="lots to sell or use first"
             />
             <Stat
-              label="Waste · 7 days"
+              label={t("dashboard.waste")}
               tone={data.kpis.waste7dCentavos > 0 ? "bad" : "default"}
               value={
                 <CountUp
@@ -186,18 +206,18 @@ export default function DashboardPage() {
           <div className="mt-9 grid gap-9 lg:grid-cols-[1.15fr_0.85fr]">
             <div className="space-y-9">
               <Section
-                eyebrow="Reorder"
-                title="Low stock"
+                eyebrow={t("reorder.eyebrow")}
+                title={t("dashboard.lowTitle")}
                 action={
                   <span className="flex items-center gap-3">
                     <Link href="/reorder" className="text-leaf underline-offset-4 hover:underline">
-                      Plan reorder
+                      {t("dashboard.planReorder")}
                     </Link>
                     <Link
                       href="/inventory"
                       className="text-leaf underline-offset-4 hover:underline"
                     >
-                      All stock
+                      {t("dashboard.allStock")}
                     </Link>
                   </span>
                 }
@@ -230,8 +250,11 @@ export default function DashboardPage() {
                           className="mt-1.5"
                         />
                         <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px] text-ink-soft">
-                          <span>{product.category}</span>
-                          <span>reorder {formatQty(product.reorderPointMilli, product.unit)}</span>
+                          <span>{category(product.category)}</span>
+                          <span>
+                            {t("inventory.reorderPoint")}{" "}
+                            {formatQty(product.reorderPointMilli, product.unit)}
+                          </span>
                         </div>
                       </Link>
                     ))}
@@ -240,8 +263,8 @@ export default function DashboardPage() {
               </Section>
 
               <Section
-                eyebrow="Ledger"
-                title="Recent movements"
+                eyebrow={t("nav.ledger")}
+                title={t("dashboard.recentTitle")}
                 action={
                   <Link href="/movements" className="text-leaf underline-offset-4 hover:underline">
                     Open ledger
@@ -271,7 +294,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-9">
-              <Section eyebrow="FEFO" title="Expiring soon">
+              <Section eyebrow="FEFO" title={t("dashboard.expiringTitle")}>
                 {data.expiring.length === 0 ? (
                   <EmptyPanel
                     icon={Clock}
@@ -309,8 +332,12 @@ export default function DashboardPage() {
                 )}
               </Section>
 
-              <Section eyebrow="Where the money sits" title="Value by category">
-                <CategoryBars categories={data.categoryBreakdown} currency={currency} />
+              <Section eyebrow={t("reports.valueByCategory")} title={t("inventory.value")}>
+                <CategoryBars
+                  categories={data.categoryBreakdown}
+                  currency={currency}
+                  categoryName={category}
+                />
               </Section>
             </div>
           </div>

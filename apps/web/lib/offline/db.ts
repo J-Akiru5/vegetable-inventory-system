@@ -20,6 +20,7 @@ export interface CatalogRow {
 
 export interface OutboxRow {
   id?: number;
+  orgId: string;
   idempotencyKey: string;
   payload: MovementInput;
   status: OutboxStatus;
@@ -49,6 +50,23 @@ class VisDatabase extends Dexie {
       outbox: "++id, &idempotencyKey, status, createdAt",
       meta: "key",
     });
+    this.version(2)
+      .stores({
+        apiCache: "key, updatedAt",
+        catalog: "key",
+        outbox: "++id, &idempotencyKey, orgId, status, createdAt",
+        meta: "key",
+      })
+      .upgrade(async (tx) => {
+        // v0.1.0 had a single organization; keep its queued movements by
+        // assigning them to the default tenant.
+        await tx
+          .table("outbox")
+          .toCollection()
+          .modify((row: { orgId?: string }) => {
+            if (!row.orgId) row.orgId = "org-jaro";
+          });
+      });
   }
 }
 

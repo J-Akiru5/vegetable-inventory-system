@@ -5,6 +5,19 @@ export type Unit = "kg" | "g" | "piece" | "crate" | "bunch";
 export type MovementType = "receive" | "issue" | "waste" | "adjust" | "return";
 export type StockStatus = "ok" | "low" | "out";
 export type AdjustDirection = "in" | "out";
+export type MemberRole = "owner" | "admin" | "manager" | "staff" | "viewer";
+export type Permission =
+  | "view_dashboard"
+  | "view_inventory"
+  | "view_movements"
+  | "view_reports"
+  | "record_movements"
+  | "manage_catalog"
+  | "manage_suppliers"
+  | "manage_settings"
+  | "manage_members"
+  | "manage_ai"
+  | "use_ai";
 
 export interface Product {
   id: string;
@@ -176,4 +189,160 @@ export interface SubmitMovementResult {
   status: "synced" | "duplicate" | "queued";
   movement?: Movement;
   idempotencyKey: string;
+}
+
+export interface SessionUser {
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+}
+
+export interface SessionOrg {
+  id: string;
+  name: string;
+  slug: string;
+  status: "active" | "suspended" | "archived";
+  plan: "stall" | "market" | "network";
+  role: MemberRole | null;
+}
+
+export interface SessionMembership {
+  orgId: string;
+  orgName: string;
+  orgSlug: string;
+  orgStatus: "active" | "suspended" | "archived";
+  role: MemberRole;
+}
+
+export interface SessionData {
+  authenticated: true;
+  user: SessionUser;
+  org: SessionOrg | null;
+  memberships: SessionMembership[];
+  permissions: Permission[];
+  platformAdmin: boolean;
+}
+
+export interface SignedOutSession {
+  authenticated: false;
+}
+
+export type SessionResponse = SessionData | SignedOutSession;
+
+export interface LoginResponse {
+  ok: true;
+  session: SessionData;
+  redirectTo: string;
+}
+
+export interface Member {
+  membershipId: string;
+  userId: string;
+  username: string;
+  name: string;
+  email: string | null;
+  role: MemberRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface MembersResponse {
+  members: Member[];
+}
+
+export interface OrganizationSummary {
+  id: string;
+  name: string;
+  slug: string;
+  status: "active" | "suspended" | "archived";
+  plan: "stall" | "market" | "network";
+  createdAt: string;
+  updatedAt: string;
+  memberCount: number;
+  productCount: number;
+  movementCount: number;
+  lastActivityAt: string | null;
+}
+
+export interface PlatformOverview {
+  counts: {
+    organizations: number;
+    activeOrganizations: number;
+    users: number;
+    memberships: number;
+    products: number;
+    movements: number;
+    aiProviders: number;
+  };
+  organizations: OrganizationSummary[];
+  recentAudit: AuditEntry[];
+  generatedAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  orgId: string | null;
+  orgName: string | null;
+  actorId: string | null;
+  actor: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  detail: unknown;
+  createdAt: string;
+}
+
+export interface PlatformUser extends SessionUser {
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  memberships: SessionMembership[];
+  platformAdmin: boolean;
+}
+
+export interface AiProviderConfig {
+  id: string;
+  orgId: string | null;
+  provider: "openai" | "openai-compatible" | "gemini" | "anthropic" | "opencode-go";
+  label: string;
+  baseUrl: string | null;
+  model: string | null;
+  apiKeyEnv: string | null;
+  hasKey: boolean;
+  keyLast4: string | null;
+  enabled: boolean;
+  priority: number;
+  params: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiProviderCatalogEntry {
+  id: AiProviderConfig["provider"];
+  label: string;
+  description: string;
+  model: string;
+  baseUrl: string;
+  needsBaseUrl?: boolean;
+}
+
+export interface AiProvidersResponse {
+  organization: AiProviderConfig[];
+  platform: AiProviderConfig[];
+  secretStorage: "dedicated" | "app-secret";
+  catalog: AiProviderCatalogEntry[];
+  organizationInfo?: { id: string; name: string; slug: string };
+  scope?: { type: "platform" | "organization"; orgId?: string; name?: string };
+}
+
+export interface AssistantReply {
+  content: string;
+  provider: string;
+  model: string | null;
+  local: boolean;
+  fallbackReason: "no_provider" | "provider_error" | null;
+  notice: string | null;
 }

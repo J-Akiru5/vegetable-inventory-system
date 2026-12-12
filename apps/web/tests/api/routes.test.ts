@@ -1,17 +1,36 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createProduct, getDb, migrate } from "@vis/db";
+import {
+  addMember,
+  createOrganization,
+  createProduct,
+  createUser,
+  DEFAULT_ADMIN_USER_ID,
+  DEFAULT_ORG_ID,
+  DEFAULT_SUPERADMIN_USER_ID,
+  getDb,
+  migrate,
+} from "@vis/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { POST as aiChatPost } from "../../app/api/ai/chat/route";
 import { POST as loginPost } from "../../app/api/auth/login/route";
 import { POST as logoutPost } from "../../app/api/auth/logout/route";
+import { POST as switchOrgPost } from "../../app/api/auth/org/route";
 import { GET as sessionGet } from "../../app/api/auth/session/route";
 import { GET as catalogGet } from "../../app/api/catalog/route";
 import { GET as dashboardGet } from "../../app/api/dashboard/route";
 import { GET as healthGet } from "../../app/api/health/route";
 import { GET as movementsGet, POST as movementsPost } from "../../app/api/movements/route";
+import {
+  DELETE as orgAiDelete,
+  GET as orgAiGet,
+  POST as orgAiPost,
+} from "../../app/api/org/ai/route";
+import { GET as membersGet } from "../../app/api/org/members/route";
+import { GET as platformOverviewGet } from "../../app/api/platform/overview/route";
 import { GET as productGet, PATCH as productPatch } from "../../app/api/products/[id]/route";
-import { GET as productsGet } from "../../app/api/products/route";
+import { GET as productsGet, POST as productsPost } from "../../app/api/products/route";
 import { GET as reportsGet } from "../../app/api/reports/route";
 import { GET as settingsGet, PUT as settingsPut } from "../../app/api/settings/route";
 import { GET as suppliersGet, POST as suppliersPost } from "../../app/api/suppliers/route";
@@ -24,7 +43,11 @@ process.env.APP_PIN = "2468";
 process.env.APP_SECRET = "test-only-secret";
 
 let sessionCookie = "";
+let viewerCookie = "";
+let staffCookie = "";
+let platformCookie = "";
 let productId = "";
+let tagumCookie = "";
 
 function getRequest(path: string, cookie?: string): Request {
   const headers = new Headers();
@@ -56,7 +79,7 @@ function bodyRequest(method: string, path: string, body: unknown, cookie?: strin
 
 beforeAll(async () => {
   migrate();
-  const product = createProduct({
+  const product = createProduct(DEFAULT_ORG_ID, {
     sku: "TST-001",
     name: "Test Kangkong",
     category: "Leafy greens",
@@ -66,7 +89,41 @@ beforeAll(async () => {
     defaultCostCentavos: 1500,
   });
   productId = product.id;
-  sessionCookie = `vis_session=${await createSessionToken()}`;
+  const viewer = createUser({
+    username: "viewer-test",
+    name: "Viewer Test",
+    pin: "8642",
+  });
+  addMember(DEFAULT_ORG_ID, viewer.id, "viewer");
+  const staff = createUser({
+    username: "staff-test",
+    name: "Staff Test",
+    pin: "1357",
+  });
+  addMember(DEFAULT_ORG_ID, staff.id, "staff");
+  viewerCookie = `vis_session=${await createSessionToken({ userId: viewer.id, orgId: DEFAULT_ORG_ID })}`;
+  staffCookie = `vis_session=${await createSessionToken({ userId: staff.id, orgId: DEFAULT_ORG_ID })}`;
+  platformCookie = `vis_session=${await createSessionToken({
+    userId: DEFAULT_SUPERADMIN_USER_ID,
+    orgId: "",
+    platformAdmin: true,
+  })}`;
+  sessionCookie = `vis_session=${await createSessionToken({
+    userId: DEFAULT_ADMIN_USER_ID,
+    orgId: DEFAULT_ORG_ID,
+  })}`;
+  const tagum = createOrganization({ name: "Test Tagum", slug: "test-tagum" });
+  addMember(tagum.id, DEFAULT_ADMIN_USER_ID, "owner");
+  tagumCookie = `vis_session=${await createSessionToken({
+    userId: DEFAULT_ADMIN_USER_ID,
+    orgId: tagum.id,
+  })}`;
+  createProduct(tagum.id, {
+    sku: "TST-TAGUM-1",
+    name: "Tagum Only Product",
+    category: "Test category",
+    unit: "kg",
+  }).id;
 });
 
 afterAll(() => {
@@ -95,7 +152,17 @@ describe("POST /api/auth/login", () => {
   it("sets a seven-day HttpOnly SameSite=Lax cookie for the correct PIN", async () => {
     const response = await loginPost(postRequest("/api/auth/login", { pin: "2468" }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, user: { name: "Admin" } });
+    const body = await response.json();
+    expect(body).toMatchObject({
+      ok: true,
+      redirectTo: "/",
+      session: {
+        authenticated: true,
+        user: { username: "admin" },
+        org: { id: DEFAULT_ORG_ID },
+      },
+    });
+    expect(body.session.permissions).toContain("manage_members");
 
     const setCookie = response.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain("vis_session=");
@@ -128,7 +195,13 @@ describe("session guard", () => {
     expect(await anonymous.json()).toEqual({ authenticated: false });
 
     const authenticated = await sessionGet(getRequest("/api/auth/session", sessionCookie));
-    expect(await authenticated.json()).toEqual({ authenticated: true });
+    const session = await authenticated.json();
+    expect(session).toMatchObject({
+      authenticated: true,
+      user: { username: "admin" },
+      org: { id: DEFAULT_ORG_ID },
+    });
+    expect(session.permissions).toContain("manage_ai");
   });
 });
 
@@ -138,7 +211,7 @@ describe("GET /api/health", () => {
     expect(response.status).toBe(200);
 
     const body = await response.json();
-    expect(body).toMatchObject({ ok: true, version: "0.1.0", db: "ok" });
+    expect(body).toMatchObject({ ok: true, version: "0.2.0", db: "ok" });
     expect(typeof body.time).toBe("string");
   });
 });
@@ -449,5 +522,158 @@ describe("POST /api/sync", () => {
     const response = await syncPost(postRequest("/api/sync", { movements }, sessionCookie));
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe("invalid_input");
+  });
+});
+
+describe("tenancy and RBAC", () => {
+  it("lets a viewer read but not create catalog records", async () => {
+    const list = await productsGet(getRequest("/api/products", viewerCookie));
+    expect(list.status).toBe(200);
+
+    const create = await productsPost(
+      postRequest(
+        "/api/products",
+        { sku: "VIEWER-1", name: "Nope", category: "Test", unit: "kg" },
+        viewerCookie,
+      ),
+    );
+    expect(create.status).toBe(403);
+    expect((await create.json()).error.code).toBe("forbidden");
+  });
+
+  it("lets staff record movements but not manage the catalog", async () => {
+    const create = await productsPost(
+      postRequest(
+        "/api/products",
+        { sku: "STAFF-1", name: "Nope", category: "Test", unit: "kg" },
+        staffCookie,
+      ),
+    );
+    expect(create.status).toBe(403);
+
+    const issue = await movementsPost(
+      postRequest(
+        "/api/movements",
+        { type: "issue", productId, quantityMilli: 100, idempotencyKey: "staff-issue-1" },
+        staffCookie,
+      ),
+    );
+    expect(issue.status).toBe(201);
+    expect((await issue.json()).movement.createdBy).toBe("Staff Test");
+  });
+
+  it("scopes products to the active organization", async () => {
+    const jaro = await (await productsGet(getRequest("/api/products", sessionCookie))).json();
+    expect(jaro.products.some((item: { sku: string }) => item.sku === "TST-001")).toBe(true);
+    expect(jaro.products.some((item: { sku: string }) => item.sku === "TST-TAGUM-1")).toBe(false);
+
+    const tagum = await (await productsGet(getRequest("/api/products", tagumCookie))).json();
+    expect(tagum.products.some((item: { sku: string }) => item.sku === "TST-TAGUM-1")).toBe(true);
+    expect(tagum.products.some((item: { sku: string }) => item.sku === "TST-001")).toBe(false);
+  });
+
+  it("switches organization only for a real membership", async () => {
+    const switched = await switchOrgPost(
+      postRequest("/api/auth/org", { orgId: "not-a-membership" }, sessionCookie),
+    );
+    expect(switched.status).toBe(403);
+
+    const memberships = await (
+      await sessionGet(getRequest("/api/auth/session", sessionCookie))
+    ).json();
+    const target = memberships.memberships.find(
+      (entry: { orgSlug: string }) => entry.orgSlug === "test-tagum",
+    );
+    expect(target).toBeTruthy();
+    const ok = await switchOrgPost(
+      postRequest("/api/auth/org", { orgId: target.orgId }, sessionCookie),
+    );
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).session.org.id).toBe(target.orgId);
+  });
+
+  it("guards the member list with manage_members", async () => {
+    const denied = await membersGet(getRequest("/api/org/members", viewerCookie));
+    expect(denied.status).toBe(403);
+    const allowed = await membersGet(getRequest("/api/org/members", sessionCookie));
+    expect(allowed.status).toBe(200);
+    expect(Array.isArray((await allowed.json()).members)).toBe(true);
+  });
+});
+
+describe("super admin and AI configuration", () => {
+  it("guards platform routes with platform authority", async () => {
+    const denied = await platformOverviewGet(getRequest("/api/platform/overview", sessionCookie));
+    expect(denied.status).toBe(403);
+
+    const allowed = await platformOverviewGet(getRequest("/api/platform/overview", platformCookie));
+    expect(allowed.status).toBe(200);
+    const body = await allowed.json();
+    expect(body.counts.organizations).toBeGreaterThanOrEqual(2);
+  });
+
+  it("stores an encrypted AI key and never returns it", async () => {
+    const created = await orgAiPost(
+      postRequest(
+        "/api/org/ai",
+        {
+          provider: "openai",
+          label: "Test OpenAI",
+          model: "gpt-4o-mini",
+          baseUrl: "https://api.openai.com/v1",
+          apiKey: "sk-test-12345678",
+        },
+        sessionCookie,
+      ),
+    );
+    expect(created.status).toBe(201);
+    const createdBody = await created.json();
+    expect(createdBody.provider.hasKey).toBe(true);
+    expect(createdBody.provider.keyLast4).toBe("5678");
+    expect(createdBody.provider.apiKey).toBeUndefined();
+
+    const listed = await orgAiGet(getRequest("/api/org/ai", sessionCookie));
+    expect(listed.status).toBe(200);
+    const listedBody = await listed.json();
+    const config = listedBody.organization.find(
+      (entry: { label: string }) => entry.label === "Test OpenAI",
+    );
+    expect(config.hasKey).toBe(true);
+    expect(config.keyLast4).toBe("5678");
+    expect(config.apiKey).toBeUndefined();
+    expect(config.apiKeyCiphertext).toBeUndefined();
+
+    const denied = await orgAiGet(getRequest("/api/org/ai", viewerCookie));
+    expect(denied.status).toBe(403);
+    const removed = await orgAiDelete(
+      getRequest(`/api/org/ai?id=${encodeURIComponent(config.id)}`, sessionCookie),
+    );
+    expect(removed.status).toBe(200);
+  });
+});
+
+describe("AI assistant", () => {
+  it("answers locally when no provider is configured and allows viewers", async () => {
+    const response = await aiChatPost(
+      postRequest(
+        "/api/ai/chat",
+        { messages: [{ role: "user", content: "What is low on stock?" }], locale: "en" },
+        sessionCookie,
+      ),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.local).toBe(true);
+    expect(body.fallbackReason).toBe("no_provider");
+    expect(body.content.length).toBeGreaterThan(20);
+
+    const viewer = await aiChatPost(
+      postRequest(
+        "/api/ai/chat",
+        { messages: [{ role: "user", content: "What expires soon?" }], locale: "tl" },
+        viewerCookie,
+      ),
+    );
+    expect(viewer.status).toBe(200);
   });
 });

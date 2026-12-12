@@ -3,6 +3,7 @@
 import { cn, Stat } from "@vis/ui";
 import { ChartColumn, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/components/providers/language-provider";
 import { EmptyPanel, ErrorPanel, RowsSkeleton, StatsSkeleton } from "@/components/ui/feedback";
 import { CountUp, PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader, Section } from "@/components/ui/page-header";
@@ -86,6 +87,7 @@ function TrendChart({ trend }: { trend: ReportsData["movementTrend"] }) {
 }
 
 export default function ReportsPage() {
+  const { t, category } = useI18n();
   const sync = useSync();
   const [days, setDays] = useState(7);
   const resource = useResource<ReportsData>(`/api/reports?days=${days}`, () => api.reports(days));
@@ -105,9 +107,9 @@ export default function ReportsPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Stall"
-        title="Reports"
-        description="Where the money went, what spoiled, and how the week moved. Read-only snapshots — the ledger stays the truth."
+        eyebrow={t("reports.eyebrow")}
+        title={t("reports.title")}
+        description={t("reports.description")}
         actions={
           <fieldset className="flex rounded border border-line bg-raised p-0.5">
             <legend className="sr-only">Report period</legend>
@@ -132,7 +134,7 @@ export default function ReportsPage() {
       {!data && resource.error ? (
         <div className="mt-6">
           <ErrorPanel
-            title="Reports did not load"
+            title={t("reports.didNotLoad")}
             message={resource.error}
             onRetry={resource.refresh}
           />
@@ -159,7 +161,7 @@ export default function ReportsPage() {
 
           <div className="mt-6 grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-3">
             <Stat
-              label={`Received · ${data.days}d`}
+              label={`${t("reports.received")} / ${data.days}d`}
               value={
                 <CountUp
                   value={data.totals.receivedCentavos}
@@ -169,7 +171,7 @@ export default function ReportsPage() {
               hint="stock bought in"
             />
             <Stat
-              label={`Issued · ${data.days}d`}
+              label={`${t("reports.issued")} / ${data.days}d`}
               value={
                 <CountUp
                   value={data.totals.issuedCentavos}
@@ -179,7 +181,7 @@ export default function ReportsPage() {
               hint="moved out at cost"
             />
             <Stat
-              label={`Wasted · ${data.days}d`}
+              label={`${t("reports.wasted")} / ${data.days}d`}
               tone={data.totals.wastedCentavos > 0 ? "bad" : "default"}
               value={
                 <CountUp
@@ -192,7 +194,7 @@ export default function ReportsPage() {
           </div>
 
           <div className="mt-9 grid gap-9 lg:grid-cols-2">
-            <Section eyebrow="Why it spoiled" title="Waste by reason">
+            <Section eyebrow={t("reports.wasteByReason")} title={t("reports.wasteByReason")}>
               {data.wasteByReason.length === 0 ? (
                 <EmptyPanel
                   icon={Trash2}
@@ -232,7 +234,7 @@ export default function ReportsPage() {
               )}
             </Section>
 
-            <Section eyebrow="Where the money sits" title="Value by category">
+            <Section eyebrow={t("reports.valueByCategory")} title={t("reports.valueByCategory")}>
               {data.valueByCategory.length === 0 ? (
                 <EmptyPanel
                   icon={ChartColumn}
@@ -247,7 +249,7 @@ export default function ReportsPage() {
                       className="border-b border-line/70 py-2.5 last:border-0"
                     >
                       <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
-                        <span className="font-medium">{entry.category}</span>
+                        <span className="font-medium">{category(entry.category)}</span>
                         <span className="num">{formatMoney(entry.valueCentavos, currency)}</span>
                       </div>
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-line/70">
@@ -269,11 +271,11 @@ export default function ReportsPage() {
           </div>
 
           <div className="mt-9 grid gap-9 lg:grid-cols-[1.15fr_0.85fr]">
-            <Section eyebrow="Day by day" title="Movement trend">
+            <Section eyebrow={t("reports.trend")} title={t("reports.trend")}>
               <TrendChart trend={data.movementTrend} />
             </Section>
 
-            <Section eyebrow="Loss leaders" title="Top waste products">
+            <Section eyebrow={t("reports.topWaste")} title={t("reports.topWaste")}>
               {data.topWasteProducts.length === 0 ? (
                 <EmptyPanel
                   title="Nothing wasted"

@@ -27,7 +27,42 @@
   --beet-rgb: 140 59 87;
   --sky-rgb: 191 216 210;
   --muted-rgb: 111 122 111;
+  --on-dark: #f4f1e6;
+  --on-dark-rgb: 244 241 230;
+  --btn-primary-text: #f4f1e6;
+  --btn-primary-hover: #1d3b2a;
+  --shadow-lift: 0 1px 0 rgba(20, 32, 26, 0.06), 0 8px 24px rgba(20, 32, 26, 0.06);
   --font-display: var(--font-sans);
+}
+
+[data-theme="dark"] {
+  --ink: #e7efe8;
+  --ink-soft: #b4c3b7;
+  --paper: #0f1712;
+  --paper-raised: #16211a;
+  --line: #2a3a2f;
+  --leaf: #8fd694;
+  --leaf-deep: #0a110d;
+  --celery: #c7e36b;
+  --carrot: #f08a5d;
+  --beet: #e07a9a;
+  --sky: #8fc7bd;
+  --muted: #8b9a8f;
+  --ink-rgb: 231 239 232;
+  --ink-soft-rgb: 180 195 183;
+  --paper-rgb: 15 23 18;
+  --paper-raised-rgb: 22 33 26;
+  --line-rgb: 42 58 47;
+  --leaf-rgb: 143 214 148;
+  --leaf-deep-rgb: 10 17 13;
+  --celery-rgb: 199 227 107;
+  --carrot-rgb: 240 138 93;
+  --beet-rgb: 224 122 154;
+  --sky-rgb: 143 199 189;
+  --muted-rgb: 139 154 143;
+  --btn-primary-text: #0f1712;
+  --btn-primary-hover: #a8e6ad;
+  --shadow-lift: 0 1px 0 rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.3);
 }
 
 * {
@@ -52,7 +87,7 @@ body {
 
 ::selection {
   background: var(--celery);
-  color: var(--ink);
+  color: #14201a;
 }
 
 button,
@@ -85,6 +120,14 @@ a {
 .paper-grid {
   background-image: radial-gradient(circle at 1px 1px, rgba(20, 32, 26, 0.09) 1px, transparent 0);
   background-size: 24px 24px;
+}
+
+[data-theme="dark"] .paper-grid {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(231, 239, 232, 0.14) 1px,
+    transparent 0
+  );
 }
 
 .hairline {

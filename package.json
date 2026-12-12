@@ -1,6 +1,6 @@
 {
   "name": "vegetable-inventory-system",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@10.33.3",
   "engines": {
@@ -19,6 +19,7 @@
     "db:reset": "pnpm --filter @vis/db reset",
     "db:backup": "node scripts/backup-db.mjs",
     "qa:screens": "node scripts/qa-screenshots.mjs",
+    "qa:platform": "node scripts/qa-platform.mjs",
     "qa:offline": "node scripts/qa-offline.mjs",
     "qa:pwa": "node scripts/qa-pwa.mjs",
     "release:check": "node scripts/release-check.mjs",

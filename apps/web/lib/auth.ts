@@ -2,6 +2,17 @@ const SESSION_COOKIE = "vis_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
 
+export interface SessionPayload {
+  /** User id. */
+  sub: string;
+  /** Active organization id, or an empty string for a platform-only session. */
+  org: string;
+  /** Signature hint only; authority is always re-read from the database. */
+  platform?: boolean;
+  /** Expiry, milliseconds since epoch. */
+  exp: number;
+}
+
 function secret(): string {
   return process.env.APP_SECRET ?? "dev-only-change-this-secret";
 }
@@ -31,17 +42,28 @@ async function key(): Promise<CryptoKey> {
   );
 }
 
-export async function createSessionToken(): Promise<string> {
-  const payload = JSON.stringify({ sub: "admin", exp: Date.now() + SESSION_TTL_MS });
-  const data = toBase64Url(encoder.encode(payload));
+export async function createSessionToken(input: {
+  userId: string;
+  orgId: string;
+  platformAdmin?: boolean;
+}): Promise<string> {
+  const payload: SessionPayload = {
+    sub: input.userId,
+    org: input.orgId,
+    platform: input.platformAdmin ?? false,
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  const data = toBase64Url(encoder.encode(JSON.stringify(payload)));
   const signature = await crypto.subtle.sign("HMAC", await key(), encoder.encode(data));
   return `${data}.${toBase64Url(new Uint8Array(signature))}`;
 }
 
-export async function verifySessionToken(token: string | undefined | null): Promise<boolean> {
-  if (!token) return false;
+export async function verifySessionToken(
+  token: string | undefined | null,
+): Promise<SessionPayload | null> {
+  if (!token) return null;
   const [data, signature] = token.split(".");
-  if (!data || !signature) return false;
+  if (!data || !signature) return null;
   try {
     const valid = await crypto.subtle.verify(
       "HMAC",
@@ -49,18 +71,29 @@ export async function verifySessionToken(token: string | undefined | null): Prom
       fromBase64Url(signature).buffer as ArrayBuffer,
       encoder.encode(data),
     );
-    if (!valid) return false;
-    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(data))) as {
-      exp?: number;
+    if (!valid) return null;
+    const payload = JSON.parse(
+      new TextDecoder().decode(fromBase64Url(data)),
+    ) as Partial<SessionPayload>;
+    if (
+      typeof payload.sub !== "string" ||
+      typeof payload.org !== "string" ||
+      typeof payload.exp !== "number" ||
+      payload.exp <= Date.now()
+    ) {
+      return null;
+    }
+    return {
+      sub: payload.sub,
+      org: payload.org,
+      platform: payload.platform === true,
+      exp: payload.exp,
     };
-    return typeof payload.exp === "number" && payload.exp > Date.now();
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function checkPin(pin: string): boolean {
-  return pin === (process.env.APP_PIN ?? "2468");
-}
+export const SESSION_MAX_AGE_SECONDS = SESSION_TTL_MS / 1000;
 
-export { SESSION_COOKIE };
+export { SESSION_COOKIE, SESSION_TTL_MS };

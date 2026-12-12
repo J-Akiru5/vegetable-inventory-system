@@ -43,9 +43,9 @@ export async function cacheClearApi(): Promise<void> {
   }
 }
 
-export async function getCatalogCache(): Promise<CachedValue<CatalogSnapshot> | null> {
+export async function getCatalogCache(orgId: string): Promise<CachedValue<CatalogSnapshot> | null> {
   try {
-    const row = await getDb().catalog.get("current");
+    const row = await getDb().catalog.get(orgId);
     if (!row) return null;
     return { data: row.snapshot, updatedAt: row.updatedAt };
   } catch {
@@ -53,9 +53,9 @@ export async function getCatalogCache(): Promise<CachedValue<CatalogSnapshot> | 
   }
 }
 
-export async function putCatalogCache(snapshot: CatalogSnapshot): Promise<void> {
+export async function putCatalogCache(orgId: string, snapshot: CatalogSnapshot): Promise<void> {
   try {
-    await getDb().catalog.put({ key: "current", snapshot, updatedAt: Date.now() });
+    await getDb().catalog.put({ key: orgId, snapshot, updatedAt: Date.now() });
   } catch {
     // ignore
   }
@@ -78,12 +78,14 @@ export async function setMeta(key: string, value: string | number): Promise<void
   }
 }
 
-export async function clearCaches(): Promise<void> {
+export async function clearCaches(orgId: string): Promise<void> {
   try {
     const db = getDb();
-    await db.apiCache.clear();
-    await db.catalog.clear();
-    await db.meta.delete("lastCatalogSync");
+    const keys = await db.apiCache.filter((row) => row.key.startsWith(`${orgId}:`)).primaryKeys();
+    await db.apiCache.bulkDelete(keys);
+    await db.catalog.delete(orgId);
+    await db.meta.delete(`lastCatalogSync:${orgId}`);
+    await db.meta.delete(`lastSyncedAt:${orgId}`);
   } catch {
     // ignore
   }

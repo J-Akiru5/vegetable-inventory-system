@@ -1,11 +1,11 @@
-import { createMovement, listMovements } from "@vis/db";
+import { createMovement, listMovements, writeAudit } from "@vis/db";
 import {
   errorResponse,
   jsonError,
   movementInputSchema,
   movementTypeSchema,
   readJson,
-  requireSession,
+  requireAuth,
   validationError,
 } from "../../../lib/http";
 
@@ -17,8 +17,8 @@ function optionalParam(value: string | null): string | undefined {
 }
 
 export async function GET(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "view_movements");
+  if (!auth.ok) return auth.response;
 
   try {
     const url = new URL(request.url);
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const movements = listMovements({
+    const movements = listMovements(auth.context.orgId as string, {
       type,
       productId: optionalParam(url.searchParams.get("productId")),
       from: optionalParam(url.searchParams.get("from")),
@@ -60,14 +60,29 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "record_movements");
+  if (!auth.ok) return auth.response;
 
   const parsed = movementInputSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const result = createMovement({ ...parsed.data, createdBy: "Admin" });
+    const result = createMovement(auth.context.orgId as string, {
+      ...parsed.data,
+      createdBy: auth.context.userName,
+    });
+    writeAudit({
+      orgId: auth.context.orgId,
+      actorId: auth.context.userId,
+      actor: auth.context.userName,
+      action: `movement.${parsed.data.type}`,
+      entity: "movement",
+      entityId: result.movement.id,
+      detail: {
+        productId: result.movement.productId,
+        quantityMilli: result.movement.quantityMilli,
+      },
+    });
     return Response.json(
       { movement: result.movement, ...(result.duplicate ? { duplicate: true } : {}) },
       { status: result.duplicate ? 200 : 201 },

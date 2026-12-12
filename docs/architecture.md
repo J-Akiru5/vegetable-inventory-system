@@ -32,6 +32,27 @@ SQLite (node:sqlite)
 - `packages/ui` owns design primitives. Product-specific composition lives in the app.
 - `lib/offline` owns Dexie and the outbox. It never mutates server state directly; it calls the API.
 
+## Tenancy and authority
+
+Every operational table carries `org_id`. Repository functions take the organization as an explicit first
+argument; there is no implicit tenant fallback, so a missing scope is a compile error rather than an unscoped
+query. The API derives the organization from the signed session, re-reads `users`, `memberships` and
+`organizations` on every request, and then checks the route permission. Organization status gates access:
+suspending an organization makes its memberships and permissions resolve to empty immediately.
+
+`platform_admins` is separate from `memberships`. A tenant owner cannot promote themselves; the super-admin
+routes use `requirePlatformAdmin`, while tenant routes use `requireAuth(permission)`.
+
+Offline data is tenant-scoped too: the catalog cache key and outbox rows carry the organization, and the
+offline provider remounts when the active organization changes.
+
+## Assistant
+
+The assistant proxy lives in `apps/web/lib/ai`. It resolves organization provider rows first, then platform
+rows, decrypts the configured key server-side, and calls the adapter. If no key is usable or every provider
+fails, it answers from the current organization's dashboard/report data with a deterministic local formatter.
+The browser receives only the reply and provider label, never the key.
+
 ## Stock
 
 There is no stock column. `movements.quantity_milli` is signed and append-only. `v_lot_stock` sums per lot;
@@ -64,5 +85,6 @@ The cache is a read convenience. The server's lot stock is the truth.
 
 ## Versioning
 
-`0.1.0` is the first release. `package.json` (root + packages), `VERSION`, and `CHANGELOG.md` must agree.
+`0.1.0` was the first release; `0.2.0` adds tenancy, RBAC, themes, localization and the assistant.
+`package.json` (root + packages), `VERSION`, and `CHANGELOG.md` must agree.
 `pnpm release:check` enforces it. Tags and GitHub Releases are owner-published.

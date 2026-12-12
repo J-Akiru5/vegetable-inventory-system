@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
 import { ApiError, api, describeError } from "@/lib/client/api";
 import type {
   CatalogSnapshot,
@@ -59,6 +60,8 @@ interface SyncContextValue {
 const SyncContext = createContext<SyncContextValue | null>(null);
 
 export function SyncProvider({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  const orgId = session?.org?.id ?? null;
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [pending, setPending] = useState(0);
@@ -75,61 +78,75 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshOutbox = useCallback(async () => {
+    if (!orgId) {
+      setOutbox([]);
+      setPending(0);
+      setConflicts(0);
+      return;
+    }
     const [items, pendingCount, conflictCount] = await Promise.all([
-      listOutbox(),
-      countPending(),
-      countConflicts(),
+      listOutbox(orgId),
+      countPending(orgId),
+      countConflicts(orgId),
     ]);
     setOutbox(items);
     setPending(pendingCount);
     setConflicts(conflictCount);
-  }, []);
+  }, [orgId]);
 
   const refreshCatalog = useCallback(async () => {
+    if (!orgId) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     try {
       const snapshot = await api.catalog();
-      await putCatalogCache(snapshot);
+      await putCatalogCache(orgId, snapshot);
       setCatalog(snapshot);
       const now = Date.now();
       setLastCatalogSync(now);
-      await setMeta("lastCatalogSync", now);
+      await setMeta(`lastCatalogSync:${orgId}`, now);
     } catch {
       // Offline or the API is not up yet: the cached catalog stays authoritative.
     }
-  }, []);
+  }, [orgId]);
 
-  const applyResults = useCallback(async (items: OutboxRow[], results: SyncResponse["results"]) => {
-    let anySynced = false;
-    for (const item of items) {
-      const result = results.find((entry) => entry.idempotencyKey === item.idempotencyKey);
-      if (!result) continue;
-      if (result.status === "synced" || result.status === "duplicate") {
-        if (item.id !== undefined) await removeOutbox(item.id);
-        anySynced = true;
-      } else if (result.status === "conflict") {
-        if (item.id !== undefined) {
-          await markConflict(item.id, result.message ?? "The server rejected this movement.");
+  const applyResults = useCallback(
+    async (items: OutboxRow[], results: SyncResponse["results"]) => {
+      let anySynced = false;
+      for (const item of items) {
+        const result = results.find((entry) => entry.idempotencyKey === item.idempotencyKey);
+        if (!result) continue;
+        if (result.status === "synced" || result.status === "duplicate") {
+          if (item.id !== undefined) await removeOutbox(item.id);
+          anySynced = true;
+        } else if (result.status === "conflict") {
+          if (item.id !== undefined) {
+            await markConflict(item.id, result.message ?? "The server rejected this movement.");
+          }
+        } else if (item.id !== undefined) {
+          await markAttempt(
+            item.id,
+            result.message ?? "The server could not record this movement.",
+          );
         }
-      } else if (item.id !== undefined) {
-        await markAttempt(item.id, result.message ?? "The server could not record this movement.");
       }
-    }
-    if (anySynced) {
-      const now = Date.now();
-      setLastSyncedAt(now);
-      await setMeta("lastSyncedAt", now);
-      setDataVersion((version) => version + 1);
-    }
-  }, []);
+      if (anySynced) {
+        const now = Date.now();
+        setLastSyncedAt(now);
+        await setMeta(`lastSyncedAt:${orgId}`, now);
+        setDataVersion((version) => version + 1);
+      }
+    },
+    [orgId],
+  );
 
   const flush = useCallback(async () => {
+    if (!orgId) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     if (flushingRef.current) return;
     flushingRef.current = true;
     let started = false;
     try {
-      const all = await listOutbox();
+      const all = await listOutbox(orgId);
       const batch = all
         .filter((item) => item.status === "queued" || item.status === "error")
         .slice(0, 50);
@@ -200,15 +217,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (started) setSyncing(false);
       await refreshOutbox();
     }
-  }, [applyResults, refreshOutbox]);
+  }, [applyResults, orgId, refreshOutbox]);
 
   const submitMovement = useCallback(
     async (input: MovementInput, productName?: string): Promise<SubmitMovementResult> => {
       const idempotencyKey = input.idempotencyKey || newIdempotencyKey();
+      if (!orgId) throw new Error("Choose an organization first");
       const payload: MovementInput = { ...input, idempotencyKey };
       const offlineNow = typeof navigator !== "undefined" && !navigator.onLine;
       if (offlineNow) {
-        await enqueueMovement(payload, productName);
+        await enqueueMovement(orgId, payload, productName);
         await refreshOutbox();
         return { status: "queued", idempotencyKey };
       }
@@ -223,14 +241,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         };
       } catch (error) {
         if (error instanceof ApiError && error.isNetworkError) {
-          await enqueueMovement(payload, productName);
+          await enqueueMovement(orgId, payload, productName);
           await refreshOutbox();
           return { status: "queued", idempotencyKey };
         }
         throw error;
       }
     },
-    [refreshCatalog, refreshOutbox],
+    [orgId, refreshCatalog, refreshOutbox],
   );
 
   const dismissConflict = useCallback(
@@ -251,24 +269,32 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   );
 
   const clearLocalCache = useCallback(async () => {
-    await clearCaches();
+    if (!orgId) return;
+    await clearCaches(orgId);
     setCatalog(null);
     setLastCatalogSync(null);
     await refreshCatalog();
-  }, [refreshCatalog]);
+  }, [orgId, refreshCatalog]);
 
   // Hydrate from IndexedDB, then wire connectivity and periodic sync.
   useEffect(() => {
     let cancelled = false;
     setOnline(typeof navigator === "undefined" ? true : navigator.onLine);
+    setCatalog(null);
+    setOutbox([]);
+    setPending(0);
+    setConflicts(0);
+    setLastSyncedAt(null);
+    setLastCatalogSync(null);
+    if (!orgId) return;
 
     (async () => {
-      const cached = await getCatalogCache();
+      const cached = await getCatalogCache(orgId);
       if (!cancelled && cached) {
         setCatalog(cached.data);
         setLastCatalogSync(cached.updatedAt);
       }
-      const last = await getMeta("lastSyncedAt");
+      const last = await getMeta(`lastSyncedAt:${orgId}`);
       if (!cancelled && typeof last === "number") setLastSyncedAt(last);
       await refreshOutbox();
       if (typeof navigator === "undefined" || !navigator.onLine) return;
@@ -300,7 +326,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       window.clearInterval(syncTimer);
       window.clearInterval(catalogTimer);
     };
-  }, [flush, refreshCatalog, refreshOutbox]);
+  }, [flush, orgId, refreshCatalog, refreshOutbox]);
 
   // Service worker is registered in production only: in dev it would serve
   // stale hashed chunks and break hot reloading.

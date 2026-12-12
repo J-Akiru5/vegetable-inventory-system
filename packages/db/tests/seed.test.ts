@@ -6,8 +6,17 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 const tempDir = mkdtempSync(join(tmpdir(), "vis-db-seed-"));
 process.env.DATABASE_PATH = join(tempDir, "seed.db");
 
-const { closeDatabase, getCatalog, getDashboard, getDb, getReports, listProducts, resetDatabase } =
-  await import("../src/index");
+const {
+  closeDatabase,
+  DEFAULT_ORG_ID,
+  getCatalog,
+  getDashboard,
+  getDb,
+  getReports,
+  listProducts,
+  resetDatabase,
+} = await import("../src/index");
+const ORG = DEFAULT_ORG_ID;
 const { seedDatabase } = await import("../src/seed");
 
 function count(table: string): number {
@@ -42,15 +51,15 @@ afterAll(() => {
 });
 
 describe("demo seed", () => {
-  it("builds twelve vegetables, three suppliers and two weeks of ledger activity", () => {
+  it("builds two organizations and two weeks of ledger activity", () => {
     expect(count("products")).toBe(0);
     const summary = seedDatabase();
-    expect(summary).toEqual({ products: 12, suppliers: 3, lots: 14, movements: 38 });
+    expect(summary).toEqual({ products: 16, suppliers: 4, lots: 18, movements: 48 });
 
-    expect(count("products")).toBe(12);
-    expect(count("suppliers")).toBe(3);
-    expect(count("lots")).toBe(14);
-    expect(count("movements")).toBe(38);
+    expect(count("products")).toBe(16);
+    expect(count("suppliers")).toBe(4);
+    expect(count("lots")).toBe(18);
+    expect(count("movements")).toBe(48);
 
     const db = getDb();
 
@@ -102,15 +111,15 @@ describe("demo seed", () => {
       .all() as Array<{ type: string; n: number }>;
     const byType = Object.fromEntries(typeCounts.map((row) => [row.type, Number(row.n)]));
     expect(byType).toMatchObject({
-      receive: 13,
-      issue: 13,
-      waste: 8,
+      receive: 17,
+      issue: 17,
+      waste: 10,
       adjust: 3,
       return: 1,
     });
 
     // Low and expiring stock is present for the dashboard.
-    const low = listProducts({ status: "low" });
+    const low = listProducts(ORG, { status: "low" });
     expect(low.map((product) => product.name)).toEqual(
       expect.arrayContaining(["Kangkong", "Okra"]),
     );
@@ -118,12 +127,12 @@ describe("demo seed", () => {
     const expiring = db
       .prepare(
         `SELECT lot_id FROM v_lot_stock
-         WHERE stock_milli > 0 AND expires_at IS NOT NULL AND expires_at <= ?`,
+         WHERE org_id = ? AND stock_milli > 0 AND expires_at IS NOT NULL AND expires_at <= ?`,
       )
-      .all(new Date(Date.now() + 3 * 86_400_000).toISOString()) as Array<{ lot_id: string }>;
+      .all(ORG, new Date(Date.now() + 3 * 86_400_000).toISOString()) as Array<{ lot_id: string }>;
     expect(expiring.length).toBeGreaterThanOrEqual(3);
 
-    const dashboard = getDashboard();
+    const dashboard = getDashboard(ORG);
     expect(dashboard.kpis.lowStockCount).toBe(2);
     expect(dashboard.kpis.expiringCount).toBe(expiring.length);
     expect(dashboard.kpis.inventoryValueCentavos).toBeGreaterThan(0);
@@ -134,7 +143,7 @@ describe("demo seed", () => {
     );
     expect(dashboard.expiring.map((lot) => lot.stockMilli).every((stock) => stock > 0)).toBe(true);
 
-    const report = getReports(7);
+    const report = getReports(ORG, 7);
     expect(report.totals.receivedCentavos).toBeGreaterThan(0);
     expect(report.totals.issuedCentavos).toBeGreaterThan(0);
     expect(report.totals.wastedCentavos).toBeGreaterThan(0);
@@ -150,7 +159,7 @@ describe("demo seed", () => {
     );
     expect(report.totals.wastedCentavos).toBe(dashboard.kpis.waste7dCentavos);
 
-    const catalog = getCatalog();
+    const catalog = getCatalog(ORG);
     expect(catalog.products).toHaveLength(12);
     expect(catalog.suppliers).toHaveLength(3);
     expect(catalog.lots.length).toBeGreaterThan(0);
@@ -160,8 +169,8 @@ describe("demo seed", () => {
   it("refuses to overwrite a non-empty database", () => {
     seedDatabase();
     expect(() => seedDatabase()).toThrow(/not empty/i);
-    expect(count("products")).toBe(12);
-    expect(count("movements")).toBe(38);
+    expect(count("products")).toBe(16);
+    expect(count("movements")).toBe(48);
   });
 
   it("produces the same stock and lots every time it runs from empty", () => {

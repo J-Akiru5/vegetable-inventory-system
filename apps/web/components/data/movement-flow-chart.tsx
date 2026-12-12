@@ -6,11 +6,11 @@ import { usePrefersReducedMotion } from "@/components/ui/motion";
 import type { Movement, MovementType } from "@/lib/client/types";
 
 const COLORS: Record<MovementType, string> = {
-  receive: "#2F5D3A",
-  issue: "#33443A",
-  waste: "#8C3B57",
-  adjust: "#D9653B",
-  return: "#7FA8A0",
+  receive: "var(--leaf)",
+  issue: "var(--ink-soft)",
+  waste: "var(--beet)",
+  adjust: "var(--carrot)",
+  return: "var(--sky)",
 };
 
 const LABELS: Record<MovementType, string> = {
@@ -105,7 +105,7 @@ export function MovementFlowChart({
           <div className="h-52 w-full sm:h-60">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={daily} margin={{ top: 4, right: 2, bottom: 0, left: -18 }}>
-                <CartesianGrid vertical={false} stroke="#D9D2BE" strokeDasharray="2 4" />
+                <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="2 4" />
                 <XAxis
                   dataKey="date"
                   tickFormatter={shortDay}
@@ -113,20 +113,20 @@ export function MovementFlowChart({
                   padding={{ left: 0, right: 18 }}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "#6F7A6F", fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  tick={{ fill: "var(--muted)", fontSize: 10, fontFamily: "var(--font-mono)" }}
                 />
                 <YAxis
                   allowDecimals={false}
                   width={34}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "#6F7A6F", fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  tick={{ fill: "var(--muted)", fontSize: 10, fontFamily: "var(--font-mono)" }}
                 />
                 <Tooltip
                   cursor={{ fill: "rgba(20,32,26,0.05)" }}
                   contentStyle={{
-                    background: "#FFFDF7",
-                    border: "1px solid #D9D2BE",
+                    background: "var(--paper-raised)",
+                    border: "1px solid var(--line)",
                     borderRadius: 6,
                     fontSize: 12,
                     boxShadow: "0 8px 24px rgba(20,32,26,0.08)",
@@ -135,7 +135,7 @@ export function MovementFlowChart({
                     fontFamily: "var(--font-mono)",
                     fontSize: 10,
                     letterSpacing: "0.06em",
-                    color: "#6F7A6F",
+                    color: "var(--muted)",
                     marginBottom: 4,
                   }}
                   itemStyle={{ padding: "1px 0" }}

@@ -1,4 +1,88 @@
-import { createMovement, getDb, migrate } from "./index";
+import {
+  addMember,
+  createMovement,
+  DEFAULT_ADMIN_USER_ID,
+  DEFAULT_ORG_ID,
+  DEFAULT_SUPERADMIN_USER_ID,
+  getDb,
+  hashPin,
+  migrate,
+  nowIso,
+  updateOrganization,
+} from "./index";
+
+const ORG = DEFAULT_ORG_ID;
+const ORG_TAGUM = "org-tagum";
+const USER_MANAGER = "user-manager";
+const USER_STAFF = "user-staff";
+const USER_VIEWER = "user-viewer";
+
+interface SeedUser {
+  id: string;
+  username: string;
+  name: string;
+  email: string;
+  pin: string;
+}
+
+const seedUsers: SeedUser[] = [
+  {
+    id: DEFAULT_ADMIN_USER_ID,
+    username: "admin",
+    name: "Maria Santos",
+    email: "maria@jaro-green.local",
+    pin: "2468",
+  },
+  {
+    id: USER_MANAGER,
+    username: "manager",
+    name: "Lito Bautista",
+    email: "lito@jaro-green.local",
+    pin: "7531",
+  },
+  {
+    id: USER_STAFF,
+    username: "staff",
+    name: "Jun Dela Cruz",
+    email: "jun@jaro-green.local",
+    pin: "1357",
+  },
+  {
+    id: USER_VIEWER,
+    username: "viewer",
+    name: "Ana Reyes",
+    email: "ana@jaro-green.local",
+    pin: "8642",
+  },
+  {
+    id: DEFAULT_SUPERADMIN_USER_ID,
+    username: "superadmin",
+    name: "Platform Steward",
+    email: "steward@platform.local",
+    pin: "9999",
+  },
+];
+
+function upsertSeedUser(user: SeedUser): string {
+  const db = getDb();
+  const existing = db.prepare("SELECT id FROM users WHERE username = ?").get(user.username) as
+    | { id: string }
+    | undefined;
+  const hashed = hashPin(user.pin);
+  if (existing) {
+    db.prepare(
+      `UPDATE users SET name = ?, email = ?, pin_salt = ?, pin_hash = ?, is_active = 1, updated_at = ?
+       WHERE id = ?`,
+    ).run(user.name, user.email, hashed.salt, hashed.hash, nowIso(), existing.id);
+    return existing.id;
+  }
+  const at = nowIso();
+  db.prepare(
+    `INSERT INTO users (id, username, email, name, pin_salt, pin_hash, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+  ).run(user.id, user.username, user.email, user.name, hashed.salt, hashed.hash, at, at);
+  return user.id;
+}
 
 interface SeedProduct {
   id: string;
@@ -456,6 +540,222 @@ export interface SeedSummary {
  * Populate an empty database with deterministic demo data. Refuses to touch a
  * database that already has products; use `pnpm db:reset` to rebuild it.
  */
+function ensureSeedOrg(id: string, name: string, slug: string): void {
+  const db = getDb();
+  const existing = db.prepare("SELECT id FROM organizations WHERE id = ?").get(id) as
+    | { id: string }
+    | undefined;
+  if (!existing) {
+    const at = nowIso();
+    db.prepare(
+      `INSERT INTO organizations (id, name, slug, status, plan, created_at, updated_at)
+       VALUES (?, ?, ?, 'active', 'market', ?, ?)`,
+    ).run(id, name, slug, at, at);
+  }
+  const settings = db.prepare(
+    "INSERT OR IGNORE INTO settings (org_id, key, value) VALUES (?, ?, ?)",
+  );
+  settings.run(id, "storeName", name);
+  settings.run(id, "currency", "PHP");
+  settings.run(id, "lowStockDefaultMilli", "2000");
+  settings.run(id, "expiryWarningDays", "3");
+}
+
+function seedTagumOrg(): void {
+  const db = getDb();
+  ensureSeedOrg(ORG_TAGUM, "Tagum Veggie Corner", "tagum-veggie");
+
+  const supplierId = "t2-sup-tagum";
+  db.prepare(
+    "INSERT OR IGNORE INTO suppliers (id, org_id, name, contact_name, phone, notes, is_active, created_at) VALUES (?, ?, ?, ?, ?, NULL, 1, ?)",
+  ).run(
+    supplierId,
+    ORG_TAGUM,
+    "Tagum Farmers Market",
+    "Nestor Abad",
+    "0917 555 0318",
+    isoDaysAgo(20, 7),
+  );
+
+  const tagumProducts = [
+    {
+      id: "t2-p-pechay",
+      sku: "VEG-001",
+      barcode: "4900000000101",
+      name: "Pechay",
+      category: "Leafy greens",
+      unit: "bunch",
+      reorder: 3000,
+      shelf: 4,
+      cost: 1300,
+    },
+    {
+      id: "t2-p-ampalaya",
+      sku: "VEG-002",
+      barcode: "4900000000102",
+      name: "Ampalaya",
+      category: "Fruit vegetables",
+      unit: "kg",
+      reorder: 4000,
+      shelf: 6,
+      cost: 7000,
+    },
+    {
+      id: "t2-p-squash",
+      sku: "VEG-003",
+      barcode: "4900000000103",
+      name: "Squash",
+      category: "Fruit vegetables",
+      unit: "kg",
+      reorder: 5000,
+      shelf: 14,
+      cost: 5000,
+    },
+    {
+      id: "t2-p-malunggay",
+      sku: "VEG-004",
+      barcode: "4900000000104",
+      name: "Malunggay",
+      category: "Leafy greens",
+      unit: "bunch",
+      reorder: 2000,
+      shelf: 2,
+      cost: 1000,
+    },
+  ] as const;
+
+  const insertProduct = db.prepare(
+    `INSERT INTO products
+     (id, org_id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+  );
+  for (const product of tagumProducts) {
+    insertProduct.run(
+      product.id,
+      ORG_TAGUM,
+      product.sku,
+      product.barcode,
+      product.name,
+      product.category,
+      product.unit,
+      product.reorder,
+      product.shelf,
+      product.cost,
+      isoDaysAgo(30, 8),
+      isoDaysAgo(30, 8),
+    );
+  }
+
+  const tagumLots = [
+    {
+      id: "t2-lot-pechay",
+      productId: "t2-p-pechay",
+      lotCode: "PEC-0101-A",
+      receivedDaysAgo: 2,
+      expiresInDays: 2,
+      quantityMilli: 8000,
+      costCentavos: 1300,
+      events: [
+        { type: "issue" as const, quantityMilli: 3000, daysAgo: 1, hour: 9 },
+        {
+          type: "waste" as const,
+          quantityMilli: 500,
+          daysAgo: 1,
+          hour: 16,
+          reason: "trim",
+        },
+      ],
+    },
+    {
+      id: "t2-lot-ampalaya",
+      productId: "t2-p-ampalaya",
+      lotCode: "AMP-0102-A",
+      receivedDaysAgo: 4,
+      expiresInDays: 3,
+      quantityMilli: 10000,
+      costCentavos: 7000,
+      events: [{ type: "issue" as const, quantityMilli: 4000, daysAgo: 2, hour: 10 }],
+    },
+    {
+      id: "t2-lot-squash",
+      productId: "t2-p-squash",
+      lotCode: "SQU-0103-A",
+      receivedDaysAgo: 8,
+      expiresInDays: 10,
+      quantityMilli: 14000,
+      costCentavos: 5000,
+      events: [{ type: "issue" as const, quantityMilli: 3000, daysAgo: 5, hour: 11 }],
+    },
+    {
+      id: "t2-lot-malunggay",
+      productId: "t2-p-malunggay",
+      lotCode: "MAL-0104-A",
+      receivedDaysAgo: 1,
+      expiresInDays: 1,
+      quantityMilli: 3000,
+      costCentavos: 1000,
+      events: [
+        { type: "issue" as const, quantityMilli: 2000, daysAgo: 0, hour: 8 },
+        {
+          type: "waste" as const,
+          quantityMilli: 500,
+          daysAgo: 0,
+          hour: 12,
+          reason: "wilting",
+        },
+      ],
+    },
+  ];
+
+  const insertLot = db.prepare(
+    `INSERT INTO lots
+     (id, org_id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+
+  for (const lot of tagumLots) {
+    const receivedAt = isoDaysAgo(lot.receivedDaysAgo, 6);
+    const expiresAt = isoDaysAhead(lot.expiresInDays);
+    insertLot.run(
+      lot.id,
+      ORG_TAGUM,
+      lot.productId,
+      supplierId,
+      lot.lotCode,
+      receivedAt,
+      expiresAt,
+      lot.costCentavos,
+      receivedAt,
+    );
+    createMovement(ORG_TAGUM, {
+      type: "receive",
+      productId: lot.productId,
+      lotId: lot.id,
+      quantityMilli: lot.quantityMilli,
+      unitCostCentavos: lot.costCentavos,
+      occurredAt: receivedAt,
+      reference: `DR-${lot.lotCode}`,
+      idempotencyKey: `seed-tagum-receive-${lot.lotCode}`,
+    });
+    lot.events.forEach((event, index) => {
+      createMovement(ORG_TAGUM, {
+        type: event.type,
+        productId: lot.productId,
+        lotId: lot.id,
+        quantityMilli: event.quantityMilli,
+        reason: event.reason,
+        occurredAt: isoDaysAgo(event.daysAgo, event.hour),
+        reference: `${event.type.toUpperCase()}-${lot.lotCode}-${index + 1}`,
+        idempotencyKey: `seed-tagum-${event.type}-${lot.lotCode}-${index + 1}`,
+      });
+    });
+  }
+
+  db.prepare(
+    "INSERT INTO settings (org_id, key, value) VALUES (?, 'storeName', 'Tagum Veggie Corner') ON CONFLICT(org_id, key) DO UPDATE SET value = excluded.value",
+  ).run(ORG_TAGUM);
+}
+
 export function seedDatabase(): SeedSummary {
   migrate();
   const db = getDb();
@@ -464,12 +764,30 @@ export function seedDatabase(): SeedSummary {
     throw new Error("Database is not empty. Run `pnpm db:reset` to rebuild the demo data.");
   }
 
+  ensureSeedOrg(ORG, "Jaro Green Stall", "jaro-green");
+  updateOrganization(ORG, { name: "Jaro Green Stall", slug: "jaro-green", plan: "market" });
+
+  const users = new Map<string, string>();
+  for (const user of seedUsers) {
+    users.set(user.username, upsertSeedUser(user));
+  }
+  const userId = (username: string): string => {
+    const id = users.get(username);
+    if (!id) throw new Error(`Seed user ${username} was not created`);
+    return id;
+  };
+  addMember(ORG, userId("admin"), "owner");
+  addMember(ORG, userId("manager"), "manager");
+  addMember(ORG, userId("staff"), "staff");
+  addMember(ORG, userId("viewer"), "viewer");
+
   const insertSupplier = db.prepare(
-    "INSERT INTO suppliers (id, name, contact_name, phone, notes, is_active, created_at) VALUES (?, ?, ?, ?, NULL, 1, ?)",
+    "INSERT INTO suppliers (id, org_id, name, contact_name, phone, notes, is_active, created_at) VALUES (?, ?, ?, ?, ?, NULL, 1, ?)",
   );
   for (const supplier of suppliers) {
     insertSupplier.run(
       supplier.id,
+      ORG,
       supplier.name,
       supplier.contactName,
       supplier.phone,
@@ -479,12 +797,13 @@ export function seedDatabase(): SeedSummary {
 
   const insertProduct = db.prepare(
     `INSERT INTO products
-     (id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+     (id, org_id, sku, barcode, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
   );
   for (const product of products) {
     insertProduct.run(
       product.id,
+      ORG,
       product.sku,
       product.barcode,
       product.name,
@@ -500,8 +819,8 @@ export function seedDatabase(): SeedSummary {
 
   const insertLot = db.prepare(
     `INSERT INTO lots
-     (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+     (id, org_id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   for (const lot of lots) {
@@ -509,6 +828,7 @@ export function seedDatabase(): SeedSummary {
     const expiresAt = lot.expiresInDays === null ? null : isoDaysAhead(lot.expiresInDays);
     insertLot.run(
       lot.id,
+      ORG,
       lot.productId,
       lot.supplierId,
       lot.lotCode,
@@ -519,7 +839,7 @@ export function seedDatabase(): SeedSummary {
     );
 
     if (lot.quantityMilli > 0) {
-      createMovement({
+      createMovement(ORG, {
         type: "receive",
         productId: lot.productId,
         lotId: lot.id,
@@ -532,7 +852,7 @@ export function seedDatabase(): SeedSummary {
     }
 
     lot.events.forEach((event, index) => {
-      createMovement({
+      createMovement(ORG, {
         type: event.type,
         productId: lot.productId,
         lotId: lot.id,
@@ -548,8 +868,13 @@ export function seedDatabase(): SeedSummary {
   }
 
   db.prepare(
-    "INSERT INTO settings (key, value) VALUES ('storeName', 'Vegetable Inventory') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-  ).run();
+    "INSERT INTO settings (org_id, key, value) VALUES (?, 'storeName', 'Jaro Green Stall') ON CONFLICT(org_id, key) DO UPDATE SET value = excluded.value",
+  ).run(ORG);
+
+  seedTagumOrg();
+  addMember(ORG_TAGUM, userId("admin"), "admin");
+  addMember(ORG_TAGUM, userId("manager"), "owner");
+  addMember(ORG_TAGUM, userId("staff"), "staff");
 
   const count = (table: string) =>
     Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);

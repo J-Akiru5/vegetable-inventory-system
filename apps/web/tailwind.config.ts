@@ -23,6 +23,7 @@ const config: Config = {
         beet: withAlpha("--beet-rgb"),
         sky: withAlpha("--sky-rgb"),
         muted: withAlpha("--muted-rgb"),
+        "on-dark": withAlpha("--on-dark-rgb"),
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
@@ -35,7 +36,7 @@ const config: Config = {
         lg: "12px",
       },
       boxShadow: {
-        lift: "0 1px 0 rgba(20,32,26,0.06), 0 8px 24px rgba(20,32,26,0.06)",
+        lift: "var(--shadow-lift)",
       },
     },
   },

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProductRow } from "@/components/data/product-row";
 import { ProductSheet } from "@/components/data/product-sheet";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
 import { PageEnter, StaggerList } from "@/components/ui/motion";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,6 +28,8 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 
 export default function InventoryPage() {
   const sync = useSync();
+  const { can } = useAuth();
+  const { t, category: categoryName } = useI18n();
   const resource = useResource<ProductsResponse>("/api/products", () => api.products());
   const currency = sync.catalog?.settings.currency ?? "PHP";
 
@@ -108,28 +112,32 @@ export default function InventoryPage() {
   return (
     <PageEnter>
       <PageHeader
-        eyebrow="Stock"
-        title="Inventory"
+        eyebrow={t("inventory.eyebrow")}
+        title={t("inventory.title")}
         description={
           products.length > 0
-            ? `${filtered.length} of ${products.length} products · ${formatMoney(stockValue, currency)} at the last count.`
-            : "Every product, its lots and its last known stock."
+            ? `${filtered.length} / ${products.length} · ${formatMoney(stockValue, currency)}`
+            : t("inventory.description")
         }
         actions={
           <>
-            <Button
-              variant="secondary"
-              onClick={() => setProductSheet({ open: true, product: null })}
-            >
-              <Plus size={15} strokeWidth={2} />
-              Add product
-            </Button>
-            <Link href="/receive">
-              <Button>
-                <ArrowDownToLine size={15} strokeWidth={1.9} />
-                Receive stock
+            {can("manage_catalog") ? (
+              <Button
+                variant="secondary"
+                onClick={() => setProductSheet({ open: true, product: null })}
+              >
+                <Plus size={15} strokeWidth={2} />
+                {t("inventory.addProduct")}
               </Button>
-            </Link>
+            ) : null}
+            {can("record_movements") ? (
+              <Link href="/receive">
+                <Button>
+                  <ArrowDownToLine size={15} strokeWidth={1.9} />
+                  {t("inventory.receiveStock")}
+                </Button>
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -163,8 +171,8 @@ export default function InventoryPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name, SKU or barcode"
-            aria-label="Search inventory"
+            placeholder={t("inventory.searchPlaceholder")}
+            aria-label={t("inventory.searchPlaceholder")}
             className="h-10 w-full rounded border border-line bg-raised pl-9 pr-8 text-sm text-ink placeholder:text-ink-soft/75 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
           />
           {search ? (
@@ -187,10 +195,10 @@ export default function InventoryPage() {
               aria-label="Filter by category"
               className="h-10 w-40 pr-8"
             >
-              <option value="all">All categories</option>
+              <option value="all">{t("common.all")}</option>
               {categories.map((entry) => (
                 <option key={entry} value={entry}>
-                  {entry}
+                  {categoryName(entry)}
                 </option>
               ))}
             </Select>
@@ -221,12 +229,12 @@ export default function InventoryPage() {
 
           {filtersActive ? (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Clear
+              {t("inventory.clear")}
             </Button>
           ) : null}
           <Button variant="ghost" size="sm" onClick={exportCsv} className="ml-auto">
             <Download size={14} strokeWidth={1.8} />
-            Export CSV
+            {t("common.exportCsv")}
           </Button>
         </div>
       </div>
@@ -249,12 +257,14 @@ export default function InventoryPage() {
         <div className="mt-6">
           <EmptyState
             icon={PackageOpen}
-            title="No products yet"
-            description="Products arrive with the seed data or the first receive. Once a crate is booked in, it appears here."
+            title={t("reorder.empty")}
+            description={t("dashboard.noStockBody")}
             action={
-              <Link href="/receive">
-                <Button>Receive stock</Button>
-              </Link>
+              can("record_movements") ? (
+                <Link href="/receive">
+                  <Button>{t("inventory.receiveStock")}</Button>
+                </Link>
+              ) : undefined
             }
           />
         </div>
@@ -263,21 +273,21 @@ export default function InventoryPage() {
       {products.length > 0 ? (
         <div className="mt-6">
           <div className="hidden grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)_170px_120px_110px] gap-4 border-b border-line px-0 py-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-soft lg:grid">
-            <span>Product</span>
-            <span>Category</span>
-            <span>Stock</span>
-            <span>Nearest expiry</span>
-            <span className="text-right">Value</span>
+            <span>{t("inventory.product")}</span>
+            <span>{t("inventory.category")}</span>
+            <span>{t("nav.stock")}</span>
+            <span>{t("inventory.expiry")}</span>
+            <span className="text-right">{t("inventory.value")}</span>
           </div>
 
           {filtered.length === 0 ? (
             <div className="mt-4">
               <EmptyPanel
-                title="No matches"
-                description="No product matches this search and filter. Clear them to see the full shelf."
+                title={t("inventory.empty")}
+                description={t("inventory.emptyBody")}
                 action={
                   <Button variant="secondary" size="sm" onClick={clearFilters}>
-                    Clear filters
+                    {t("inventory.clear")}
                   </Button>
                 }
               />

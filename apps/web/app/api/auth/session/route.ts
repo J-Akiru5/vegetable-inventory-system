@@ -1,7 +1,9 @@
-import { isAuthenticated } from "../../../../lib/http";
+import { getAuthContext, sessionSummary } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  return Response.json({ authenticated: await isAuthenticated(request) });
+  const context = await getAuthContext(request);
+  if (!context) return Response.json({ authenticated: false });
+  return Response.json(sessionSummary(context));
 }

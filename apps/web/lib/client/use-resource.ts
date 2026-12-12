@@ -5,6 +5,7 @@
 // never presents cached data as fresh server truth.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
 import { cacheGet, cachePut } from "@/lib/offline/cache";
 import { useSync } from "@/lib/offline/sync";
 import { describeError } from "./api";
@@ -25,6 +26,9 @@ export function useResource<T>(
 ): ResourceState<T> {
   const { cache = true, enabled = true } = options;
   const { dataVersion } = useSync();
+  const { session } = useAuth();
+  const orgId = session?.org?.id ?? "signed-out";
+  const scopedKey = key ? `${orgId}:${key}` : null;
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(Boolean(key && enabled));
@@ -34,18 +38,18 @@ export function useResource<T>(
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const dataRef = useRef<T | null>(null);
-  const keyRef = useRef<string | null>(key);
+  const keyRef = useRef<string | null>(scopedKey);
 
   const refresh = useCallback(() => setNonce((value) => value + 1), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce and dataVersion are revalidation triggers, not values read in the effect body
   useEffect(() => {
-    if (!key || !enabled) return;
+    if (!scopedKey || !enabled) return;
     let cancelled = false;
-    const activeKey = key;
+    const activeKey = scopedKey;
 
-    if (keyRef.current !== key) {
-      keyRef.current = key;
+    if (keyRef.current !== scopedKey) {
+      keyRef.current = scopedKey;
       dataRef.current = null;
       setData(null);
       setError(null);
@@ -102,7 +106,7 @@ export function useResource<T>(
     return () => {
       cancelled = true;
     };
-  }, [key, enabled, cache, nonce, dataVersion]);
+  }, [scopedKey, enabled, cache, nonce, dataVersion]);
 
   return { data, error, loading, fromCache, updatedAt, refresh };
 }

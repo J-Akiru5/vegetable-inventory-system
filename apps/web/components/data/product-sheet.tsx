@@ -3,6 +3,7 @@
 import { Button, Input, Label, Select } from "@vis/ui";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/providers/language-provider";
 import { Sheet } from "@/components/ui/sheet";
 import { ApiError, api, type ProductDraft } from "@/lib/client/api";
 import {
@@ -13,13 +14,7 @@ import {
 } from "@/lib/client/format";
 import type { Product, Unit } from "@/lib/client/types";
 
-const UNITS: { value: Unit; label: string }[] = [
-  { value: "kg", label: "Kilogram (kg)" },
-  { value: "g", label: "Gram (g)" },
-  { value: "piece", label: "Piece" },
-  { value: "crate", label: "Crate" },
-  { value: "bunch", label: "Bunch" },
-];
+const UNIT_VALUES: Unit[] = ["kg", "g", "piece", "crate", "bunch"];
 
 export function ProductSheet({
   open,
@@ -34,6 +29,7 @@ export function ProductSheet({
   categories: string[];
   onSaved: (product: Product) => void;
 }) {
+  const { t } = useI18n();
   const editing = Boolean(product);
   const fallbackCategory = categories[0] ?? "";
   const [name, setName] = useState("");
@@ -120,17 +116,13 @@ export function ProductSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={editing ? "Edit product" : "Add product"}
-      description={
-        editing
-          ? "Catalog details only. Stock remains a ledger, not an editable field."
-          : "Create the catalog record first; receive the first stock as a lot."
-      }
+      title={editing ? t("inventory.editTitle") : t("inventory.addTitle")}
+      description={editing ? t("inventory.editBody") : t("inventory.addBody")}
       size="lg"
       footer={
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={onClose} disabled={busy}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button type="submit" form="product-form" className="flex-[1.4]" disabled={busy}>
             {busy ? "Saving…" : editing ? "Save product" : "Add product"}
@@ -151,8 +143,8 @@ export function ProductSheet({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Label htmlFor="product-name" hint="Required">
-              Name
+            <Label htmlFor="product-name" hint={t("common.required")}>
+              {t("common.name")}
             </Label>
             <Input
               id="product-name"
@@ -164,7 +156,7 @@ export function ProductSheet({
             />
           </div>
           <div>
-            <Label htmlFor="product-sku" hint="Required">
+            <Label htmlFor="product-sku" hint={t("common.required")}>
               SKU
             </Label>
             <Input
@@ -177,21 +169,21 @@ export function ProductSheet({
             />
           </div>
           <div>
-            <Label htmlFor="product-barcode" hint="Optional, unique">
-              Barcode
+            <Label htmlFor="product-barcode" hint={t("inventory.barcodeHint")}>
+              {t("inventory.barcode")}
             </Label>
             <Input
               id="product-barcode"
               value={barcode}
               onChange={(event) => setBarcode(event.target.value)}
-              placeholder="Scan or type"
+              placeholder={t("inventory.scanOrType")}
               autoComplete="off"
               className="num"
             />
           </div>
           <div>
-            <Label htmlFor="product-category" hint="Required">
-              Category
+            <Label htmlFor="product-category" hint={t("common.required")}>
+              {t("common.category")}
             </Label>
             <Input
               id="product-category"
@@ -208,24 +200,24 @@ export function ProductSheet({
             </datalist>
           </div>
           <div>
-            <Label htmlFor="product-unit" hint="Base unit">
-              Unit
+            <Label htmlFor="product-unit" hint={t("inventory.baseUnit")}>
+              {t("common.unit")}
             </Label>
             <Select
               id="product-unit"
               value={unit}
               onChange={(event) => setUnit(event.target.value as Unit)}
             >
-              {UNITS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              {UNIT_VALUES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`unit.${value}` as "unit.kg")}
                 </option>
               ))}
             </Select>
           </div>
           <div>
-            <Label htmlFor="product-reorder" hint="In the base unit">
-              Reorder point
+            <Label htmlFor="product-reorder" hint={t("inventory.reorderHint")}>
+              {t("inventory.reorderPoint")}
             </Label>
             <Input
               id="product-reorder"
@@ -236,8 +228,8 @@ export function ProductSheet({
             />
           </div>
           <div>
-            <Label htmlFor="product-shelf" hint="Days">
-              Shelf life
+            <Label htmlFor="product-shelf" hint={t("common.days")}>
+              {t("inventory.shelfLife")}
             </Label>
             <Input
               id="product-shelf"
@@ -248,8 +240,8 @@ export function ProductSheet({
             />
           </div>
           <div>
-            <Label htmlFor="product-cost" hint="PHP per base unit">
-              Default cost
+            <Label htmlFor="product-cost" hint={t("inventory.perUnit")}>
+              {t("inventory.defaultCost")}
             </Label>
             <Input
               id="product-cost"
@@ -267,7 +259,7 @@ export function ProductSheet({
                 onChange={(event) => setActive(event.target.checked)}
                 className="h-4 w-4 rounded border-line accent-leaf"
               />
-              Active in the catalog
+              {t("inventory.activeCatalog")}
             </label>
           ) : null}
         </div>

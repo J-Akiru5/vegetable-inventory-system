@@ -1,5 +1,7 @@
 // Persistent outbox for movement mutations. A queued item keeps its
 // idempotency key across reloads, so the server can deduplicate exactly once.
+// Every row carries its organization so switching tenants never posts a queued
+// movement into the wrong ledger.
 
 import type { MovementInput } from "@/lib/client/types";
 import { getDb, type OutboxRow } from "./db";
@@ -8,17 +10,21 @@ export function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  // Very old browsers: still unique enough for a single local device.
   return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-export async function enqueueMovement(payload: MovementInput, productName?: string): Promise<void> {
+export async function enqueueMovement(
+  orgId: string,
+  payload: MovementInput,
+  productName?: string,
+): Promise<void> {
   try {
     const db = getDb();
     const existing = await db.outbox.where("idempotencyKey").equals(payload.idempotencyKey).first();
     if (existing) return;
     const now = Date.now();
     await db.outbox.add({
+      orgId,
       idempotencyKey: payload.idempotencyKey,
       payload,
       status: "queued",
@@ -28,32 +34,37 @@ export async function enqueueMovement(payload: MovementInput, productName?: stri
       productName,
     });
   } catch {
-    // If IndexedDB is unavailable we cannot queue; the caller surfaces the failure.
     throw new Error("Could not save the movement offline. IndexedDB is unavailable.");
   }
 }
 
-export async function listOutbox(): Promise<OutboxRow[]> {
+export async function listOutbox(orgId: string): Promise<OutboxRow[]> {
   try {
-    return await getDb().outbox.orderBy("createdAt").toArray();
+    return await getDb().outbox.where("orgId").equals(orgId).sortBy("createdAt");
   } catch {
     return [];
   }
 }
 
-export async function countPending(): Promise<number> {
+export async function countPending(orgId: string): Promise<number> {
   try {
-    const db = getDb();
-    const queued = await db.outbox.where("status").anyOf("queued", "error").count();
-    return queued;
+    return await getDb()
+      .outbox.where("orgId")
+      .equals(orgId)
+      .filter((row) => row.status === "queued" || row.status === "error")
+      .count();
   } catch {
     return 0;
   }
 }
 
-export async function countConflicts(): Promise<number> {
+export async function countConflicts(orgId: string): Promise<number> {
   try {
-    return await getDb().outbox.where("status").equals("conflict").count();
+    return await getDb()
+      .outbox.where("orgId")
+      .equals(orgId)
+      .filter((row) => row.status === "conflict")
+      .count();
   } catch {
     return 0;
   }

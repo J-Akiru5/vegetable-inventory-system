@@ -1,10 +1,12 @@
 import { Badge } from "@vis/ui";
+import { useI18n } from "@/components/providers/language-provider";
 import type { MovementType, StockStatus } from "@/lib/client/types";
+import type { MessageKey } from "@/lib/i18n";
 
-const STATUS_LABEL: Record<StockStatus, string> = {
-  ok: "In stock",
-  low: "Low",
-  out: "Out",
+const STATUS_KEY: Record<StockStatus, MessageKey> = {
+  ok: "status.ok",
+  low: "status.low",
+  out: "status.out",
 };
 
 const STATUS_TONE: Record<StockStatus, "good" | "warn" | "bad"> = {
@@ -14,15 +16,16 @@ const STATUS_TONE: Record<StockStatus, "good" | "warn" | "bad"> = {
 };
 
 export function StatusBadge({ status }: { status: StockStatus }) {
-  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
+  const { t } = useI18n();
+  return <Badge tone={STATUS_TONE[status]}>{t(STATUS_KEY[status])}</Badge>;
 }
 
-const MOVEMENT_LABEL: Record<MovementType, string> = {
-  receive: "Received",
-  issue: "Issued",
-  waste: "Waste",
-  adjust: "Adjusted",
-  return: "Returned",
+const MOVEMENT_KEY: Record<MovementType, MessageKey> = {
+  receive: "movements.receive",
+  issue: "movements.issue",
+  waste: "movements.waste",
+  adjust: "movements.adjust",
+  return: "movements.return",
 };
 
 const MOVEMENT_TONE: Record<MovementType, "good" | "neutral" | "warn" | "bad" | "info"> = {
@@ -34,5 +37,6 @@ const MOVEMENT_TONE: Record<MovementType, "good" | "neutral" | "warn" | "bad" | 
 };
 
 export function MovementBadge({ type }: { type: MovementType }) {
-  return <Badge tone={MOVEMENT_TONE[type]}>{MOVEMENT_LABEL[type]}</Badge>;
+  const { t } = useI18n();
+  return <Badge tone={MOVEMENT_TONE[type]}>{t(MOVEMENT_KEY[type])}</Badge>;
 }

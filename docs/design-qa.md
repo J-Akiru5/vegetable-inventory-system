@@ -37,3 +37,18 @@ Run after integration, against the seeded database and a production build (or de
 
 Store screenshots under `docs/qa/` with the date and viewport in the filename. Do not claim a check
 passed unless the screenshot or command output exists.
+
+## v0.2.0 platform checks
+
+- [x] Dark theme dashboard, assistant, AI settings, members and More at 1440x1000.
+- [x] Hiligaynon shell, KPI labels, categories, roles and assistant answer.
+- [x] Light super-admin overview, organizations, users, AI and audit at 1440x1000.
+- [x] Mobile Tagalog dashboard, assistant and More at 390x844.
+- [x] Theme toggle sets `data-theme` and survives reload via `vis_theme`.
+- [x] Language switch sets `<html lang>` and survives logout/login via `vis_locale`.
+- [x] Viewer navigation hides create/receive actions; API returns 403.
+- [x] Super-admin sidebar hides empty tenant sections; platform-only bottom nav shows Super admin.
+- [x] No console errors in the headless QA run (favicon 404 fixed with metadata icons).
+
+Evidence: `docs/qa/dark-hil-*`, `docs/qa/platform-*`, `docs/qa/mobile-tl-*`; run `pnpm qa:platform`.
+

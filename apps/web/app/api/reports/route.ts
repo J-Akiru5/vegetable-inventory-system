@@ -1,11 +1,11 @@
 import { getReports } from "@vis/db";
-import { errorResponse, jsonError, requireSession } from "../../../lib/http";
+import { errorResponse, jsonError, requireAuth } from "../../../lib/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const auth = await requireAuth(request, "view_reports");
+  if (!auth.ok) return auth.response;
 
   const rawDays = new URL(request.url).searchParams.get("days");
   let days = 7;
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    return Response.json(getReports(days));
+    return Response.json(getReports(auth.context.orgId as string, days));
   } catch (error) {
     return jsonError(error);
   }

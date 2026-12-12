@@ -8,32 +8,56 @@ import {
   House,
   type LucideIcon,
   Package,
-  ScrollText,
+  ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { usePrefersReducedMotion } from "@/components/ui/motion";
+import type { Permission } from "@/lib/client/types";
+import type { MessageKey } from "@/lib/i18n";
 
 interface MobileItem {
   href: string;
-  label: string;
+  key: MessageKey;
   icon: LucideIcon;
   fillOnActive?: boolean;
   primary?: boolean;
+  permission?: Permission;
   alsoActiveFor?: string[];
 }
 
 const ITEMS: MobileItem[] = [
-  { href: "/", label: "Home", icon: House, fillOnActive: true },
-  { href: "/inventory", label: "Stock", icon: Package, fillOnActive: true },
-  { href: "/receive", label: "Receive", icon: ArrowDownToLine, primary: true },
-  { href: "/movements", label: "Log", icon: ScrollText },
+  { href: "/", key: "nav.home", icon: House, fillOnActive: true, permission: "view_dashboard" },
+  {
+    href: "/inventory",
+    key: "nav.stock",
+    icon: Package,
+    fillOnActive: true,
+    permission: "view_inventory",
+  },
+  {
+    href: "/receive",
+    key: "nav.receive",
+    icon: ArrowDownToLine,
+    primary: true,
+    permission: "record_movements",
+  },
+  {
+    href: "/assistant",
+    key: "nav.assistant",
+    icon: Sparkles,
+    fillOnActive: true,
+    permission: "use_ai",
+  },
   {
     href: "/more",
-    label: "More",
+    key: "nav.more",
     icon: Ellipsis,
     fillOnActive: true,
-    alsoActiveFor: ["/reorder", "/suppliers", "/reports", "/settings"],
+    alsoActiveFor: ["/movements", "/reorder", "/suppliers", "/reports", "/settings", "/superadmin"],
   },
 ];
 
@@ -44,6 +68,7 @@ function isActive(pathname: string, item: MobileItem): boolean {
 }
 
 function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
+  const { t } = useI18n();
   const iconRef = useRef<HTMLSpanElement>(null);
   const reduced = usePrefersReducedMotion();
   const Icon = item.icon;
@@ -89,15 +114,12 @@ function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
       </span>
       <span
         className={cn(
-          "text-[10px] font-semibold leading-none tracking-[0.01em]",
+          "max-w-[74px] truncate text-[10px] font-semibold leading-none tracking-[0.01em]",
           active ? "text-leaf" : "text-ink-soft",
         )}
       >
-        {item.label}
+        {t(item.key)}
       </span>
-      {item.href === "/more" ? (
-        <span className="sr-only">: suppliers, reports and settings</span>
-      ) : null}
       <span
         aria-hidden="true"
         className={cn("h-[3px] w-5 rounded-full", active ? "bg-celery" : "bg-transparent")}
@@ -107,14 +129,27 @@ function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
 }
 
 export function BottomNav({ pathname }: { pathname: string }) {
+  const { can, session } = useAuth();
+  const items = ITEMS.filter((item) => !item.permission || can(item.permission));
+  if (session?.platformAdmin) {
+    items.push({
+      href: "/superadmin",
+      key: "nav.superadmin",
+      icon: ShieldCheck,
+      fillOnActive: true,
+    });
+  }
   return (
     <nav
       aria-label="Primary"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-raised lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
-        {ITEMS.map((item) => (
+      <div
+        className="mx-auto grid h-16 max-w-lg"
+        style={{ gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))` }}
+      >
+        {items.map((item) => (
           <MobileTab key={item.href} item={item} active={isActive(pathname, item)} />
         ))}
       </div>
