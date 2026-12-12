@@ -15,20 +15,20 @@ The interface should feel like a well-kept paper ledger from a good market stall
 
 ## Palette
 
-| Token | Hex | Use |
-|---|---|---|
-| `--ink` | `#14201A` | Primary text, dark sidebar |
-| `--ink-soft` | `#33443A` | Secondary text on paper |
-| `--paper` | `#F4F1E6` | App background |
-| `--paper-raised` | `#FFFDF7` | Inputs, sheets, raised rows |
-| `--line` | `#D9D2BE` | Hairlines and borders |
-| `--leaf` | `#2F5D3A` | Primary action, active navigation |
-| `--leaf-deep` | `#1D3B2A` | Sidebar, headings |
-| `--celery` | `#C7E36B` | Positive stock, highlight mark |
-| `--carrot` | `#D9653B` | Low stock, destructive-adjacent |
-| `--beet` | `#8C3B57` | Expired / waste severity |
-| `--sky` | `#BFD8D2` | Informational tint |
-| `--muted` | `#6F7A6F` | Metadata, labels |
+| Token            | Hex       | Use                               |
+| ---------------- | --------- | --------------------------------- |
+| `--ink`          | `#14201A` | Primary text, dark sidebar        |
+| `--ink-soft`     | `#33443A` | Secondary text on paper           |
+| `--paper`        | `#F4F1E6` | App background                    |
+| `--paper-raised` | `#FFFDF7` | Inputs, sheets, raised rows       |
+| `--line`         | `#D9D2BE` | Hairlines and borders             |
+| `--leaf`         | `#2F5D3A` | Primary action, active navigation |
+| `--leaf-deep`    | `#1D3B2A` | Sidebar, headings                 |
+| `--celery`       | `#C7E36B` | Positive stock, highlight mark    |
+| `--carrot`       | `#D9653B` | Low stock, destructive-adjacent   |
+| `--beet`         | `#8C3B57` | Expired / waste severity          |
+| `--sky`          | `#BFD8D2` | Informational tint                |
+| `--muted`        | `#6F7A6F` | Metadata, labels                  |
 
 Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. The accent is celery, not a gradient.
 

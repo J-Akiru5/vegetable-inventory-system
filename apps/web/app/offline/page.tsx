@@ -7,9 +7,7 @@ export default function OfflinePage() {
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-leaf text-celery">
           <Leaf size={18} strokeWidth={1.8} />
         </span>
-        <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-          Offline
-        </p>
+        <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">Offline</p>
         <h1 className="mt-2 font-display text-3xl tracking-[-0.02em]">The ledger is still here.</h1>
         <p className="mt-3 text-sm leading-relaxed text-ink-soft">
           This page was not cached yet. Return to the dashboard to see the last known stock; queued

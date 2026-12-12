@@ -10,7 +10,11 @@
   },
   "linter": {
     "enabled": true,
-    "rules": { "recommended": true }
+    "rules": {
+      "recommended": true,
+      "suspicious": { "noUnknownAtRules": "off" },
+      "complexity": { "noImportantStyles": "off" }
+    }
   },
   "javascript": {
     "formatter": {

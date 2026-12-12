@@ -21,11 +21,11 @@ The orchestrator merges journals into `ssot` and updates `SSOT.md`.
 
 ## 2. Branches and versioning
 
-| Branch | Purpose |
-|---|---|
-| `main` | Release commits only. No direct feature work. |
-| `develop` | Integration branch. Agents branch from here and merge back here. |
-| `ssot` | Coordination records, contracts, task board. Orchestrator-owned. |
+| Branch        | Purpose                                                                       |
+| ------------- | ----------------------------------------------------------------------------- |
+| `main`        | Release commits only. No direct feature work.                                 |
+| `develop`     | Integration branch. Agents branch from here and merge back here.              |
+| `ssot`        | Coordination records, contracts, task board. Orchestrator-owned.              |
 | `feat/<area>` | One branch per workstream (`feat/database`, `feat/backend`, `feat/frontend`). |
 
 No `staging` branch. No environment branches. Version starts at **0.1.0** (`package.json`, `VERSION`,
@@ -33,12 +33,12 @@ No `staging` branch. No environment branches. Version starts at **0.1.0** (`pack
 
 ## 3. Ownership
 
-| Area | Owner | Files |
-|---|---|---|
-| Database | `database` agent | `packages/db/**`, `data/` schema/migrations/seeds, DB tests |
-| Backend | `backend` agent | `apps/web/app/api/**`, `apps/web/lib/auth/**`, `apps/web/lib/http/**`, API tests |
-| Frontend | `frontend` agent | `apps/web/app/(app)/**`, `apps/web/app/(auth)/**`, `apps/web/components/**`, `apps/web/public/**`, `packages/ui/**` |
-| Orchestration | orchestrator | root configs, `AGENTS.md`, `.ssot/**`, `docs/**`, branch integration, issues, releases |
+| Area          | Owner            | Files                                                                                                                                                                    |
+| ------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database      | `database` agent | `packages/db/**`, `data/` schema/migrations/seeds, DB tests                                                                                                              |
+| Backend       | `backend` agent  | `apps/web/app/api/**`, `apps/web/lib/auth/**`, `apps/web/lib/http/**`, API tests                                                                                         |
+| Frontend      | `frontend` agent | `apps/web/app/(app)/**`, `apps/web/app/(auth)/**`, `apps/web/components/**`, `apps/web/lib/offline/**`, `apps/web/lib/client/**`, `apps/web/public/**`, `packages/ui/**` |
+| Orchestration | orchestrator     | root configs, `AGENTS.md`, `.ssot/**`, `docs/**`, branch integration, issues, releases                                                                                   |
 
 Shared files (`package.json`, `pnpm-lock.yaml`, `turbo.json`, `apps/web/app/layout.tsx`, `apps/web/globals.css`)
 are orchestrator-owned. Request a change through the SSOT journal instead of editing them.

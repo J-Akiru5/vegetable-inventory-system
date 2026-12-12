@@ -17,7 +17,8 @@
     "db:migrate": "pnpm --filter @vis/db migrate",
     "db:seed": "pnpm --filter @vis/db seed",
     "db:reset": "pnpm --filter @vis/db reset",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "release:check": "node scripts/release-check.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm release:check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

@@ -22,7 +22,10 @@ export function StockBar({
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <div className={cn("h-full rounded-full transition-[width] duration-300", fill)} style={{ width: `${pct}%` }} />
+      <div
+        className={cn("h-full rounded-full transition-[width] duration-300", fill)}
+        style={{ width: `${pct}%` }}
+      />
     </div>
   );
 }

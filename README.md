@@ -1,0 +1,97 @@
+# Vegetable Inventory
+
+A local-first inventory ledger for a small vegetable stall. Receive crates, record spoilage, issue stock,
+and know what is left and what it is worth — even when the connection drops.
+
+**v0.1.0 · local-only · no cloud**
+
+## Quick start
+
+```powershell
+pnpm install
+pnpm db:reset      # create data/vegetable.db and seed it
+pnpm dev           # http://localhost:3000
+```
+
+The demo PIN is `2468`. Change `APP_PIN` in `.env.local` before entering real stock.
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+## What is in the box
+
+| Area     | Stack                                                |
+| -------- | ---------------------------------------------------- |
+| App      | Next.js 16 App Router, React 19, TypeScript          |
+| Styling  | Tailwind CSS 3, CSS tokens, `packages/ui` primitives |
+| Motion   | GSAP, reduced-motion aware                           |
+| Database | SQLite via Node `node:sqlite`, SQL migrations        |
+| Offline  | Dexie cache + persistent outbox + service worker     |
+| Auth     | Local PIN, HMAC-signed HttpOnly cookie               |
+| Tests    | Vitest (database and API)                            |
+
+## Data model
+
+Stock is a ledger, not a column:
+
+```text
+lots ──< movements
+  │         │
+  └── product
+```
+
+`movements.quantity_milli` is signed and append-only. Product and lot stock are views over the sum of
+movements. Quantities are integer thousandths (1 kg = 1000); money is integer centavos. No floats.
+
+A receive creates a lot and a positive movement. Issue, waste and adjust consume a lot. Waste and adjust
+require a reason. Corrections are compensating movements, never edits.
+
+## Offline behaviour
+
+- The app shell, catalog, dashboard and suppliers are cached in IndexedDB.
+- Movement mutations are written to a persistent outbox and replayed with an idempotency key.
+- The UI distinguishes queued, synced and conflict states.
+- The server is the stock authority; a cached quantity is never treated as truth.
+- `public/sw.js` caches static assets and serves `/offline` when a page is unavailable.
+
+## Scripts
+
+| Command              | What it does                                 |
+| -------------------- | -------------------------------------------- |
+| `pnpm dev`           | Run the web app on port 3000                 |
+| `pnpm build`         | Production build                             |
+| `pnpm typecheck`     | TypeScript across all packages               |
+| `pnpm test`          | Vitest across all packages                   |
+| `pnpm db:migrate`    | Apply the schema                             |
+| `pnpm db:seed`       | Seed products, suppliers, lots and movements |
+| `pnpm db:reset`      | Delete the local database, migrate and seed  |
+| `pnpm lint`          | Biome check                                  |
+| `pnpm release:check` | Verify version files and changelog agree     |
+
+## Repo map
+
+```text
+apps/web            Next.js app, API routes, pages, components
+packages/db         SQLite schema, repositories, seed, DB tests
+packages/ui         Design primitives and tokens
+.ssot/              Coordination source of truth (see AGENTS.md)
+DESIGN.md           Palette, typography, layout, motion rules
+PRODUCT.md          Users, jobs, scope, success signals
+```
+
+## Branches and versioning
+
+- `main` — release commits only.
+- `develop` — integration.
+- `ssot` — coordination records and agent journals.
+- `feat/*` — one branch per workstream.
+
+No `staging` branch. Version starts at `0.1.0`; `package.json`, `VERSION`, and `CHANGELOG.md` must agree.
+Tags and releases are published by the owner, not by agents.
+
+## Local-only
+
+Everything runs on this machine. There is no Vercel, Supabase cloud, analytics, or external API. The
+database is `data/vegetable.db` and is gitignored. Back it up by copying the file (or the `data/` folder)
+while the app is stopped.

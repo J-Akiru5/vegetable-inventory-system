@@ -6,6 +6,7 @@ Format:
 
 ```md
 ## 2026-12-12 14:05 — database
+
 - Task: VIS-002
 - Branch: feat/database
 - Commits: abc1234

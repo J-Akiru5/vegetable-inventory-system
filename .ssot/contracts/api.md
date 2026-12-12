@@ -25,37 +25,69 @@ type MovementType = "receive" | "issue" | "waste" | "adjust" | "return";
 type StockStatus = "ok" | "low" | "out";
 
 interface Product {
-  id: string; sku: string; name: string; category: string; unit: Unit;
-  reorderPointMilli: number; shelfLifeDays: number; defaultCostCentavos: number;
-  isActive: boolean; createdAt: string; updatedAt: string;
-  stockMilli: number; valueCentavos: number; lotCount: number;
-  nearestExpiry: string | null; status: StockStatus;
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  unit: Unit;
+  reorderPointMilli: number;
+  shelfLifeDays: number;
+  defaultCostCentavos: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  stockMilli: number;
+  valueCentavos: number;
+  lotCount: number;
+  nearestExpiry: string | null;
+  status: StockStatus;
 }
 
 interface Lot {
-  id: string; productId: string; supplierId: string | null; supplierName: string | null;
-  lotCode: string; receivedAt: string; expiresAt: string | null;
-  unitCostCentavos: number; stockMilli: number; valueCentavos: number;
+  id: string;
+  productId: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  lotCode: string;
+  receivedAt: string;
+  expiresAt: string | null;
+  unitCostCentavos: number;
+  stockMilli: number;
+  valueCentavos: number;
 }
 
 interface Movement {
-  id: string; lotId: string | null; productId: string; productName: string;
-  type: MovementType; quantityMilli: number; // signed as stored
-  unitCostCentavos: number | null; reason: string | null; note: string | null;
-  reference: string | null; occurredAt: string; createdBy: string; createdAt: string;
+  id: string;
+  lotId: string | null;
+  productId: string;
+  productName: string;
+  type: MovementType;
+  quantityMilli: number; // signed as stored
+  unitCostCentavos: number | null;
+  reason: string | null;
+  note: string | null;
+  reference: string | null;
+  occurredAt: string;
+  createdBy: string;
+  createdAt: string;
   idempotencyKey: string;
 }
 
 interface Supplier {
-  id: string; name: string; contactName: string | null; phone: string | null;
-  notes: string | null; isActive: boolean; createdAt: string;
+  id: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  notes: string | null;
+  isActive: boolean;
+  createdAt: string;
   lotCount?: number;
 }
 ```
 
 ## Dashboard
 
-`GET /api/dashboard` → 
+`GET /api/dashboard` →
 
 ```ts
 {
@@ -77,6 +109,7 @@ interface Supplier {
 ## Products
 
 `GET /api/products?q=&category=&status=` → `{ products: Product[] }`
+
 - `q` matches name or SKU, case-insensitive.
 - `status` is `all` (default), `low`, `out`, `ok`.
 - `category` exact match.
@@ -95,6 +128,7 @@ interface Supplier {
 ## Movements
 
 `GET /api/movements?type=&productId=&from=&to=&limit=` → `{ movements: Movement[] }`
+
 - default `limit` 100, max 500, newest first.
 
 `POST /api/movements` body:
@@ -117,6 +151,7 @@ interface Supplier {
 ```
 
 Rules:
+
 - `receive` is positive, requires a lot (existing or `lot` payload) and `unitCostCentavos`.
 - `issue` and `waste` are negative. If `lotId` is absent, allocate FEFO across lots with stock.
 - `adjust` uses `direction` (`in` positive, `out` negative) and requires `reason`.
@@ -168,11 +203,36 @@ The route processes items in order, each in its own transaction. One failure doe
 ```ts
 {
   days: number;
-  wasteByReason: { reason: string; quantityMilli: number; valueCentavos: number }[];
-  valueByCategory: { category: string; valueCentavos: number }[];
-  movementTrend: { date: string; receivedMilli: number; issuedMilli: number; wastedMilli: number }[];
-  topWasteProducts: { productId: string; name: string; quantityMilli: number; valueCentavos: number }[];
-  totals: { receivedCentavos: number; wastedCentavos: number; issuedCentavos: number };
+  wasteByReason: {
+    reason: string;
+    quantityMilli: number;
+    valueCentavos: number;
+  }
+  [];
+  valueByCategory: {
+    category: string;
+    valueCentavos: number;
+  }
+  [];
+  movementTrend: {
+    date: string;
+    receivedMilli: number;
+    issuedMilli: number;
+    wastedMilli: number;
+  }
+  [];
+  topWasteProducts: {
+    productId: string;
+    name: string;
+    quantityMilli: number;
+    valueCentavos: number;
+  }
+  [];
+  totals: {
+    receivedCentavos: number;
+    wastedCentavos: number;
+    issuedCentavos: number;
+  }
   generatedAt: string;
 }
 ```

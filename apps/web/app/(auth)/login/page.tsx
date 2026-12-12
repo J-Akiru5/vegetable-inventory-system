@@ -2,13 +2,18 @@
 
 import { Leaf } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function LoginPage() {
   const router = useRouter();
+  const pinRef = useRef<HTMLInputElement>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    pinRef.current?.focus();
+  }, []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -79,7 +84,9 @@ export default function LoginPage() {
         </div>
 
         <div className="w-full max-w-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">Staff access</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
+            Staff access
+          </p>
           <h2 className="mt-3 font-display text-3xl tracking-[-0.02em]">Enter the stall PIN</h2>
           <p className="mt-2 text-sm text-ink-soft">
             Four digits. The session lasts seven days on this device.
@@ -93,6 +100,7 @@ export default function LoginPage() {
               PIN
             </label>
             <input
+              ref={pinRef}
               id="pin"
               name="pin"
               inputMode="numeric"
@@ -102,7 +110,6 @@ export default function LoginPage() {
               onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
               className="h-14 w-full rounded border border-line bg-raised px-4 font-mono text-2xl tracking-[0.35em] text-ink shadow-sm outline-none transition focus:border-leaf"
               placeholder="••••"
-              autoFocus
             />
             {error ? (
               <p role="alert" className="mt-3 text-sm text-beet">

@@ -212,7 +212,9 @@ export function listProducts(filter: ProductFilter = {}): Product[] {
     params.push(filter.status);
   }
   const rows = getDb()
-    .prepare(`SELECT * FROM v_product_stock WHERE ${clauses.join(" AND ")} ORDER BY name COLLATE NOCASE`)
+    .prepare(
+      `SELECT * FROM v_product_stock WHERE ${clauses.join(" AND ")} ORDER BY name COLLATE NOCASE`,
+    )
     .all(...params) as Record<string, unknown>[];
   return rows.map(mapProduct);
 }
@@ -293,14 +295,17 @@ export function updateProduct(id: string, patch: ProductPatch): Product {
   }
   if (patch.reorderPointMilli !== undefined)
     add("reorder_point_milli", Math.max(0, int(patch.reorderPointMilli)));
-  if (patch.shelfLifeDays !== undefined) add("shelf_life_days", Math.max(0, int(patch.shelfLifeDays)));
+  if (patch.shelfLifeDays !== undefined)
+    add("shelf_life_days", Math.max(0, int(patch.shelfLifeDays)));
   if (patch.defaultCostCentavos !== undefined)
     add("default_cost_centavos", Math.max(0, int(patch.defaultCostCentavos)));
   if (patch.isActive !== undefined) add("is_active", patch.isActive ? 1 : 0);
   if (fields.length === 0) return existing;
   add("updated_at", nowIso());
   values.push(id);
-  getDb().prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`).run(...values);
+  getDb()
+    .prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`)
+    .run(...values);
   return getProductSummary(id);
 }
 
@@ -431,7 +436,11 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
     .get(input.idempotencyKey) as { request_hash: string; response_json: string } | undefined;
   if (existing) {
     if (existing.request_hash !== requestHash) {
-      throw new AppError("idempotency_reuse", "Idempotency key reused with a different payload", 409);
+      throw new AppError(
+        "idempotency_reuse",
+        "Idempotency key reused with a different payload",
+        409,
+      );
     }
     const movement = JSON.parse(existing.response_json) as Movement;
     return { movement, duplicate: true };
@@ -442,7 +451,10 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
     .get(input.productId) as Record<string, unknown> | undefined;
   if (!productRow) throw new AppError("not_found", "Product not found", 404);
 
-  if (input.type === "receive" && (!Number.isInteger(input.unitCostCentavos ?? NaN) || (input.unitCostCentavos ?? 0) < 0)) {
+  if (
+    input.type === "receive" &&
+    (!Number.isInteger(input.unitCostCentavos ?? NaN) || (input.unitCostCentavos ?? 0) < 0)
+  ) {
     throw new AppError("invalid_input", "unitCostCentavos is required for receive");
   }
   if ((input.type === "waste" || input.type === "adjust") && !input.reason?.trim()) {
@@ -568,9 +580,7 @@ export function syncMovements(inputs: MovementInput[]): SyncResult[] {
         return {
           idempotencyKey: input.idempotencyKey,
           status:
-            error.code === "insufficient_stock" || error.code === "conflict"
-              ? "conflict"
-              : "error",
+            error.code === "insufficient_stock" || error.code === "conflict" ? "conflict" : "error",
           message: error.message,
         };
       }

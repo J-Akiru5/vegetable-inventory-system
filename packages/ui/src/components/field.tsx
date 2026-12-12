@@ -50,7 +50,10 @@ export function Label({
 }) {
   return (
     <div className="mb-1.5 flex items-baseline justify-between gap-3">
-      <label htmlFor={htmlFor} className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+      <label
+        htmlFor={htmlFor}
+        className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted"
+      >
         {children}
       </label>
       {hint ? <span className="text-[11px] text-muted">{hint}</span> : null}
