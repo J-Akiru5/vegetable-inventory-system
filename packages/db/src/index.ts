@@ -1,0 +1,786 @@
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import {
+  AppError,
+  type Catalog,
+  type Dashboard,
+  type Lot,
+  type Movement,
+  type MovementFilter,
+  type MovementInput,
+  type Product,
+  type ProductFilter,
+  type ProductInput,
+  type ProductPatch,
+  type Report,
+  type StockStatus,
+  type Supplier,
+  type SupplierInput,
+  type SyncResult,
+  type Unit,
+} from "./types";
+
+export * from "./types";
+
+const UNITS: Unit[] = ["kg", "g", "piece", "crate", "bunch"];
+
+function findRoot(start = process.cwd()): string {
+  let dir = start;
+  for (;;) {
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return start;
+    dir = parent;
+  }
+}
+
+function dbPath(): string {
+  const configured = process.env.DATABASE_PATH;
+  if (configured && configured.trim().length > 0) {
+    return resolve(process.cwd(), configured);
+  }
+  return join(findRoot(), "data", "vegetable.db");
+}
+
+let database: DatabaseSync | null = null;
+
+export function getDb(): DatabaseSync {
+  if (database) return database;
+  const path = dbPath();
+  mkdirSync(dirname(path), { recursive: true });
+  database = new DatabaseSync(path);
+  database.exec("PRAGMA journal_mode = WAL;");
+  database.exec("PRAGMA foreign_keys = ON;");
+  database.exec("PRAGMA busy_timeout = 5000;");
+  return database;
+}
+
+export function migrate(): void {
+  const db = getDb();
+  const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
+  db.exec(schema);
+}
+
+export function resetDatabase(): void {
+  if (database) {
+    database.close();
+    database = null;
+  }
+  const path = dbPath();
+  for (const suffix of ["", "-wal", "-shm"]) {
+    rmSync(`${path}${suffix}`, { force: true });
+  }
+  migrate();
+}
+
+function transaction<T>(fn: () => T): T {
+  const db = getDb();
+  db.exec("BEGIN IMMEDIATE;");
+  try {
+    const result = fn();
+    db.exec("COMMIT;");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK;");
+    throw error;
+  }
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
+}
+
+function hashRequest(value: unknown): string {
+  return createHash("sha256").update(stableStringify(value)).digest("hex");
+}
+
+function int(value: unknown): number {
+  return typeof value === "number" ? Math.trunc(value) : Number(value ?? 0);
+}
+
+function bool(value: unknown): boolean {
+  return int(value) === 1;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function mapProduct(row: Record<string, unknown>): Product {
+  return {
+    id: String(row.id),
+    sku: String(row.sku),
+    name: String(row.name),
+    category: String(row.category),
+    unit: String(row.unit) as Unit,
+    reorderPointMilli: int(row.reorder_point_milli),
+    shelfLifeDays: int(row.shelf_life_days),
+    defaultCostCentavos: int(row.default_cost_centavos),
+    isActive: bool(row.is_active),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+    stockMilli: int(row.stock_milli),
+    valueCentavos: int(row.value_centavos),
+    lotCount: int(row.lot_count),
+    nearestExpiry: text(row.nearest_expiry),
+    status: String(row.status) as StockStatus,
+  };
+}
+
+function mapLot(row: Record<string, unknown>): Lot {
+  const stock = int(row.stock_milli);
+  const cost = int(row.unit_cost_centavos);
+  return {
+    id: String(row.lot_id ?? row.id),
+    productId: String(row.product_id),
+    supplierId: text(row.supplier_id),
+    supplierName: text(row.supplier_name),
+    lotCode: String(row.lot_code),
+    receivedAt: String(row.received_at),
+    expiresAt: text(row.expires_at),
+    unitCostCentavos: cost,
+    stockMilli: stock,
+    valueCentavos: Math.trunc((stock * cost + 500) / 1000),
+  };
+}
+
+function mapSupplier(row: Record<string, unknown>): Supplier {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    contactName: text(row.contact_name),
+    phone: text(row.phone),
+    notes: text(row.notes),
+    isActive: bool(row.is_active),
+    createdAt: String(row.created_at),
+    lotCount: row.lot_count === undefined ? undefined : int(row.lot_count),
+  };
+}
+
+function mapMovement(row: Record<string, unknown>): Movement {
+  return {
+    id: String(row.id),
+    lotId: text(row.lot_id),
+    productId: String(row.product_id),
+    productName: String(row.product_name ?? ""),
+    type: String(row.type) as Movement["type"],
+    quantityMilli: int(row.quantity_milli),
+    unitCostCentavos: row.unit_cost_centavos === null ? null : int(row.unit_cost_centavos),
+    reason: text(row.reason),
+    note: text(row.note),
+    reference: text(row.reference),
+    occurredAt: String(row.occurred_at),
+    createdBy: String(row.created_by),
+    createdAt: String(row.created_at),
+    idempotencyKey: String(row.idempotency_key),
+  };
+}
+
+function getProductSummary(id: string): Product {
+  const row = getDb().prepare("SELECT * FROM v_product_stock WHERE id = ?").get(id) as
+    | Record<string, unknown>
+    | undefined;
+  if (!row) throw new AppError("not_found", "Product not found", 404);
+  return mapProduct(row);
+}
+
+export function listProducts(filter: ProductFilter = {}): Product[] {
+  const clauses: string[] = ["is_active = 1"];
+  const params: Array<string | number> = [];
+  if (filter.q?.trim()) {
+    clauses.push("(lower(name) LIKE lower(?) OR lower(sku) LIKE lower(?))");
+    const like = `%${filter.q.trim()}%`;
+    params.push(like, like);
+  }
+  if (filter.category && filter.category !== "all") {
+    clauses.push("category = ?");
+    params.push(filter.category);
+  }
+  if (filter.status && filter.status !== "all") {
+    clauses.push("status = ?");
+    params.push(filter.status);
+  }
+  const rows = getDb()
+    .prepare(`SELECT * FROM v_product_stock WHERE ${clauses.join(" AND ")} ORDER BY name COLLATE NOCASE`)
+    .all(...params) as Record<string, unknown>[];
+  return rows.map(mapProduct);
+}
+
+export function getProduct(id: string): {
+  product: Product;
+  lots: Lot[];
+  movements: Movement[];
+} {
+  const product = getProductSummary(id);
+  const lots = getDb()
+    .prepare(
+      `SELECT v.*, s.name AS supplier_name
+       FROM v_lot_stock v
+       LEFT JOIN suppliers s ON s.id = v.supplier_id
+       WHERE v.product_id = ?
+       ORDER BY (v.expires_at IS NULL), v.expires_at, v.received_at, v.lot_code`,
+    )
+    .all(id) as Record<string, unknown>[];
+  const movements = getDb()
+    .prepare(
+      `SELECT m.*, p.name AS product_name
+       FROM movements m JOIN products p ON p.id = m.product_id
+       WHERE m.product_id = ? ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT 100`,
+    )
+    .all(id) as Record<string, unknown>[];
+  return { product, lots: lots.map(mapLot), movements: movements.map(mapMovement) };
+}
+
+export function createProduct(input: ProductInput): Product {
+  if (!UNITS.includes(input.unit)) throw new AppError("invalid_input", "Invalid unit");
+  if (!input.sku?.trim() || !input.name?.trim() || !input.category?.trim()) {
+    throw new AppError("invalid_input", "SKU, name and category are required");
+  }
+  const id = randomUUID();
+  const at = nowIso();
+  try {
+    getDb()
+      .prepare(
+        `INSERT INTO products
+         (id, sku, name, category, unit, reorder_point_milli, shelf_life_days, default_cost_centavos, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      )
+      .run(
+        id,
+        input.sku.trim(),
+        input.name.trim(),
+        input.category.trim(),
+        input.unit,
+        Math.max(0, int(input.reorderPointMilli)),
+        Math.max(0, int(input.shelfLifeDays ?? 7)),
+        Math.max(0, int(input.defaultCostCentavos)),
+        at,
+        at,
+      );
+  } catch (error) {
+    if (String(error).includes("UNIQUE")) {
+      throw new AppError("conflict", "SKU already exists", 409);
+    }
+    throw error;
+  }
+  return getProductSummary(id);
+}
+
+export function updateProduct(id: string, patch: ProductPatch): Product {
+  const existing = getProductSummary(id);
+  const fields: string[] = [];
+  const values: Array<string | number> = [];
+  const add = (column: string, value: string | number) => {
+    fields.push(`${column} = ?`);
+    values.push(value);
+  };
+  if (patch.name !== undefined) add("name", patch.name.trim());
+  if (patch.category !== undefined) add("category", patch.category.trim());
+  if (patch.unit !== undefined) {
+    if (!UNITS.includes(patch.unit)) throw new AppError("invalid_input", "Invalid unit");
+    add("unit", patch.unit);
+  }
+  if (patch.reorderPointMilli !== undefined)
+    add("reorder_point_milli", Math.max(0, int(patch.reorderPointMilli)));
+  if (patch.shelfLifeDays !== undefined) add("shelf_life_days", Math.max(0, int(patch.shelfLifeDays)));
+  if (patch.defaultCostCentavos !== undefined)
+    add("default_cost_centavos", Math.max(0, int(patch.defaultCostCentavos)));
+  if (patch.isActive !== undefined) add("is_active", patch.isActive ? 1 : 0);
+  if (fields.length === 0) return existing;
+  add("updated_at", nowIso());
+  values.push(id);
+  getDb().prepare(`UPDATE products SET ${fields.join(", ")} WHERE id = ?`).run(...values);
+  return getProductSummary(id);
+}
+
+export function listSuppliers(): Supplier[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT s.*, COUNT(l.id) AS lot_count
+       FROM suppliers s LEFT JOIN lots l ON l.supplier_id = s.id
+       WHERE s.is_active = 1
+       GROUP BY s.id ORDER BY s.name COLLATE NOCASE`,
+    )
+    .all() as Record<string, unknown>[];
+  return rows.map(mapSupplier);
+}
+
+export function createSupplier(input: SupplierInput): Supplier {
+  if (!input.name?.trim()) throw new AppError("invalid_input", "Supplier name is required");
+  const id = randomUUID();
+  getDb()
+    .prepare(
+      `INSERT INTO suppliers (id, name, contact_name, phone, notes, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+    )
+    .run(
+      id,
+      input.name.trim(),
+      input.contactName?.trim() || null,
+      input.phone?.trim() || null,
+      input.notes?.trim() || null,
+      nowIso(),
+    );
+  const row = getDb().prepare("SELECT * FROM suppliers WHERE id = ?").get(id) as Record<
+    string,
+    unknown
+  >;
+  return mapSupplier(row);
+}
+
+export function listMovements(filter: MovementFilter = {}): Movement[] {
+  const clauses: string[] = ["1 = 1"];
+  const params: Array<string | number> = [];
+  if (filter.type) {
+    clauses.push("m.type = ?");
+    params.push(filter.type);
+  }
+  if (filter.productId) {
+    clauses.push("m.product_id = ?");
+    params.push(filter.productId);
+  }
+  if (filter.from) {
+    clauses.push("m.occurred_at >= ?");
+    params.push(filter.from);
+  }
+  if (filter.to) {
+    clauses.push("m.occurred_at <= ?");
+    params.push(filter.to);
+  }
+  const limit = Math.min(500, Math.max(1, int(filter.limit ?? 100)));
+  params.push(limit);
+  const rows = getDb()
+    .prepare(
+      `SELECT m.*, p.name AS product_name
+       FROM movements m JOIN products p ON p.id = m.product_id
+       WHERE ${clauses.join(" AND ")}
+       ORDER BY m.occurred_at DESC, m.created_at DESC LIMIT ?`,
+    )
+    .all(...params) as Record<string, unknown>[];
+  return rows.map(mapMovement);
+}
+
+function getMovementRow(id: string): Movement {
+  const row = getDb()
+    .prepare(
+      `SELECT m.*, p.name AS product_name
+       FROM movements m JOIN products p ON p.id = m.product_id WHERE m.id = ?`,
+    )
+    .get(id) as Record<string, unknown> | undefined;
+  if (!row) throw new AppError("not_found", "Movement not found", 404);
+  return mapMovement(row);
+}
+
+function lotStock(lotId: string): number {
+  const row = getDb()
+    .prepare("SELECT COALESCE(SUM(quantity_milli), 0) AS stock FROM movements WHERE lot_id = ?")
+    .get(lotId) as { stock: number };
+  return int(row.stock);
+}
+
+function findLotForProduct(lotId: string, productId: string): Record<string, unknown> {
+  const lot = getDb().prepare("SELECT * FROM lots WHERE id = ?").get(lotId) as
+    | Record<string, unknown>
+    | undefined;
+  if (!lot) throw new AppError("not_found", "Lot not found", 404);
+  if (String(lot.product_id) !== productId) {
+    throw new AppError("invalid_input", "Lot does not belong to this product");
+  }
+  return lot;
+}
+
+function fefoLot(productId: string, requiredMilli: number): string {
+  const lots = getDb()
+    .prepare(
+      `SELECT v.lot_id, v.stock_milli
+       FROM v_lot_stock v
+       WHERE v.product_id = ? AND v.stock_milli > 0
+       ORDER BY (v.expires_at IS NULL), v.expires_at, v.received_at, v.lot_id`,
+    )
+    .all(productId) as Array<{ lot_id: string; stock_milli: number }>;
+  const usable = lots.find((lot) => int(lot.stock_milli) >= requiredMilli);
+  if (usable) return String(usable.lot_id);
+  const available = lots.reduce((sum, lot) => sum + int(lot.stock_milli), 0);
+  throw new AppError("insufficient_stock", "Not enough stock in a single lot", 409, {
+    availableMilli: available,
+  });
+}
+
+export function createMovement(input: MovementInput): { movement: Movement; duplicate?: boolean } {
+  if (!input.idempotencyKey?.trim()) {
+    throw new AppError("invalid_input", "idempotencyKey is required");
+  }
+  if (!Number.isInteger(input.quantityMilli) || input.quantityMilli <= 0) {
+    throw new AppError("invalid_input", "quantityMilli must be a positive integer");
+  }
+  const db = getDb();
+  const requestHash = hashRequest(input);
+  const existing = db
+    .prepare("SELECT request_hash, response_json FROM idempotency_keys WHERE key = ?")
+    .get(input.idempotencyKey) as { request_hash: string; response_json: string } | undefined;
+  if (existing) {
+    if (existing.request_hash !== requestHash) {
+      throw new AppError("idempotency_reuse", "Idempotency key reused with a different payload", 409);
+    }
+    const movement = JSON.parse(existing.response_json) as Movement;
+    return { movement, duplicate: true };
+  }
+
+  const productRow = db
+    .prepare("SELECT * FROM products WHERE id = ? AND is_active = 1")
+    .get(input.productId) as Record<string, unknown> | undefined;
+  if (!productRow) throw new AppError("not_found", "Product not found", 404);
+
+  if (input.type === "receive" && (!Number.isInteger(input.unitCostCentavos ?? NaN) || (input.unitCostCentavos ?? 0) < 0)) {
+    throw new AppError("invalid_input", "unitCostCentavos is required for receive");
+  }
+  if ((input.type === "waste" || input.type === "adjust") && !input.reason?.trim()) {
+    throw new AppError("invalid_input", "A reason is required");
+  }
+
+  return transaction(() => {
+    let lotId = input.lotId;
+    let unitCost = input.unitCostCentavos;
+
+    if (input.type === "receive" || input.type === "return") {
+      if (lotId) {
+        const lot = findLotForProduct(lotId, input.productId);
+        unitCost = unitCost ?? int(lot.unit_cost_centavos);
+      } else {
+        if (!input.lot?.lotCode?.trim()) {
+          throw new AppError("invalid_input", "A lot is required to receive stock");
+        }
+        const existingLot = db
+          .prepare("SELECT * FROM lots WHERE product_id = ? AND lot_code = ?")
+          .get(input.productId, input.lot.lotCode.trim()) as Record<string, unknown> | undefined;
+        if (existingLot) {
+          lotId = String(existingLot.id);
+          unitCost = unitCost ?? int(existingLot.unit_cost_centavos);
+        } else {
+          lotId = randomUUID();
+          const at = input.occurredAt ?? nowIso();
+          db.prepare(
+            `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(
+            lotId,
+            input.productId,
+            input.lot.supplierId ?? null,
+            input.lot.lotCode.trim(),
+            at,
+            input.lot.expiresAt ?? null,
+            Math.max(0, int(unitCost ?? productRow.default_cost_centavos)),
+            nowIso(),
+          );
+        }
+      }
+    } else if (!lotId && input.type === "adjust" && input.direction === "in") {
+      lotId = randomUUID();
+      db.prepare(
+        `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at, unit_cost_centavos, created_at)
+         VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)`,
+      ).run(
+        lotId,
+        input.productId,
+        `ADJ-${(input.occurredAt ?? nowIso()).slice(0, 10)}-${lotId.slice(0, 6)}`,
+        input.occurredAt ?? nowIso(),
+        Math.max(0, int(unitCost ?? productRow.default_cost_centavos)),
+        nowIso(),
+      );
+    } else if (!lotId) {
+      lotId = fefoLot(input.productId, input.quantityMilli);
+    } else {
+      findLotForProduct(lotId, input.productId);
+    }
+
+    const direction =
+      input.type === "receive" || input.type === "return"
+        ? 1
+        : input.type === "issue" || input.type === "waste"
+          ? -1
+          : input.direction === "in"
+            ? 1
+            : -1;
+    const signed = direction * input.quantityMilli;
+
+    if (signed < 0 && lotId) {
+      const available = lotStock(lotId);
+      if (available + signed < 0) {
+        throw new AppError("insufficient_stock", "Not enough stock in this lot", 409, {
+          availableMilli: available,
+        });
+      }
+    }
+
+    const id = randomUUID();
+    const occurredAt = input.occurredAt ?? nowIso();
+    db.prepare(
+      `INSERT INTO movements
+       (id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      lotId ?? null,
+      input.productId,
+      input.type,
+      signed,
+      unitCost ?? null,
+      input.reason?.trim() || null,
+      input.note?.trim() || null,
+      input.reference?.trim() || null,
+      occurredAt,
+      input.createdBy ?? "Admin",
+      input.idempotencyKey,
+      nowIso(),
+    );
+    db.prepare("UPDATE products SET updated_at = ? WHERE id = ?").run(nowIso(), input.productId);
+
+    const movement = getMovementRow(id);
+    db.prepare(
+      "INSERT INTO idempotency_keys (key, request_hash, response_json, created_at) VALUES (?, ?, ?, ?)",
+    ).run(input.idempotencyKey, requestHash, JSON.stringify(movement), nowIso());
+    return { movement };
+  });
+}
+
+export function syncMovements(inputs: MovementInput[]): SyncResult[] {
+  return inputs.map((input) => {
+    try {
+      const result = createMovement(input);
+      return {
+        idempotencyKey: input.idempotencyKey,
+        status: result.duplicate ? "duplicate" : "synced",
+        movement: result.movement,
+      };
+    } catch (error) {
+      if (error instanceof AppError) {
+        return {
+          idempotencyKey: input.idempotencyKey,
+          status:
+            error.code === "insufficient_stock" || error.code === "conflict"
+              ? "conflict"
+              : "error",
+          message: error.message,
+        };
+      }
+      return {
+        idempotencyKey: input.idempotencyKey,
+        status: "error",
+        message: "Unexpected error",
+      };
+    }
+  });
+}
+
+export function getDashboard(): Dashboard {
+  const db = getDb();
+  const warningDays = int(getSettings().expiryWarningDays ?? "3");
+  const products = listProducts({ status: "all" });
+  const lowStock = products.filter((p) => p.status !== "ok").slice(0, 8);
+  const now = new Date();
+  const warning = new Date(now.getTime() + warningDays * 86_400_000).toISOString();
+  const expiringRows = db
+    .prepare(
+      `SELECT v.*, s.name AS supplier_name
+       FROM v_lot_stock v LEFT JOIN suppliers s ON s.id = v.supplier_id
+       WHERE v.stock_milli > 0 AND v.expires_at IS NOT NULL AND v.expires_at <= ?
+       ORDER BY v.expires_at LIMIT 8`,
+    )
+    .all(warning) as Record<string, unknown>[];
+  const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const waste = db
+    .prepare(
+      `SELECT CAST((COALESCE(SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, l.unit_cost_centavos, 0)), 0) + 500) / 1000 AS INTEGER) AS value
+       FROM movements m LEFT JOIN lots l ON l.id = m.lot_id
+       WHERE m.type = 'waste' AND m.occurred_at >= ?`,
+    )
+    .get(since) as { value: number };
+  const count = db
+    .prepare("SELECT COUNT(*) AS n FROM movements WHERE occurred_at >= ?")
+    .get(since) as { n: number };
+  const expiringTotal = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM v_lot_stock
+       WHERE stock_milli > 0 AND expires_at IS NOT NULL AND expires_at <= ?`,
+    )
+    .get(warning) as { n: number };
+  const breakdown = db
+    .prepare(
+      `SELECT category, SUM(value_centavos) AS value FROM v_product_stock
+       WHERE is_active = 1 GROUP BY category ORDER BY value DESC`,
+    )
+    .all() as Array<{ category: string; value: number }>;
+
+  return {
+    kpis: {
+      inventoryValueCentavos: products.reduce((sum, p) => sum + p.valueCentavos, 0),
+      lowStockCount: products.filter((p) => p.status !== "ok").length,
+      expiringCount: int(expiringTotal.n),
+      waste7dCentavos: int(waste.value),
+      movementCount7d: int(count.n),
+    },
+    lowStock,
+    expiring: expiringRows.map(mapLot),
+    recentMovements: listMovements({ limit: 8 }),
+    categoryBreakdown: breakdown.map((row) => ({
+      category: row.category,
+      valueCentavos: int(row.value),
+    })),
+    generatedAt: nowIso(),
+  };
+}
+
+export function getReports(days = 7): Report {
+  const db = getDb();
+  const windowDays = Math.min(90, Math.max(1, int(days)));
+  const since = new Date(Date.now() - windowDays * 86_400_000).toISOString();
+  const wasteByReason = db
+    .prepare(
+      `SELECT COALESCE(reason, 'unspecified') AS reason,
+              SUM(ABS(quantity_milli)) AS quantity_milli,
+              CAST((SUM(ABS(quantity_milli) * COALESCE(unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
+       FROM movements WHERE type = 'waste' AND occurred_at >= ?
+       GROUP BY COALESCE(reason, 'unspecified') ORDER BY value_centavos DESC`,
+    )
+    .all(since) as Array<{ reason: string; quantity_milli: number; value_centavos: number }>;
+  const valueByCategory = db
+    .prepare(
+      `SELECT category, SUM(value_centavos) AS value_centavos FROM v_product_stock
+       WHERE is_active = 1 GROUP BY category ORDER BY value_centavos DESC`,
+    )
+    .all() as Array<{ category: string; value_centavos: number }>;
+  const trend = db
+    .prepare(
+      `SELECT substr(occurred_at, 1, 10) AS date,
+              SUM(CASE WHEN type IN ('receive','return') THEN quantity_milli ELSE 0 END) AS received_milli,
+              SUM(CASE WHEN type = 'issue' THEN ABS(quantity_milli) ELSE 0 END) AS issued_milli,
+              SUM(CASE WHEN type = 'waste' THEN ABS(quantity_milli) ELSE 0 END) AS wasted_milli
+       FROM movements WHERE occurred_at >= ?
+       GROUP BY substr(occurred_at, 1, 10) ORDER BY date`,
+    )
+    .all(since) as Array<{
+    date: string;
+    received_milli: number;
+    issued_milli: number;
+    wasted_milli: number;
+  }>;
+  const topWaste = db
+    .prepare(
+      `SELECT m.product_id, p.name, SUM(ABS(m.quantity_milli)) AS quantity_milli,
+              CAST((SUM(ABS(m.quantity_milli) * COALESCE(m.unit_cost_centavos, 0)) + 500) / 1000 AS INTEGER) AS value_centavos
+       FROM movements m JOIN products p ON p.id = m.product_id
+       WHERE m.type = 'waste' AND m.occurred_at >= ?
+       GROUP BY m.product_id, p.name ORDER BY value_centavos DESC LIMIT 5`,
+    )
+    .all(since) as Array<{
+    product_id: string;
+    name: string;
+    quantity_milli: number;
+    value_centavos: number;
+  }>;
+  const totals = db
+    .prepare(
+      `SELECT
+        CAST((SUM(CASE WHEN type IN ('receive','return') THEN quantity_milli * COALESCE(unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS received,
+        CAST((SUM(CASE WHEN type = 'waste' THEN ABS(quantity_milli) * COALESCE(unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS wasted,
+        CAST((SUM(CASE WHEN type = 'issue' THEN ABS(quantity_milli) * COALESCE(unit_cost_centavos, 0) ELSE 0 END) + 500) / 1000 AS INTEGER) AS issued
+       FROM movements WHERE occurred_at >= ?`,
+    )
+    .get(since) as { received: number; wasted: number; issued: number };
+
+  return {
+    days: windowDays,
+    wasteByReason: wasteByReason.map((row) => ({
+      reason: row.reason,
+      quantityMilli: int(row.quantity_milli),
+      valueCentavos: int(row.value_centavos),
+    })),
+    valueByCategory: valueByCategory.map((row) => ({
+      category: row.category,
+      valueCentavos: int(row.value_centavos),
+    })),
+    movementTrend: trend.map((row) => ({
+      date: row.date,
+      receivedMilli: int(row.received_milli),
+      issuedMilli: int(row.issued_milli),
+      wastedMilli: int(row.wasted_milli),
+    })),
+    topWasteProducts: topWaste.map((row) => ({
+      productId: row.product_id,
+      name: row.name,
+      quantityMilli: int(row.quantity_milli),
+      valueCentavos: int(row.value_centavos),
+    })),
+    totals: {
+      receivedCentavos: int(totals.received),
+      wastedCentavos: int(totals.wasted),
+      issuedCentavos: int(totals.issued),
+    },
+    generatedAt: nowIso(),
+  };
+}
+
+export function getSettings(): Record<string, string> {
+  const rows = getDb().prepare("SELECT key, value FROM settings").all() as Array<{
+    key: string;
+    value: string;
+  }>;
+  return Object.fromEntries(rows.map((row) => [row.key, row.value]));
+}
+
+export function updateSettings(values: Record<string, string>): Record<string, string> {
+  const allowed = ["storeName", "currency", "lowStockDefaultMilli", "expiryWarningDays"];
+  const db = getDb();
+  transaction(() => {
+    const statement = db.prepare(
+      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    );
+    for (const key of allowed) {
+      if (values[key] !== undefined) statement.run(key, String(values[key]));
+    }
+  });
+  return getSettings();
+}
+
+export function getCatalog(): Catalog {
+  const db = getDb();
+  const lots = db
+    .prepare(
+      `SELECT v.*, s.name AS supplier_name FROM v_lot_stock v
+       LEFT JOIN suppliers s ON s.id = v.supplier_id
+       WHERE v.stock_milli > 0 ORDER BY v.expires_at IS NULL, v.expires_at`,
+    )
+    .all() as Record<string, unknown>[];
+  const versionRow = db
+    .prepare(
+      `SELECT MAX(value) AS version FROM (
+         SELECT MAX(updated_at) AS value FROM products
+         UNION ALL SELECT MAX(created_at) AS value FROM movements
+       )`,
+    )
+    .get() as { version: string | null };
+  return {
+    products: listProducts({ status: "all" }),
+    lots: lots.map(mapLot),
+    suppliers: listSuppliers(),
+    settings: getSettings(),
+    serverTime: nowIso(),
+    version: versionRow.version ?? nowIso(),
+  };
+}
+
+export function getHealth(): { ok: true; version: string; db: "ok"; time: string } {
+  getDb().prepare("SELECT 1").get();
+  return { ok: true, version: "0.1.0", db: "ok", time: nowIso() };
+}

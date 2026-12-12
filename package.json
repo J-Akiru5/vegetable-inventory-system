@@ -1,0 +1,28 @@
+{
+  "name": "vegetable-inventory-system",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.3",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "turbo dev --filter=@vis/web",
+    "build": "turbo build",
+    "start": "pnpm --filter @vis/web start",
+    "typecheck": "turbo typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "turbo test",
+    "db:migrate": "pnpm --filter @vis/db migrate",
+    "db:seed": "pnpm --filter @vis/db seed",
+    "db:reset": "pnpm --filter @vis/db reset",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "tsx": "^4.23.15",
+    "turbo": "^2.11.14",
+    "typescript": "^5.9.3"
+  }
+}

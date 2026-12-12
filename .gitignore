@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.turbo/
+data/*.db
+data/*.db-*
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
