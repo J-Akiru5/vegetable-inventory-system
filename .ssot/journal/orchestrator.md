@@ -62,3 +62,5 @@
 - 2026-12-12: Localization and platform membership increment on develop 7c04084. Full EN/TL/HIL dictionary parity with a test, localized More/Settings/member/AI/superadmin copy, platform attach/detach of existing accounts, generic error localization, theme-color prepaint, login mobile heading, 27 DB + 44 web tests, zero console errors in QA. CI checked after push.
 
 - 2026-12-12: Session revocation and final guards on develop f3cf83d. Schema v3 adds users.session_version (applied to the local dev DB with pnpm db:migrate). Tokens carry the generation; PIN changes invalidate all prior sessions and the active device gets a fresh cookie. Live check: old token 401, new token 200. Members cannot change their own role. Localized generic errors, theme-color prepaint, mobile login heading. Tests 27 DB + 45 web; CI green through f3cf83d.
+
+- 2026-12-12: Final docs commit f49cb6a (session-generation architecture note) passed CI run 48971838123. develop and origin/develop are f49cb6a; main remains 8e28004. Working trees clean; local dev DB is schema v3.
