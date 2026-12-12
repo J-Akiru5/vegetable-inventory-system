@@ -17,6 +17,7 @@ import { POST as aiChatPost } from "../../app/api/ai/chat/route";
 import { POST as loginPost } from "../../app/api/auth/login/route";
 import { POST as logoutPost } from "../../app/api/auth/logout/route";
 import { POST as switchOrgPost } from "../../app/api/auth/org/route";
+import { PATCH as profilePatch } from "../../app/api/auth/profile/route";
 import { GET as sessionGet } from "../../app/api/auth/session/route";
 import { GET as catalogGet } from "../../app/api/catalog/route";
 import { GET as dashboardGet } from "../../app/api/dashboard/route";
@@ -818,4 +819,33 @@ it("throttles repeated failures without locking another client", async () => {
     postRequestFromIp("/api/auth/login", { username: "admin", pin: "2468" }, "203.0.113.11"),
   );
   expect(otherClient.status).toBe(200);
+});
+
+describe("PATCH /api/auth/profile", () => {
+  it("changes the PIN only with the current PIN and restores it", async () => {
+    const wrong = await profilePatch(
+      patchRequest("/api/auth/profile", { currentPin: "0000", newPin: "13579" }, sessionCookie),
+    );
+    expect(wrong.status).toBe(401);
+
+    const changed = await profilePatch(
+      patchRequest("/api/auth/profile", { currentPin: "2468", newPin: "13579" }, sessionCookie),
+    );
+    expect(changed.status).toBe(200);
+
+    const oldLogin = await loginPost(
+      postRequest("/api/auth/login", { username: "admin", pin: "2468" }),
+    );
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await loginPost(
+      postRequest("/api/auth/login", { username: "admin", pin: "13579" }),
+    );
+    expect(newLogin.status).toBe(200);
+
+    const restored = await profilePatch(
+      patchRequest("/api/auth/profile", { currentPin: "13579", newPin: "2468" }, sessionCookie),
+    );
+    expect(restored.status).toBe(200);
+  });
 });

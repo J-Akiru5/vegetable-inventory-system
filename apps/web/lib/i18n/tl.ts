@@ -292,6 +292,13 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "settings.auditBody":
     "Mga kamakailang login, galaw, setting, miyembro, AI at pagbabago sa organisasyong ito.",
   "settings.openAudit": "Buksan ang audit trail",
+  "settings.changePin": "Palitan ang PIN",
+  "settings.currentPin": "Kasalukuyang PIN",
+  "settings.newPin": "Bagong PIN",
+  "settings.confirmPin": "Kumpirmahin ang bagong PIN",
+  "settings.pinHint": "4–8 digit. Gagamitin ang bagong PIN sa susunod na login.",
+  "settings.pinSaved": "Na-update ang PIN.",
+  "settings.pinMismatch": "Hindi tugma ang mga bagong PIN.",
   "settings.displayOnly": "Display lang",
   "settings.reset": "I-reset",
   "settings.preparing": "Inihahanda-",

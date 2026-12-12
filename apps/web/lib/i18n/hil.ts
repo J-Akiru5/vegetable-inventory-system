@@ -292,6 +292,13 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "settings.auditBody":
     "Mga bag-o nga login, hulag, setting, miyembro, AI kag pagbag-o sa sini nga organisasyon.",
   "settings.openAudit": "Buksa ang audit trail",
+  "settings.changePin": "Ilisan ang PIN",
+  "settings.currentPin": "Karon nga PIN",
+  "settings.newPin": "Bag-o nga PIN",
+  "settings.confirmPin": "Kumpirmaha ang bag-o nga PIN",
+  "settings.pinHint": "4–8 ka digit. Gamiton ang bag-o nga PIN sa sunod nga login.",
+  "settings.pinSaved": "Na-update ang PIN.",
+  "settings.pinMismatch": "Indi magkapareho ang mga bag-o nga PIN.",
   "settings.displayOnly": "Display lang",
   "settings.reset": "I-reset",
   "settings.preparing": "Ginahanda-",

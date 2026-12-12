@@ -16,6 +16,11 @@ export const orgSwitchSchema = z.object({
   orgId: z.string().trim().min(1, "Organization is required"),
 });
 
+export const profileSchema = z.object({
+  currentPin: z.string().regex(/^\d{4,8}$/, "Current PIN must be 4–8 digits"),
+  newPin: z.string().regex(/^\d{4,8}$/, "New PIN must be 4–8 digits"),
+});
+
 export const memberCreateSchema = z.object({
   username: z.string().trim().min(3).max(32),
   name: z.string().trim().min(1).max(80),

@@ -143,6 +143,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ orgId }),
     }),
+  changePin: (currentPin: string, newPin: string) =>
+    request<{ ok: true; session: SessionData }>("/api/auth/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ currentPin, newPin }),
+    }),
 
   assistant: (messages: Array<{ role: "user" | "assistant"; content: string }>, locale: string) =>
     request<AssistantReply>("/api/ai/chat", {

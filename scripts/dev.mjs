@@ -22,10 +22,10 @@ for (const file of candidates) {
   }
 }
 
-const child = spawn("pnpm", ["exec", "turbo", "dev", "--filter=@vis/web"], {
+const command = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+const child = spawn(command, ["exec", "turbo", "dev", "--filter=@vis/web"], {
   stdio: "inherit",
   env: process.env,
-  shell: true,
 });
 child.on("exit", (code, signal) => {
   if (signal) process.kill(process.pid, signal);

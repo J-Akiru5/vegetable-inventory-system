@@ -56,6 +56,12 @@ export default function SettingsPage() {
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinMessage, setPinMessage] = useState("");
+  const [pinError, setPinError] = useState("");
 
   useEffect(() => {
     if (!resource.data || initialized) return;
@@ -143,6 +149,32 @@ export default function SettingsPage() {
   async function clearCache() {
     await sync.clearLocalCache();
     setExportMessage("Cached catalog cleared. Queued movements were kept.");
+  }
+
+  async function changePin(event: React.FormEvent) {
+    event.preventDefault();
+    setPinMessage("");
+    setPinError("");
+    if (!/^\d{4,8}$/.test(currentPin) || !/^\d{4,8}$/.test(newPin)) {
+      setPinError(t("settings.pinHint"));
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setPinError(t("settings.pinMismatch"));
+      return;
+    }
+    setPinBusy(true);
+    try {
+      await api.changePin(currentPin, newPin);
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmPin("");
+      setPinMessage(t("settings.pinSaved"));
+    } catch (caught) {
+      setPinError(describeError(caught));
+    } finally {
+      setPinBusy(false);
+    }
   }
 
   async function logout() {
@@ -430,6 +462,71 @@ export default function SettingsPage() {
                 {t("settings.lastCatalogSync")} {relativeTime(sync.lastCatalogSync)}
               </p>
             </div>
+          </Section>
+
+          <Section eyebrow={t("settings.account")} title={t("settings.changePin")}>
+            <form onSubmit={changePin} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <Label htmlFor="current-pin">{t("settings.currentPin")}</Label>
+                  <Input
+                    id="current-pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="current-password"
+                    value={currentPin}
+                    onChange={(event) =>
+                      setCurrentPin(event.target.value.replace(/\D/g, "").slice(0, 8))
+                    }
+                    className="num"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="new-pin">{t("settings.newPin")}</Label>
+                  <Input
+                    id="new-pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    value={newPin}
+                    onChange={(event) =>
+                      setNewPin(event.target.value.replace(/\D/g, "").slice(0, 8))
+                    }
+                    className="num"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="confirm-pin">{t("settings.confirmPin")}</Label>
+                  <Input
+                    id="confirm-pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    value={confirmPin}
+                    onChange={(event) =>
+                      setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 8))
+                    }
+                    className="num"
+                  />
+                </div>
+              </div>
+              {pinError ? (
+                <p role="alert" className="text-[12.5px] text-beet">
+                  {pinError}
+                </p>
+              ) : null}
+              {pinMessage ? (
+                <p role="status" className="text-[12.5px] text-leaf">
+                  {pinMessage}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="submit" disabled={pinBusy || !sync.online}>
+                  {pinBusy ? t("common.saving") : t("settings.changePin")}
+                </Button>
+                <p className="text-[11px] text-ink-soft">{t("settings.pinHint")}</p>
+              </div>
+            </form>
           </Section>
 
           <Section eyebrow={t("settings.account")} title={t("settings.session")}>

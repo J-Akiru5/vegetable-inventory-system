@@ -288,6 +288,13 @@ export const en = {
   "settings.auditBody":
     "Recent logins, movements, settings, member, AI and platform changes for this organization.",
   "settings.openAudit": "Open audit trail",
+  "settings.changePin": "Change PIN",
+  "settings.currentPin": "Current PIN",
+  "settings.newPin": "New PIN",
+  "settings.confirmPin": "Confirm new PIN",
+  "settings.pinHint": "4–8 digits. The new PIN applies to the next login.",
+  "settings.pinSaved": "PIN updated.",
+  "settings.pinMismatch": "The new PINs do not match.",
   "settings.displayOnly": "Display only",
   "settings.reset": "Reset",
   "settings.preparing": "Preparing-",

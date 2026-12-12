@@ -362,6 +362,14 @@ export function authenticateUser(
   return { user: { ...mapUser(row), isActive: true, lastLoginAt: nowIso() } };
 }
 
+export function verifyUserPin(userId: string, pin: string): boolean {
+  const row = getDb()
+    .prepare("SELECT pin_salt, pin_hash FROM users WHERE id = ? AND is_active = 1")
+    .get(userId) as { pin_salt: string; pin_hash: string } | undefined;
+  if (!row) return false;
+  return verifyPinHash(pin, row.pin_salt, row.pin_hash);
+}
+
 export function recordLogin(userId: string): void {
   getDb()
     .prepare("UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?")
