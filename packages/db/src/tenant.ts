@@ -1,22 +1,16 @@
 import { randomUUID } from "node:crypto";
-import {
-  bool,
-  getDb,
-  hashPin,
-  int,
-  nowIso,
-  text,
-  transaction,
-  trimmed,
-  verifyPinHash,
-} from "./core";
+import { bool, int, nowIso, text, trimmed } from "./core";
 import { normalizePageRequest, type PageRequest, type PageResult } from "./pagination";
+import { isForeignKeyViolation, isUniqueViolation, paramList, query, withTransaction } from "./pg";
 import { AppError } from "./types";
 
 /**
  * Tenancy, identity and RBAC. Roles are tenant-scoped; platform authority is a
  * separate grant so an organization owner can never promote themselves into
  * the super-admin console.
+ *
+ * Identity is owned by Supabase Auth. `public.users` is a profile keyed by
+ * `auth.users(id)`; this module never creates auth users or stores secrets.
  */
 
 export const PERMISSIONS = [
@@ -134,6 +128,10 @@ export interface MemberSummary {
 
 export interface SessionContext {
   user: PlatformUser;
+  /**
+   * Supabase Auth owns session invalidation. Kept at 0 so token payloads that
+   * carry a version still compare successfully during the migration.
+   */
   sessionVersion: number;
   org: Organization | null;
   membership: MembershipSummary | null;
@@ -147,7 +145,6 @@ interface UserRow {
   email: string | null;
   name: string;
   is_active: number;
-  session_version: number;
   last_login_at: string | null;
   created_at: string;
   updated_at: string;
@@ -170,6 +167,25 @@ interface OrgRow {
   plan: Organization["plan"];
   created_at: string;
   updated_at: string;
+}
+
+interface MembershipJoinRow extends MembershipRow {
+  org_name: string;
+  org_slug: string;
+  org_status: Organization["status"];
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
+function requireUuid(value: string, field: string): string {
+  if (!isUuid(value)) {
+    throw new AppError("invalid_input", `${field} must be a Supabase Auth UUID`);
+  }
+  return value;
 }
 
 function mapUser(row: UserRow): PlatformUser {
@@ -212,13 +228,6 @@ function validateUsername(value: string): string {
   return username;
 }
 
-function validatePin(pin: string): string {
-  if (!/^\d{4,8}$/.test(pin)) {
-    throw new AppError("invalid_input", "PIN must be 4–8 digits");
-  }
-  return pin;
-}
-
 function validateRole(role: string): MemberRole {
   if (!MEMBER_ROLES.includes(role as MemberRole)) {
     throw new AppError("invalid_input", "Unknown role");
@@ -235,163 +244,149 @@ function slugify(value: string): string {
     .slice(0, 48);
 }
 
-function getOrgRow(orgId: string): OrgRow | undefined {
-  return getDb().prepare("SELECT * FROM organizations WHERE id = ?").get(orgId) as
-    | OrgRow
-    | undefined;
+async function getOrgRow(orgId: string): Promise<OrgRow | undefined> {
+  const rows = await query<OrgRow>("SELECT * FROM organizations WHERE id = $1", [orgId]);
+  return rows[0];
 }
 
-export function getOrganization(orgId: string): Organization {
-  const row = getOrgRow(orgId);
+export async function getOrganization(orgId: string): Promise<Organization> {
+  const row = await getOrgRow(orgId);
   if (!row) throw new AppError("not_found", "Organization not found", 404);
   return mapOrg(row);
 }
 
-export function getUserById(userId: string): PlatformUser | undefined {
-  const row = getDb().prepare("SELECT * FROM users WHERE id = ?").get(userId) as
-    | UserRow
-    | undefined;
+export async function getUserById(userId: string): Promise<PlatformUser | undefined> {
+  if (!isUuid(userId)) return undefined;
+  const rows = await query<UserRow>("SELECT * FROM users WHERE id = $1", [userId]);
+  const row = rows[0];
   return row ? mapUser(row) : undefined;
 }
 
-export function createUser(input: {
+export interface CreateProfileInput {
+  /** Supabase Auth user id (`auth.users.id`). */
+  id: string;
   username: string;
   name: string;
-  pin: string;
-  email?: string;
+  email?: string | null;
   isActive?: boolean;
-}): PlatformUser {
+}
+
+/**
+ * Create the public profile for an auth user. The caller creates the Supabase
+ * Auth user first (service role or sign-up) and passes its id here.
+ */
+export async function createProfile(input: CreateProfileInput): Promise<PlatformUser> {
+  const id = requireUuid(trimmed(input.id), "id");
   const username = validateUsername(input.username);
   const name = trimmed(input.name);
   if (!name) throw new AppError("invalid_input", "Name is required");
-  const pin = validatePin(input.pin);
   const email = trimmed(input.email) || null;
-  const id = randomUUID();
   const at = nowIso();
-  const hashed = hashPin(pin);
   try {
-    getDb()
-      .prepare(
-        `INSERT INTO users (id, username, email, name, pin_salt, pin_hash, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        id,
-        username,
-        email,
-        name,
-        hashed.salt,
-        hashed.hash,
-        input.isActive === false ? 0 : 1,
-        at,
-        at,
-      );
+    await query(
+      `INSERT INTO users (id, username, email, name, is_active, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, username, email, name, input.isActive === false ? 0 : 1, at, at],
+    );
   } catch (error) {
-    if (String(error).includes("users.username")) {
+    if (isUniqueViolation(error, "users_username_key")) {
       throw new AppError("conflict", "Username already exists", 409);
     }
-    if (String(error).includes("users.email")) {
+    if (isUniqueViolation(error, "users_email_key")) {
       throw new AppError("conflict", "Email already exists", 409);
+    }
+    if (isUniqueViolation(error, "users_pkey")) {
+      throw new AppError("conflict", "A profile already exists for that auth user", 409);
+    }
+    if (isForeignKeyViolation(error, "users_id_fkey")) {
+      throw new AppError(
+        "invalid_input",
+        "The Supabase Auth user does not exist; create it before the profile",
+      );
     }
     throw error;
   }
-  return getUserById(id) as PlatformUser;
+  return (await getUserById(id)) as PlatformUser;
 }
 
-export function updateUser(
+/**
+ * Compatibility alias for the old user-creation entry point. It now only
+ * creates the profile row and requires the Supabase Auth id.
+ */
+export async function createUser(input: CreateProfileInput): Promise<PlatformUser> {
+  return createProfile(input);
+}
+
+export async function updateUser(
   userId: string,
-  patch: { name?: string; email?: string | null; pin?: string; isActive?: boolean },
-): PlatformUser {
-  const current = getUserById(userId);
+  patch: { name?: string; email?: string | null; isActive?: boolean },
+): Promise<PlatformUser> {
+  const current = await getUserById(userId);
   if (!current) throw new AppError("not_found", "User not found", 404);
+  const params = paramList();
   const fields: string[] = [];
-  const values: Array<string | number | null> = [];
   if (patch.name !== undefined) {
     const name = trimmed(patch.name);
     if (!name) throw new AppError("invalid_input", "Name is required");
-    fields.push("name = ?");
-    values.push(name);
+    fields.push(`name = ${params.add(name)}`);
   }
   if (patch.email !== undefined) {
-    fields.push("email = ?");
-    values.push(trimmed(patch.email) || null);
-  }
-  if (patch.pin !== undefined) {
-    const hashed = hashPin(validatePin(patch.pin));
-    fields.push("pin_salt = ?", "pin_hash = ?", "session_version = session_version + 1");
-    values.push(hashed.salt, hashed.hash);
+    fields.push(`email = ${params.add(trimmed(patch.email) || null)}`);
   }
   if (patch.isActive !== undefined) {
-    fields.push("is_active = ?");
-    values.push(patch.isActive ? 1 : 0);
+    fields.push(`is_active = ${params.add(patch.isActive ? 1 : 0)}`);
   }
   if (fields.length > 0) {
-    fields.push("updated_at = ?");
-    values.push(nowIso(), userId);
+    fields.push(`updated_at = ${params.add(nowIso())}`);
+    params.add(userId);
     try {
-      getDb()
-        .prepare(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`)
-        .run(...values);
+      await query(`UPDATE users SET ${fields.join(", ")} WHERE id = $${params.values.length}`, [
+        ...params.values,
+      ]);
     } catch (error) {
-      if (String(error).includes("users.email")) {
+      if (isUniqueViolation(error, "users_email_key")) {
         throw new AppError("conflict", "Email already exists", 409);
       }
       throw error;
     }
   }
-  return getUserById(userId) as PlatformUser;
+  return (await getUserById(userId)) as PlatformUser;
 }
 
-function userRowByLogin(login: string): UserRow | undefined {
-  return getDb()
-    .prepare("SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)")
-    .get(login.trim(), login.trim()) as UserRow | undefined;
+function authMoved(): never {
+  throw new AppError(
+    "auth_moved",
+    "PIN authentication has moved to Supabase Auth; use the Supabase client instead",
+    410,
+  );
 }
 
-export function authenticateUser(
-  login: string,
-  pin: string,
-): { user: PlatformUser } | { error: "unknown" | "pin" | "inactive" } {
-  const row = userRowByLogin(login);
-  if (!row) return { error: "unknown" };
-  const pinRow = getDb()
-    .prepare("SELECT pin_salt, pin_hash FROM users WHERE id = ?")
-    .get(row.id) as { pin_salt: string; pin_hash: string };
-  if (!verifyPinHash(pin, pinRow.pin_salt, pinRow.pin_hash)) return { error: "pin" };
-  if (!bool(row.is_active)) return { error: "inactive" };
-  getDb()
-    .prepare("UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?")
-    .run(nowIso(), nowIso(), row.id);
-  return { user: { ...mapUser(row), isActive: true, lastLoginAt: nowIso() } };
+/** @deprecated PIN login is retired. Use Supabase Auth. */
+export async function authenticateUser(
+  _login: string,
+  _pin: string,
+): Promise<{ user: PlatformUser } | { error: "unknown" | "pin" | "inactive" }> {
+  return authMoved();
 }
 
-export function verifyUserPin(userId: string, pin: string): boolean {
-  const row = getDb()
-    .prepare("SELECT pin_salt, pin_hash FROM users WHERE id = ? AND is_active = 1")
-    .get(userId) as { pin_salt: string; pin_hash: string } | undefined;
-  if (!row) return false;
-  return verifyPinHash(pin, row.pin_salt, row.pin_hash);
+/** @deprecated PIN verification is retired. Use Supabase Auth. */
+export async function verifyUserPin(_userId: string, _pin: string): Promise<boolean> {
+  return authMoved();
 }
 
-export function recordLogin(userId: string): void {
-  getDb()
-    .prepare("UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?")
-    .run(nowIso(), nowIso(), userId);
+/** @deprecated PIN-only login is retired. Use Supabase Auth. */
+export async function authenticateByPin(_pin: string): Promise<PlatformUser[]> {
+  return authMoved();
 }
 
-/** PIN-only login for the compact stall form. Returns every active match. */
-export function authenticateByPin(pin: string): PlatformUser[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM users WHERE is_active = 1")
-    .all() as unknown as UserRow[];
-  const matches: PlatformUser[] = [];
-  for (const row of rows) {
-    const pinRow = getDb()
-      .prepare("SELECT pin_salt, pin_hash FROM users WHERE id = ?")
-      .get(row.id) as { pin_salt: string; pin_hash: string };
-    if (verifyPinHash(pin, pinRow.pin_salt, pinRow.pin_hash)) matches.push(mapUser(row));
-  }
-  return matches;
+export async function recordLogin(userId: string): Promise<void> {
+  if (!isUuid(userId)) return;
+  const at = nowIso();
+  await query("UPDATE users SET last_login_at = $1, updated_at = $2 WHERE id = $3", [
+    at,
+    at,
+    userId,
+  ]);
 }
 
 export type PlatformUserSummary = PlatformUser & {
@@ -399,82 +394,125 @@ export type PlatformUserSummary = PlatformUser & {
   platformAdmin: boolean;
 };
 
-function withPlatformDetails(row: UserRow): PlatformUserSummary {
-  const user = mapUser(row);
-  return {
-    ...user,
-    memberships: listUserMemberships(user.id),
-    platformAdmin: isPlatformAdmin(user.id),
-  };
+function activePlatformAdmin(row: {
+  revoked_at: string | null;
+  expires_at: string | null;
+}): boolean {
+  if (row.revoked_at) return false;
+  if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return false;
+  return true;
 }
 
-export function listUsers(): PlatformUserSummary[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM users ORDER BY name COLLATE NOCASE, username COLLATE NOCASE, id")
-    .all() as unknown as UserRow[];
-  return rows.map(withPlatformDetails);
+async function enrichUsers(rows: UserRow[]): Promise<PlatformUserSummary[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const [memberships, admins] = await Promise.all([
+    query<MembershipJoinRow>(
+      `SELECT m.*, o.name AS org_name, o.slug AS org_slug, o.status AS org_status
+       FROM memberships m JOIN organizations o ON o.id = m.org_id
+       WHERE m.user_id = ANY($1::uuid[]) AND m.revoked_at IS NULL
+       ORDER BY m.created_at`,
+      [ids],
+    ),
+    query<{ user_id: string; revoked_at: string | null; expires_at: string | null }>(
+      "SELECT user_id, revoked_at, expires_at FROM platform_admins WHERE user_id = ANY($1::uuid[])",
+      [ids],
+    ),
+  ]);
+  const byUser = new Map<string, MembershipSummary[]>();
+  for (const row of memberships) {
+    const list = byUser.get(row.user_id) ?? [];
+    list.push({
+      id: row.id,
+      orgId: row.org_id,
+      orgName: row.org_name,
+      orgSlug: row.org_slug,
+      orgStatus: row.org_status,
+      role: row.role,
+      createdAt: row.created_at,
+      revokedAt: row.revoked_at,
+    });
+    byUser.set(row.user_id, list);
+  }
+  const adminIds = new Set(admins.filter(activePlatformAdmin).map((row) => row.user_id));
+  return rows.map((row) => ({
+    ...mapUser(row),
+    memberships: byUser.get(row.id) ?? [],
+    platformAdmin: adminIds.has(row.id),
+  }));
 }
 
-export function listUsersPage(pageRequest: PageRequest = {}): PageResult<PlatformUserSummary> {
+export async function listUsers(): Promise<PlatformUserSummary[]> {
+  const rows = await query<UserRow>(
+    "SELECT * FROM users ORDER BY lower(name), lower(username), id",
+  );
+  return enrichUsers(rows);
+}
+
+export async function listUsersPage(
+  pageRequest: PageRequest = {},
+): Promise<PageResult<PlatformUserSummary>> {
   const { page, pageSize, limit, offset } = normalizePageRequest(pageRequest);
-  const totalRow = getDb().prepare("SELECT COUNT(*) AS total FROM users").get() as {
-    total: number;
-  };
-  const rows = getDb()
-    .prepare(
+  const [totalRows, rows] = await Promise.all([
+    query("SELECT COUNT(*) AS total FROM users"),
+    query<UserRow>(
       `SELECT * FROM users
-       ORDER BY name COLLATE NOCASE, username COLLATE NOCASE, id
-       LIMIT ? OFFSET ?`,
-    )
-    .all(limit, offset) as unknown as UserRow[];
+       ORDER BY lower(name), lower(username), id
+       LIMIT $1 OFFSET $2`,
+      [limit, offset],
+    ),
+  ]);
   return {
-    items: rows.map(withPlatformDetails),
-    total: int(totalRow.total),
+    items: await enrichUsers(rows),
+    total: int(totalRows[0]?.total),
     page,
     pageSize,
   };
 }
 
-export function isPlatformAdmin(userId: string): boolean {
-  const row = getDb()
-    .prepare("SELECT revoked_at, expires_at FROM platform_admins WHERE user_id = ?")
-    .get(userId) as { revoked_at: string | null; expires_at: string | null } | undefined;
-  if (!row || row.revoked_at) return false;
-  if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return false;
-  return true;
+export async function isPlatformAdmin(userId: string): Promise<boolean> {
+  if (!isUuid(userId)) return false;
+  const rows = await query<{ revoked_at: string | null; expires_at: string | null }>(
+    "SELECT revoked_at, expires_at FROM platform_admins WHERE user_id = $1",
+    [userId],
+  );
+  const row = rows[0];
+  return row ? activePlatformAdmin(row) : false;
 }
 
-export function setPlatformAdmin(userId: string, enabled: boolean): void {
-  const user = getUserById(userId);
+export async function setPlatformAdmin(userId: string, enabled: boolean): Promise<void> {
+  const user = await getUserById(userId);
   if (!user) throw new AppError("not_found", "User not found", 404);
-  const existing = getDb()
-    .prepare("SELECT id FROM platform_admins WHERE user_id = ?")
-    .get(userId) as { id: string } | undefined;
+  const existing = (
+    await query<{ id: string }>("SELECT id FROM platform_admins WHERE user_id = $1", [userId])
+  )[0];
   if (enabled) {
     if (existing) {
-      getDb()
-        .prepare(
-          "UPDATE platform_admins SET revoked_at = NULL, expires_at = NULL WHERE user_id = ?",
-        )
-        .run(userId);
+      await query(
+        "UPDATE platform_admins SET revoked_at = NULL, expires_at = NULL WHERE user_id = $1",
+        [userId],
+      );
     } else {
-      getDb()
-        .prepare("INSERT INTO platform_admins (id, user_id, created_at) VALUES (?, ?, ?)")
-        .run(randomUUID(), userId, nowIso());
+      await query("INSERT INTO platform_admins (id, user_id, created_at) VALUES ($1, $2, $3)", [
+        randomUUID(),
+        userId,
+        nowIso(),
+      ]);
     }
   } else if (existing) {
-    getDb()
-      .prepare("UPDATE platform_admins SET revoked_at = ? WHERE user_id = ?")
-      .run(nowIso(), userId);
+    await query("UPDATE platform_admins SET revoked_at = $1 WHERE user_id = $2", [
+      nowIso(),
+      userId,
+    ]);
   }
 }
 
-export function createOrganization(input: {
+export async function createOrganization(input: {
   name: string;
   slug?: string;
   plan?: Organization["plan"];
   status?: Organization["status"];
-}): Organization {
+}): Promise<Organization> {
   const name = trimmed(input.name);
   if (!name) throw new AppError("invalid_input", "Organization name is required");
   const slug = slugify(input.slug || name);
@@ -490,23 +528,28 @@ export function createOrganization(input: {
   const id = randomUUID();
   const at = nowIso();
   try {
-    transaction(() => {
-      getDb()
-        .prepare(
-          `INSERT INTO organizations (id, name, slug, status, plan, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(id, name, slug, status, plan, at, at);
-      const settings = getDb().prepare(
-        "INSERT OR IGNORE INTO settings (org_id, key, value) VALUES (?, ?, ?)",
+    await withTransaction(async (db) => {
+      await db.query(
+        `INSERT INTO organizations (id, name, slug, status, plan, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, name, slug, status, plan, at, at],
       );
-      settings.run(id, "storeName", name);
-      settings.run(id, "currency", "PHP");
-      settings.run(id, "lowStockDefaultMilli", "2000");
-      settings.run(id, "expiryWarningDays", "3");
+      const defaults: Array<[string, string]> = [
+        ["storeName", name],
+        ["currency", "PHP"],
+        ["lowStockDefaultMilli", "2000"],
+        ["expiryWarningDays", "3"],
+      ];
+      for (const [key, value] of defaults) {
+        await db.query(
+          `INSERT INTO settings (org_id, key, value) VALUES ($1, $2, $3)
+           ON CONFLICT (org_id, key) DO NOTHING`,
+          [id, key, value],
+        );
+      }
     });
   } catch (error) {
-    if (String(error).includes("organizations.slug")) {
+    if (isUniqueViolation(error, "organizations_slug_key")) {
       throw new AppError("conflict", "That organization slug is already taken", 409);
     }
     throw error;
@@ -514,7 +557,7 @@ export function createOrganization(input: {
   return getOrganization(id);
 }
 
-export function updateOrganization(
+export async function updateOrganization(
   orgId: string,
   patch: {
     name?: string;
@@ -522,45 +565,42 @@ export function updateOrganization(
     status?: Organization["status"];
     plan?: Organization["plan"];
   },
-): Organization {
-  getOrganization(orgId);
+): Promise<Organization> {
+  await getOrganization(orgId);
+  const params = paramList();
   const fields: string[] = [];
-  const values: Array<string> = [];
   if (patch.name !== undefined) {
     const name = trimmed(patch.name);
     if (!name) throw new AppError("invalid_input", "Name is required");
-    fields.push("name = ?");
-    values.push(name);
+    fields.push(`name = ${params.add(name)}`);
   }
   if (patch.slug !== undefined) {
     const slug = slugify(patch.slug);
     if (!slug) throw new AppError("invalid_input", "Slug is required");
-    fields.push("slug = ?");
-    values.push(slug);
+    fields.push(`slug = ${params.add(slug)}`);
   }
   if (patch.status !== undefined) {
     if (!["active", "suspended", "archived"].includes(patch.status)) {
       throw new AppError("invalid_input", "Unknown status");
     }
-    fields.push("status = ?");
-    values.push(patch.status);
+    fields.push(`status = ${params.add(patch.status)}`);
   }
   if (patch.plan !== undefined) {
     if (!["stall", "market", "network"].includes(patch.plan)) {
       throw new AppError("invalid_input", "Unknown plan");
     }
-    fields.push("plan = ?");
-    values.push(patch.plan);
+    fields.push(`plan = ${params.add(patch.plan)}`);
   }
   if (fields.length > 0) {
-    fields.push("updated_at = ?");
-    values.push(nowIso(), orgId);
+    fields.push(`updated_at = ${params.add(nowIso())}`);
+    params.add(orgId);
     try {
-      getDb()
-        .prepare(`UPDATE organizations SET ${fields.join(", ")} WHERE id = ?`)
-        .run(...values);
+      await query(
+        `UPDATE organizations SET ${fields.join(", ")} WHERE id = $${params.values.length}`,
+        params.values,
+      );
     } catch (error) {
-      if (String(error).includes("organizations.slug")) {
+      if (isUniqueViolation(error, "organizations_slug_key")) {
         throw new AppError("conflict", "That organization slug is already taken", 409);
       }
       throw error;
@@ -569,26 +609,24 @@ export function updateOrganization(
   return getOrganization(orgId);
 }
 
-export function listOrganizations(includeArchived = true): OrganizationSummary[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT o.*,
-         (SELECT COUNT(*) FROM memberships m WHERE m.org_id = o.id AND m.revoked_at IS NULL) AS member_count,
-         (SELECT COUNT(*) FROM products p WHERE p.org_id = o.id AND p.is_active = 1) AS product_count,
-         (SELECT COUNT(*) FROM movements mv WHERE mv.org_id = o.id) AS movement_count,
-         (SELECT MAX(created_at) FROM movements mv WHERE mv.org_id = o.id) AS last_activity_at
-       FROM organizations o
-       ${includeArchived ? "" : "WHERE o.status <> 'archived'"}
-       ORDER BY o.created_at`,
-    )
-    .all() as unknown as Array<
+export async function listOrganizations(includeArchived = true): Promise<OrganizationSummary[]> {
+  const rows = await query<
     OrgRow & {
       member_count: number;
       product_count: number;
       movement_count: number;
       last_activity_at: string | null;
     }
-  >;
+  >(
+    `SELECT o.*,
+       (SELECT COUNT(*) FROM memberships m WHERE m.org_id = o.id AND m.revoked_at IS NULL) AS member_count,
+       (SELECT COUNT(*) FROM products p WHERE p.org_id = o.id AND p.is_active = 1) AS product_count,
+       (SELECT COUNT(*) FROM movements mv WHERE mv.org_id = o.id) AS movement_count,
+       (SELECT MAX(created_at) FROM movements mv WHERE mv.org_id = o.id) AS last_activity_at
+     FROM organizations o
+     ${includeArchived ? "" : "WHERE o.status <> 'archived'"}
+     ORDER BY o.created_at`,
+  );
   return rows.map((row) => ({
     ...mapOrg(row),
     memberCount: int(row.member_count),
@@ -598,76 +636,78 @@ export function listOrganizations(includeArchived = true): OrganizationSummary[]
   }));
 }
 
-export function addMember(orgId: string, userId: string, role: MemberRole): MemberSummary {
-  getOrganization(orgId);
-  const user = getUserById(userId);
+export async function addMember(
+  orgId: string,
+  userId: string,
+  role: MemberRole,
+): Promise<MemberSummary> {
+  await getOrganization(orgId);
+  const user = await getUserById(userId);
   if (!user) throw new AppError("not_found", "User not found", 404);
-  const existing = getDb()
-    .prepare("SELECT * FROM memberships WHERE org_id = ? AND user_id = ?")
-    .get(orgId, userId) as MembershipRow | undefined;
-  if (existing) {
-    getDb()
-      .prepare("UPDATE memberships SET role = ?, revoked_at = NULL WHERE id = ?")
-      .run(validateRole(role), existing.id);
-  } else {
-    getDb()
-      .prepare(
-        "INSERT INTO memberships (id, org_id, user_id, role, created_at) VALUES (?, ?, ?, ?, ?)",
-      )
-      .run(randomUUID(), orgId, userId, validateRole(role), nowIso());
-  }
-  return getMember(orgId, userId) as MemberSummary;
+  await query(
+    `INSERT INTO memberships (id, org_id, user_id, role, created_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (org_id, user_id) DO UPDATE SET role = excluded.role, revoked_at = NULL`,
+    [randomUUID(), orgId, userId, validateRole(role), nowIso()],
+  );
+  return (await getMember(orgId, userId)) as MemberSummary;
 }
 
-export function createMember(
+export interface CreateMemberInput {
+  /** Supabase Auth user id. Create the auth user before calling this. */
+  userId: string;
+  role: MemberRole;
+  /** Used to create the profile when it does not exist yet. */
+  username?: string;
+  name?: string;
+  email?: string | null;
+}
+
+/**
+ * Attach an existing Supabase Auth user to a tenant. When the public profile
+ * has not been created yet, pass `username` and `name` and it will be created
+ * first. This function never creates Supabase Auth users or credentials.
+ */
+export async function createMember(
   orgId: string,
-  input: { username: string; name: string; pin: string; email?: string; role: MemberRole },
-): MemberSummary {
-  const existing = userRowByLogin(input.username);
-  if (!existing) {
-    const user = createUser({
+  input: CreateMemberInput,
+): Promise<MemberSummary> {
+  const user = await getUserById(input.userId);
+  if (!user) {
+    if (!input.username || !input.name) {
+      throw new AppError(
+        "not_found",
+        "Create the Supabase Auth user and profile before adding this member",
+        404,
+      );
+    }
+    await createProfile({
+      id: input.userId,
       username: input.username,
       name: input.name,
-      pin: input.pin,
       email: input.email,
     });
-    return addMember(orgId, user.id, input.role);
   }
-
-  // Never attach a global account to a new tenant just because a username or
-  // email matches. That would let one tenant's administrator capture an
-  // existing account (including one used by another organization). A revoked
-  // member of THIS organization can be restored here, and the supplied PIN
-  // rotates their credentials.
-  const membership = getDb()
-    .prepare("SELECT id FROM memberships WHERE org_id = ? AND user_id = ?")
-    .get(orgId, existing.id) as { id: string } | undefined;
-  if (!membership) {
-    throw new AppError(
-      "conflict",
-      "That username or email already belongs to another account. Choose another, or ask a platform administrator to attach it.",
-      409,
-    );
-  }
-  updateUser(existing.id, {
-    name: input.name,
-    email: input.email,
-    pin: input.pin,
-  });
-  return addMember(orgId, existing.id, input.role);
+  return addMember(orgId, input.userId, input.role);
 }
 
-export function getMember(orgId: string, userId: string): MemberSummary | undefined {
-  const row = getDb()
-    .prepare(
-      `SELECT m.id AS membership_id, m.role, m.created_at, u.*
-       FROM memberships m JOIN users u ON u.id = m.user_id
-       WHERE m.org_id = ? AND m.user_id = ? AND m.revoked_at IS NULL`,
-    )
-    .get(orgId, userId) as
-    | (UserRow & { membership_id: string; role: MemberRole; created_at: string })
-    | undefined;
-  if (!row) return undefined;
+interface MemberRow {
+  membership_id: string;
+  role: MemberRole;
+  member_created_at: string;
+  id: string;
+  username: string;
+  email: string | null;
+  name: string;
+  is_active: number;
+  last_login_at: string | null;
+}
+
+const MEMBER_SELECT = `SELECT m.id AS membership_id, m.role, m.created_at AS member_created_at,
+  u.id, u.username, u.email, u.name, u.is_active, u.last_login_at
+  FROM memberships m JOIN users u ON u.id = m.user_id`;
+
+function mapMember(row: MemberRow): MemberSummary {
   return {
     membershipId: row.membership_id,
     userId: row.id,
@@ -677,69 +717,67 @@ export function getMember(orgId: string, userId: string): MemberSummary | undefi
     role: row.role,
     isActive: bool(row.is_active),
     lastLoginAt: text(row.last_login_at),
-    createdAt: row.created_at,
+    createdAt: row.member_created_at,
   };
 }
 
-export function listMembers(orgId: string): MemberSummary[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT m.id AS membership_id, m.role, m.created_at, u.*
-       FROM memberships m JOIN users u ON u.id = m.user_id
-       WHERE m.org_id = ? AND m.revoked_at IS NULL
-       ORDER BY m.role = 'owner' DESC, u.name COLLATE NOCASE`,
-    )
-    .all(orgId) as unknown as Array<
-    UserRow & { membership_id: string; role: MemberRole; created_at: string }
-  >;
-  return rows.map((row) => ({
-    membershipId: row.membership_id,
-    userId: row.id,
-    username: row.username,
-    name: row.name,
-    email: text(row.email),
-    role: row.role,
-    isActive: bool(row.is_active),
-    lastLoginAt: text(row.last_login_at),
-    createdAt: row.created_at,
-  }));
+export async function getMember(orgId: string, userId: string): Promise<MemberSummary | undefined> {
+  if (!isUuid(userId)) return undefined;
+  const rows = await query<MemberRow>(
+    `${MEMBER_SELECT}
+     WHERE m.org_id = $1 AND m.user_id = $2 AND m.revoked_at IS NULL`,
+    [orgId, userId],
+  );
+  const row = rows[0];
+  return row ? mapMember(row) : undefined;
 }
 
-function ownerCount(orgId: string): number {
-  const row = getDb()
-    .prepare(
-      "SELECT COUNT(*) AS n FROM memberships WHERE org_id = ? AND role = 'owner' AND revoked_at IS NULL",
-    )
-    .get(orgId) as { n: number };
-  return int(row.n);
+export async function listMembers(orgId: string): Promise<MemberSummary[]> {
+  const rows = await query<MemberRow>(
+    `${MEMBER_SELECT}
+     WHERE m.org_id = $1 AND m.revoked_at IS NULL
+     ORDER BY CASE WHEN m.role = 'owner' THEN 0 ELSE 1 END, lower(u.name)`,
+    [orgId],
+  );
+  return rows.map(mapMember);
 }
 
-export function updateMemberRole(orgId: string, userId: string, role: MemberRole): MemberSummary {
-  const member = getMember(orgId, userId);
+async function ownerCount(orgId: string): Promise<number> {
+  const rows = await query(
+    "SELECT COUNT(*) AS n FROM memberships WHERE org_id = $1 AND role = 'owner' AND revoked_at IS NULL",
+    [orgId],
+  );
+  return int(rows[0]?.n);
+}
+
+export async function updateMemberRole(
+  orgId: string,
+  userId: string,
+  role: MemberRole,
+): Promise<MemberSummary> {
+  const member = await getMember(orgId, userId);
   if (!member) throw new AppError("not_found", "Member not found", 404);
   const next = validateRole(role);
-  if (member.role === "owner" && next !== "owner" && ownerCount(orgId) <= 1) {
+  if (member.role === "owner" && next !== "owner" && (await ownerCount(orgId)) <= 1) {
     throw new AppError("conflict", "An organization must keep at least one owner", 409);
   }
-  getDb()
-    .prepare(
-      "UPDATE memberships SET role = ? WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL",
-    )
-    .run(next, orgId, userId);
-  return getMember(orgId, userId) as MemberSummary;
+  await query(
+    "UPDATE memberships SET role = $1 WHERE org_id = $2 AND user_id = $3 AND revoked_at IS NULL",
+    [next, orgId, userId],
+  );
+  return (await getMember(orgId, userId)) as MemberSummary;
 }
 
-export function revokeMember(orgId: string, userId: string): void {
-  const member = getMember(orgId, userId);
+export async function revokeMember(orgId: string, userId: string): Promise<void> {
+  const member = await getMember(orgId, userId);
   if (!member) throw new AppError("not_found", "Member not found", 404);
-  if (member.role === "owner" && ownerCount(orgId) <= 1) {
+  if (member.role === "owner" && (await ownerCount(orgId)) <= 1) {
     throw new AppError("conflict", "An organization must keep at least one owner", 409);
   }
-  getDb()
-    .prepare(
-      "UPDATE memberships SET revoked_at = ? WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL",
-    )
-    .run(nowIso(), orgId, userId);
+  await query(
+    "UPDATE memberships SET revoked_at = $1 WHERE org_id = $2 AND user_id = $3 AND revoked_at IS NULL",
+    [nowIso(), orgId, userId],
+  );
 }
 
 export type PermissionState = "default" | "grant" | "revoke";
@@ -753,12 +791,16 @@ export interface MemberPermissionState {
   effective: Permission[];
 }
 
-export function getMemberPermissionState(orgId: string, userId: string): MemberPermissionState {
-  const member = getMember(orgId, userId);
+export async function getMemberPermissionState(
+  orgId: string,
+  userId: string,
+): Promise<MemberPermissionState> {
+  const member = await getMember(orgId, userId);
   if (!member) throw new AppError("not_found", "Member not found", 404);
-  const rows = getDb()
-    .prepare("SELECT permission, revoked_at FROM membership_permissions WHERE membership_id = ?")
-    .all(member.membershipId) as Array<{ permission: string; revoked_at: string | null }>;
+  const rows = await query<{ permission: string; revoked_at: string | null }>(
+    "SELECT permission, revoked_at FROM membership_permissions WHERE membership_id = $1",
+    [member.membershipId],
+  );
   const overrides: MemberPermissionState["overrides"] = [];
   for (const row of rows) {
     if (!isPermission(row.permission)) continue;
@@ -781,18 +823,17 @@ export function getMemberPermissionState(orgId: string, userId: string): MemberP
   };
 }
 
-function ownersWithManageMembers(orgId: string): number {
-  const row = getDb()
-    .prepare(
-      `SELECT COUNT(*) AS n FROM memberships m
-       WHERE m.org_id = ? AND m.role = 'owner' AND m.revoked_at IS NULL
-         AND NOT EXISTS (
-           SELECT 1 FROM membership_permissions p
-           WHERE p.membership_id = m.id AND p.permission = 'manage_members' AND p.revoked_at IS NOT NULL
-         )`,
-    )
-    .get(orgId) as { n: number };
-  return int(row.n);
+async function ownersWithManageMembers(orgId: string): Promise<number> {
+  const rows = await query(
+    `SELECT COUNT(*) AS n FROM memberships m
+     WHERE m.org_id = $1 AND m.role = 'owner' AND m.revoked_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM membership_permissions p
+         WHERE p.membership_id = m.id AND p.permission = 'manage_members' AND p.revoked_at IS NOT NULL
+       )`,
+    [orgId],
+  );
+  return int(rows[0]?.n);
 }
 
 /**
@@ -800,53 +841,54 @@ function ownersWithManageMembers(orgId: string): number {
  * restores the role default. Revoking `manage_members` from the last owner is
  * refused so an organization cannot lock itself out of member management.
  */
-export function setMemberPermission(
+export async function setMemberPermission(
   orgId: string,
   userId: string,
   permission: Permission,
   state: PermissionState,
-): MemberPermissionState {
+): Promise<MemberPermissionState> {
   if (!isPermission(permission)) throw new AppError("invalid_input", "Unknown permission");
   if (state !== "default" && state !== "grant" && state !== "revoke") {
     throw new AppError("invalid_input", "Unknown permission state");
   }
-  const member = getMember(orgId, userId);
+  const member = await getMember(orgId, userId);
   if (!member) throw new AppError("not_found", "Member not found", 404);
 
-  if (permission === "manage_members" && state === "revoke" && member.role === "owner") {
-    if (ownersWithManageMembers(orgId) <= 1) {
-      throw new AppError("conflict", "The last owner must keep permission to manage members", 409);
-    }
+  if (
+    permission === "manage_members" &&
+    state === "revoke" &&
+    member.role === "owner" &&
+    (await ownersWithManageMembers(orgId)) <= 1
+  ) {
+    throw new AppError("conflict", "The last owner must keep permission to manage members", 409);
   }
 
   if (state === "default") {
-    getDb()
-      .prepare("DELETE FROM membership_permissions WHERE membership_id = ? AND permission = ?")
-      .run(member.membershipId, permission);
+    await query("DELETE FROM membership_permissions WHERE membership_id = $1 AND permission = $2", [
+      member.membershipId,
+      permission,
+    ]);
   } else {
     const revokedAt = state === "revoke" ? nowIso() : null;
-    getDb()
-      .prepare(
-        `INSERT INTO membership_permissions (id, membership_id, permission, revoked_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(membership_id, permission) DO UPDATE SET revoked_at = excluded.revoked_at`,
-      )
-      .run(randomUUID(), member.membershipId, permission, revokedAt);
+    await query(
+      `INSERT INTO membership_permissions (id, membership_id, permission, revoked_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (membership_id, permission) DO UPDATE SET revoked_at = excluded.revoked_at`,
+      [randomUUID(), member.membershipId, permission, revokedAt],
+    );
   }
   return getMemberPermissionState(orgId, userId);
 }
 
-export function listUserMemberships(userId: string): MembershipSummary[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT m.*, o.name AS org_name, o.slug AS org_slug, o.status AS org_status
-       FROM memberships m JOIN organizations o ON o.id = m.org_id
-       WHERE m.user_id = ? AND m.revoked_at IS NULL
-       ORDER BY m.created_at`,
-    )
-    .all(userId) as unknown as Array<
-    MembershipRow & { org_name: string; org_slug: string; org_status: Organization["status"] }
-  >;
+export async function listUserMemberships(userId: string): Promise<MembershipSummary[]> {
+  if (!isUuid(userId)) return [];
+  const rows = await query<MembershipJoinRow>(
+    `SELECT m.*, o.name AS org_name, o.slug AS org_slug, o.status AS org_status
+     FROM memberships m JOIN organizations o ON o.id = m.org_id
+     WHERE m.user_id = $1 AND m.revoked_at IS NULL
+     ORDER BY m.created_at`,
+    [userId],
+  );
   return rows.map((row) => ({
     id: row.id,
     orgId: row.org_id,
@@ -859,49 +901,78 @@ export function listUserMemberships(userId: string): MembershipSummary[] {
   }));
 }
 
-export function getSessionContext(
+export async function getSessionContext(
   userId: string,
   orgId: string | null | undefined,
-): SessionContext | null {
-  const user = getUserById(userId);
+): Promise<SessionContext | null> {
+  const user = await getUserById(userId);
   if (!user?.isActive) return null;
-  const versionRow = getDb()
-    .prepare("SELECT session_version FROM users WHERE id = ?")
-    .get(userId) as { session_version: number } | undefined;
-  if (!versionRow) return null;
-  const sessionVersion = int(versionRow.session_version);
-  const platformAdmin = isPlatformAdmin(userId);
+  const platformAdmin = await isPlatformAdmin(userId);
 
   if (!orgId) {
-    return { user, sessionVersion, org: null, membership: null, permissions: [], platformAdmin };
+    return {
+      user,
+      sessionVersion: 0,
+      org: null,
+      membership: null,
+      permissions: [],
+      platformAdmin,
+    };
   }
 
-  const orgRow = getOrgRow(orgId);
+  const orgRow = await getOrgRow(orgId);
   if (orgRow?.status !== "active") {
-    return { user, sessionVersion, org: null, membership: null, permissions: [], platformAdmin };
+    return {
+      user,
+      sessionVersion: 0,
+      org: null,
+      membership: null,
+      permissions: [],
+      platformAdmin,
+    };
   }
-  const membership = getDb()
-    .prepare("SELECT * FROM memberships WHERE org_id = ? AND user_id = ? AND revoked_at IS NULL")
-    .get(orgId, userId) as MembershipRow | undefined;
+  const membership = (
+    await query<MembershipRow>(
+      "SELECT * FROM memberships WHERE org_id = $1 AND user_id = $2 AND revoked_at IS NULL",
+      [orgId, userId],
+    )
+  )[0];
   if (!membership) {
     // No active membership means no tenant identity. Do not expose the
     // organization name/slug/plan to a revoked or removed account.
-    return { user, sessionVersion, org: null, membership: null, permissions: [], platformAdmin };
+    return {
+      user,
+      sessionVersion: 0,
+      org: null,
+      membership: null,
+      permissions: [],
+      platformAdmin,
+    };
   }
 
-  const overrides = getDb()
-    .prepare("SELECT permission, revoked_at FROM membership_permissions WHERE membership_id = ?")
-    .all(membership.id) as Array<{ permission: string; revoked_at: string | null }>;
+  const overrides = await query<{ permission: string; revoked_at: string | null }>(
+    "SELECT permission, revoked_at FROM membership_permissions WHERE membership_id = $1",
+    [membership.id],
+  );
   const permissions = effectivePermissions(
     membership.role,
     overrides.map((row) => ({ permission: row.permission, revokedAt: text(row.revoked_at) })),
   );
 
-  const summary = listUserMemberships(userId).find((entry) => entry.orgId === orgId) ?? null;
+  const summary: MembershipSummary = {
+    id: membership.id,
+    orgId: membership.org_id,
+    orgName: orgRow.name,
+    orgSlug: orgRow.slug,
+    orgStatus: orgRow.status,
+    role: membership.role,
+    createdAt: membership.created_at,
+    revokedAt: membership.revoked_at,
+  };
 
   return {
     user,
-    sessionVersion,
+    sessionVersion: 0,
     org: mapOrg(orgRow),
     membership: summary,
     permissions: [...permissions],
@@ -913,7 +984,7 @@ export function hasPermission(context: SessionContext, permission: Permission): 
   return context.permissions.includes(permission);
 }
 
-export function writeAudit(input: {
+export async function writeAudit(input: {
   orgId?: string | null;
   actorId?: string | null;
   actor: string;
@@ -921,13 +992,11 @@ export function writeAudit(input: {
   entity: string;
   entityId?: string | null;
   detail?: unknown;
-}): void {
-  getDb()
-    .prepare(
-      `INSERT INTO audit_log (id, org_id, actor_id, actor, action, entity, entity_id, detail_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(
+}): Promise<void> {
+  await query(
+    `INSERT INTO audit_log (id, org_id, actor_id, actor, action, entity, entity_id, detail_json, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
       randomUUID(),
       input.orgId ?? null,
       input.actorId ?? null,
@@ -937,7 +1006,8 @@ export function writeAudit(input: {
       input.entityId ?? null,
       input.detail === undefined ? null : JSON.stringify(input.detail),
       nowIso(),
-    );
+    ],
+  );
 }
 
 export interface AuditEntry {
@@ -984,40 +1054,42 @@ function mapAudit(row: AuditRow): AuditEntry {
 const AUDIT_SELECT = `SELECT a.*, o.name AS org_name FROM audit_log a
   LEFT JOIN organizations o ON o.id = a.org_id`;
 
-export function listAudit(orgId: string | null | undefined, limit = 50): AuditEntry[] {
-  const rows = getDb()
-    .prepare(
-      `${AUDIT_SELECT}
-       ${orgId ? "WHERE a.org_id = ?" : ""}
-       ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
-    )
-    .all(
-      ...(orgId ? [orgId, Math.min(200, Math.max(1, limit))] : [Math.min(200, Math.max(1, limit))]),
-    ) as unknown as AuditRow[];
+export async function listAudit(
+  orgId: string | null | undefined,
+  limit = 50,
+): Promise<AuditEntry[]> {
+  const bounded = Math.min(200, Math.max(1, limit));
+  const rows = await query<AuditRow>(
+    `${AUDIT_SELECT}
+     ${orgId ? "WHERE a.org_id = $1" : ""}
+     ORDER BY a.created_at DESC, a.id DESC LIMIT $${orgId ? 2 : 1}`,
+    orgId ? [orgId, bounded] : [bounded],
+  );
   return rows.map(mapAudit);
 }
 
-export function listAuditPage(
+export async function listAuditPage(
   orgId: string | null | undefined,
   pageRequest: PageRequest = {},
-): PageResult<AuditEntry> {
+): Promise<PageResult<AuditEntry>> {
   const { page, pageSize, limit, offset } = normalizePageRequest(pageRequest, 200);
-  const where = orgId ? "WHERE a.org_id = ?" : "";
+  const where = orgId ? "WHERE a.org_id = $1" : "";
   const scope = orgId ? [orgId] : [];
-  const totalRow = getDb()
-    .prepare(`SELECT COUNT(*) AS total FROM audit_log a ${where}`)
-    .get(...scope) as { total: number };
-  const rows = getDb()
-    .prepare(
+  const limitPlaceholder = `$${scope.length + 1}`;
+  const offsetPlaceholder = `$${scope.length + 2}`;
+  const [totalRows, rows] = await Promise.all([
+    query<{ total: number }>(`SELECT COUNT(*) AS total FROM audit_log a ${where}`, scope),
+    query<AuditRow>(
       `${AUDIT_SELECT}
        ${where}
        ORDER BY a.created_at DESC, a.id DESC
-       LIMIT ? OFFSET ?`,
-    )
-    .all(...scope, limit, offset) as unknown as AuditRow[];
+       LIMIT ${limitPlaceholder} OFFSET ${offsetPlaceholder}`,
+      [...scope, limit, offset],
+    ),
+  ]);
   return {
     items: rows.map(mapAudit),
-    total: int(totalRow.total),
+    total: int(totalRows[0]?.total),
     page,
     pageSize,
   };
@@ -1031,29 +1103,36 @@ function safeJson(value: string): unknown {
   }
 }
 
-export function getPlatformOverview() {
-  const db = getDb();
-  const count = (table: string) =>
-    int((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
-  const orgs = listOrganizations(true);
+export async function getPlatformOverview() {
+  const [countsRows, organizations, recentAudit] = await Promise.all([
+    query<{
+      users: string;
+      memberships: string;
+      products: string;
+      movements: string;
+      ai_providers: string;
+    }>(`SELECT
+        (SELECT COUNT(*) FROM users) AS users,
+        (SELECT COUNT(*) FROM memberships WHERE revoked_at IS NULL) AS memberships,
+        (SELECT COUNT(*) FROM products) AS products,
+        (SELECT COUNT(*) FROM movements) AS movements,
+        (SELECT COUNT(*) FROM ai_providers) AS ai_providers`),
+    listOrganizations(true),
+    listAudit(null, 12),
+  ]);
+  const counts = countsRows[0] ?? {};
   return {
     counts: {
-      organizations: orgs.length,
-      activeOrganizations: orgs.filter((org) => org.status === "active").length,
-      users: count("users"),
-      memberships: int(
-        (
-          db.prepare("SELECT COUNT(*) AS n FROM memberships WHERE revoked_at IS NULL").get() as {
-            n: number;
-          }
-        ).n,
-      ),
-      products: count("products"),
-      movements: count("movements"),
-      aiProviders: count("ai_providers"),
+      organizations: organizations.length,
+      activeOrganizations: organizations.filter((org) => org.status === "active").length,
+      users: int(counts.users),
+      memberships: int(counts.memberships),
+      products: int(counts.products),
+      movements: int(counts.movements),
+      aiProviders: int(counts.ai_providers),
     },
-    organizations: orgs,
-    recentAudit: listAudit(null, 12),
+    organizations,
+    recentAudit,
     generatedAt: nowIso(),
   };
 }
