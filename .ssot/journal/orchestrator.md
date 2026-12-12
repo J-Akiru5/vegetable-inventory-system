@@ -56,3 +56,5 @@
 - 2026-12-12: v0.2.0 integration verified on develop 89d4e29. CI run 48964157090 succeeded (migrate/seed, lint, typecheck, 25 DB + 29 API tests, release check, build).
 
 - 2026-12-12: Security/UI hardening on develop f095da0. Per-member permission overrides, org audit trail, login throttling, private APP_SECRET setup, AI env-fallback removal, provider URL safety, cross-tenant attach guard, v0.1.0 migration fix, adjust-direction validation, revoked-membership fail-closed, theme/focus/contrast/mobile-header/a11y fixes. Tests 27 DB + 36 API. CI run 48967763384 succeeded.
+
+- 2026-12-12: PIN lifecycle and final security/localization pass on develop 25c048c. Self-service PIN change (current PIN required), owner/admin member PIN reset, AI env fallback removed, domain-separated AI key derivation, 32-char APP_SECRET, exact private-host parsing, AI/settings/superadmin localization, QA settings capture. Tests 27 DB + 38 API; CI 48969166685 succeeded.

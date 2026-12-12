@@ -5,7 +5,7 @@
 **Date:** 2026-12-12
 **Orchestrator:** OpenCode (DeepSeek V4.1 Flash 1017)
 **Repo:** `J-Akiru5/vegetable-inventory-system` (private)
-**Branches:** `main` (release, `8e28004`), `develop` (integration, `f095da0`), `ssot` (this branch)
+**Branches:** `main` (release, `8e28004`), `develop` (integration, `25c048c`), `ssot` (this branch)
 **Staging:** intentionally absent.
 
 ## 1. Product in one paragraph
@@ -84,6 +84,7 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-029 | Security hardening: env fallback removal, URL safety, throttling, attach guard, migration fix | orchestrator | #14 | done |
 | VIS-030 | UI audit fixes: focus, mobile overflow, contrast, aria-live, permission links, theme state | orchestrator | #15 | done |
 | VIS-031 | Organization audit trail at `/settings/audit` | orchestrator | #14 | done |
+| VIS-032 | Self-service PIN change and owner/admin member PIN reset | orchestrator | #14 | done |
 
 ## 6. API contract
 

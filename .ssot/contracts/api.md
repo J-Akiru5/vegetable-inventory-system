@@ -31,6 +31,9 @@ Codes: `unauthorized`, `forbidden`, `ambiguous_login`, `too_many_attempts`, `inv
 `POST /api/auth/org` body `{ orgId: string }` → `{ ok: true, session: SessionData }`, rotates the cookie to that
 membership. Returns `403` when the user is not an active member.
 
+`PATCH /api/auth/profile` body `{ currentPin, newPin }` → `{ ok: true, session: SessionData }`. The current PIN is
+required; both values are 4–8 digits. The session token stays valid, but the next login uses the new PIN.
+
 ```ts
 type MemberRole = "owner" | "admin" | "manager" | "staff" | "viewer";
 type Permission =
@@ -267,6 +270,9 @@ username does not exist, then attaches the membership.
 
 `DELETE /api/org/members?userId=` → `{ ok: true }`. The last owner cannot be removed, and a user cannot remove their
 own membership.
+
+`POST /api/org/members/pin` body `{ userId, pin }` → `{ ok: true }`. Requires `manage_members`; rotates the
+member's PIN and writes an audit entry.
 
 `GET /api/org/members/permissions?userId=` → `{ permissions: MemberPermissionState }`.
 `PATCH /api/org/members/permissions` body `{ userId, permission, state: "default" | "grant" | "revoke" }`
