@@ -88,6 +88,21 @@ and motion rules are not suggestions. Frontend changes that alter them need an S
 | D7 | Generic product name | Naming is deferred; avoid branding work now. |
 | D8 | No staging branch | `develop` is integration, `main` is release. |
 
+## 8a. Contract amendments (2026-12-12, post-audit)
+
+The read-only API audit found semantic gaps; the contract was clarified, not broadened:
+
+1. **FEFO is single-lot.** If no single lot covers the quantity, the API returns `409` with
+   `requiredMilli`, `largestLotMilli`, and `availableMilli`. Split-lot allocation is deferred.
+2. **Cost authority.** `unitCostCentavos` is honored only for `receive` and an inbound `adjust`.
+   Outbound movements use the lot's recorded cost, so a client cannot rewrite valuation.
+3. **`direction` is adjust-only** and is rejected on other movement types by the HTTP schema.
+4. **Settings are validated by value:** store name length, three-letter currency, non-negative
+   `lowStockDefaultMilli`, `expiryWarningDays` 1–365. Invalid values are `400 invalid_input`.
+5. **Date filters** accept ISO timestamps or `YYYY-MM-DD`; date-only `to` includes the day.
+6. **Product detail** returns the latest 100 movements; `PATCH` accepts `isActive`.
+7. **Catalog snapshot** includes only lots with positive stock.
+
 ## 9. Blockers
 
 - None at dispatch. Resource level is amber; avoid parallel heavy builds.

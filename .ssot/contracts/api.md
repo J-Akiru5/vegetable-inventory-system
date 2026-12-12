@@ -62,7 +62,7 @@ interface Supplier {
   kpis: {
     inventoryValueCentavos: number;
     lowStockCount: number;
-    expiringCount: number;      // expires within 3 days
+    expiringCount: number;      // expires within expiryWarningDays (default 3)
     waste7dCentavos: number;
     movementCount7d: number;
   };
@@ -82,10 +82,12 @@ interface Supplier {
 - `category` exact match.
 
 `GET /api/products/:id` → `{ product: Product; lots: Lot[]; movements: Movement[] }`
+- The detail route returns the latest 100 movements. Use `GET /api/movements?productId=` for more.
 
 `POST /api/products` body `{ sku, name, category, unit, reorderPointMilli?, shelfLifeDays?, defaultCostCentavos? }` → `{ product: Product }` (201).
+- When `reorderPointMilli` is omitted, the `lowStockDefaultMilli` setting is used.
 
-`PATCH /api/products/:id` body partial of the same → `{ product: Product }`.
+`PATCH /api/products/:id` body partial of the same, plus `isActive?: boolean` → `{ product: Product }`.
 
 ## Suppliers
 
@@ -96,6 +98,8 @@ interface Supplier {
 
 `GET /api/movements?type=&productId=&from=&to=&limit=` → `{ movements: Movement[] }`
 - default `limit` 100, max 500, newest first.
+- `from`/`to` accept an ISO timestamp or `YYYY-MM-DD`; date-only `to` includes the whole day.
+- Malformed dates return `400 invalid_input`.
 
 `POST /api/movements` body:
 
@@ -118,10 +122,14 @@ interface Supplier {
 
 Rules:
 - `receive` is positive, requires a lot (existing or `lot` payload) and `unitCostCentavos`.
-- `issue` and `waste` are negative. If `lotId` is absent, allocate FEFO across lots with stock.
+- `issue` and `waste` are negative. If `lotId` is absent, select a single FEFO lot with enough stock.
+  If no single lot covers the quantity, return `409 insufficient_stock` with
+  `details: { requiredMilli, largestLotMilli, availableMilli }`; the caller can choose a lot or split.
 - `adjust` uses `direction` (`in` positive, `out` negative) and requires `reason`.
 - `return` is positive and requires a lot.
-- Insufficient stock returns `409 insufficient_stock` with `details: { availableMilli }`.
+- `unitCostCentavos` is authoritative only for `receive` and an inbound `adjust`. For issue, waste,
+  return and outbound adjust, the lot's recorded cost is used so a client cannot rewrite valuation.
+- `direction` is valid only for `adjust`.
 - Reusing an idempotency key with the same payload returns the original movement with 200 and `duplicate: true`.
   Reusing it with a different payload returns `409 idempotency_reuse`.
 
@@ -153,7 +161,7 @@ The route processes items in order, each in its own transaction. One failure doe
 ```ts
 {
   products: Product[];
-  lots: Lot[];
+  lots: Lot[];      // lots with stock_milli > 0 only
   suppliers: Supplier[];
   settings: Record<string, string>;
   serverTime: string;
@@ -182,6 +190,11 @@ The route processes items in order, each in its own transaction. One failure doe
 `GET /api/settings` → `{ settings: Record<string, string> }`
 `PUT /api/settings` body `{ settings: Record<string, string> }` → `{ settings: Record<string, string> }`
 Allowed keys: `storeName`, `currency`, `lowStockDefaultMilli`, `expiryWarningDays`.
+- `storeName`: 1–120 characters.
+- `currency`: three-letter code, stored uppercase.
+- `lowStockDefaultMilli`: non-negative integer.
+- `expiryWarningDays`: integer 1–365.
+Invalid values return `400 invalid_input`; unknown keys are ignored.
 
 ## Health
 
