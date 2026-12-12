@@ -18,6 +18,8 @@ this project adheres to Semantic Versioning.
   grant/revoke overrides. API routes and navigation both enforce permissions.
 - Members screen permission editor: grant, revoke or reset any permission for one member without changing
   their role; the last owner cannot lose `manage_members`.
+- Owners/admins can reset a member's PIN; users can change their own PIN from Settings with current-PIN
+  verification.
 - Member management: invite by username and PIN, change roles, revoke access, and protect the last
   owner.
 - Super-admin portal at `/superadmin`: organization overview, suspend/activate/archive, create

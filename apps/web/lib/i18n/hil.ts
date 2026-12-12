@@ -391,6 +391,9 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "members.lastLogin": "Katapusan nga login",
   "members.empty": "Wala pa miyembro.",
   "members.permissions": "Mga permiso",
+  "members.resetPin": "I-reset ang PIN",
+  "members.pinPrompt": "Bag-o nga PIN (4–8 ka digit)",
+  "members.pinReset": "Na-reset ang PIN.",
   "members.permissionHint":
     "Ginapakita ang default sang tungkulin. Maghatag ukon magtangtang sang isa ka permiso nga indi pagbaguhon ang tungkulin.",
   "members.permissionDefault": "Default sang tungkulin",

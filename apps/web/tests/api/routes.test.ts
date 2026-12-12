@@ -33,6 +33,7 @@ import {
   GET as memberPermissionsGet,
   PATCH as memberPermissionsPatch,
 } from "../../app/api/org/members/permissions/route";
+import { POST as memberPinPost } from "../../app/api/org/members/pin/route";
 import { GET as membersGet } from "../../app/api/org/members/route";
 import { GET as platformOverviewGet } from "../../app/api/platform/overview/route";
 import { GET as productGet, PATCH as productPatch } from "../../app/api/products/[id]/route";
@@ -845,6 +846,27 @@ describe("PATCH /api/auth/profile", () => {
 
     const restored = await profilePatch(
       patchRequest("/api/auth/profile", { currentPin: "13579", newPin: "2468" }, sessionCookie),
+    );
+    expect(restored.status).toBe(200);
+  });
+});
+
+describe("member PIN reset", () => {
+  it("lets an owner reset a member PIN and restores it", async () => {
+    const members = await (await membersGet(getRequest("/api/org/members", sessionCookie))).json();
+    const viewer = members.members.find((member: { role: string }) => member.role === "viewer");
+    const changed = await memberPinPost(
+      postRequest("/api/org/members/pin", { userId: viewer.userId, pin: "1122" }, sessionCookie),
+    );
+    expect(changed.status).toBe(200);
+
+    const login = await loginPost(
+      postRequest("/api/auth/login", { username: "viewer-test", pin: "1122" }),
+    );
+    expect(login.status).toBe(200);
+
+    const restored = await memberPinPost(
+      postRequest("/api/org/members/pin", { userId: viewer.userId, pin: "8642" }, sessionCookie),
     );
     expect(restored.status).toBe(200);
   });

@@ -386,6 +386,9 @@ export const en = {
   "members.lastLogin": "Last login",
   "members.empty": "No members yet.",
   "members.permissions": "Permissions",
+  "members.resetPin": "Reset PIN",
+  "members.pinPrompt": "New PIN (4–8 digits)",
+  "members.pinReset": "PIN reset.",
   "members.permissionHint":
     "Role defaults are shown. Grant or revoke one permission for this member without changing their role.",
   "members.permissionDefault": "Role default",

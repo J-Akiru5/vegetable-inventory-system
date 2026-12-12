@@ -54,6 +54,11 @@ export const memberPermissionSchema = z.object({
   state: z.enum(["default", "grant", "revoke"]),
 });
 
+export const memberPinResetSchema = z.object({
+  userId: z.string().trim().min(1),
+  pin: z.string().regex(/^\d{4,8}$/, "PIN must be 4–8 digits"),
+});
+
 export const orgCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   slug: z.string().trim().max(48).optional(),

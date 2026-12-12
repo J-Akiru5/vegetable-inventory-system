@@ -124,6 +124,26 @@ export default function MembersPage() {
     }
   }
 
+  async function resetPin(member: Member) {
+    const pin = window.prompt(t("members.pinPrompt"));
+    if (!pin) return;
+    if (!/^\d{4,8}$/.test(pin)) {
+      setError(t("members.pinPrompt"));
+      return;
+    }
+    setBusyUser(member.userId);
+    setError("");
+    setNotice("");
+    try {
+      await api.resetMemberPin(member.userId, pin);
+      setNotice(t("members.pinReset"));
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setBusyUser("");
+    }
+  }
+
   async function openPermissions(member: Member) {
     if (permissionsFor === member.userId) {
       setPermissionsFor(null);
@@ -359,6 +379,14 @@ export default function MembersPage() {
                   <Button variant="ghost" size="sm" onClick={() => void openPermissions(member)}>
                     <ShieldCheck size={14} />
                     {t("members.permissions")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busyUser === member.userId}
+                    onClick={() => void resetPin(member)}
+                  >
+                    {t("members.resetPin")}
                   </Button>
                   <Button
                     variant="ghost"

@@ -188,6 +188,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ userId, permission, state }),
     }),
+  resetMemberPin: (userId: string, pin: string) =>
+    request<{ ok: true }>("/api/org/members/pin", {
+      method: "POST",
+      body: JSON.stringify({ userId, pin }),
+    }),
 
   aiProviders: () => request<AiProvidersResponse>("/api/org/ai"),
   saveAiProvider: (input: AiProviderDraft) =>
