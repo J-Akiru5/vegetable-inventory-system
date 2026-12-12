@@ -3,6 +3,7 @@
 import { Button, cn, EmptyState, Select } from "@vis/ui";
 import { ChevronDown, CloudOff, ScrollText, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
+import { MovementFlowChart } from "@/components/data/movement-flow-chart";
 import { MovementRow } from "@/components/data/movement-row";
 import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
@@ -201,6 +202,8 @@ export default function MovementsPage() {
           </span>
         ) : null}
       </div>
+
+      {movements.length > 0 ? <MovementFlowChart movements={movements} period={period} /> : null}
 
       {resource.error && movements.length === 0 ? (
         <div className="mt-5">

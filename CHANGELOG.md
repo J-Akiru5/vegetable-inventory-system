@@ -14,6 +14,7 @@ this project adheres to Semantic Versioning.
 - Append-only stock movements; product and lot stock are projections.
 - Products, suppliers, lots, receive, issue, waste, adjust and return flows.
 - Dashboard, inventory, product detail, movements ledger, suppliers, reports and settings.
+- Recharts movement activity view: daily movement counts by type plus a ledger-style movement mix.
 - PIN login with an HMAC-signed HttpOnly cookie; local-only sessions.
 - Offline catalog cache and persistent outbox backed by Dexie, with idempotent replay.
 - Installable PWA shell and service worker with an offline fallback.
