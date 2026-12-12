@@ -223,7 +223,7 @@ export default function MembersPage() {
 
       {addOpen ? (
         <form onSubmit={addMember} className="mt-6 border border-line bg-raised p-4 sm:p-5">
-          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{t("members.addTitle")}</h2>
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{t("members.addTitle")}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="member-name" hint={t("common.required")}>
@@ -291,7 +291,7 @@ export default function MembersPage() {
             </div>
           </div>
           {formError ? (
-            <p role="alert" className="mt-3 flex items-start gap-2 text-[12.5px] text-beet">
+            <p role="alert" className="mt-3 flex items-start gap-2 text-[14.5px] text-beet">
               <CircleAlert size={14} className="mt-0.5 shrink-0" />
               {formError}
             </p>
@@ -315,7 +315,7 @@ export default function MembersPage() {
       {notice ? (
         <p
           role="status"
-          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf"
+          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14.5px] text-leaf"
         >
           {notice}
         </p>
@@ -329,10 +329,10 @@ export default function MembersPage() {
             <div key={member.membershipId} className="border-b border-line/70 last:border-0">
               <div className="grid gap-3 py-4 sm:grid-cols-[1.4fr_0.8fr_0.8fr_auto] sm:items-center">
                 <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+                  <p className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
                     {member.name}
                     {self ? (
-                      <span className="rounded-sm bg-leaf/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-leaf">
+                      <span className="rounded-sm bg-leaf/10 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] text-leaf">
                         {t("common.you")}
                       </span>
                     ) : null}
@@ -340,7 +340,7 @@ export default function MembersPage() {
                       <ShieldCheck size={13} className="text-leaf" aria-label={t("role.owner")} />
                     ) : null}
                   </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[13.5px] text-ink-soft">
                     <span className="font-mono">@{member.username}</span>
                     {member.email ? (
                       <span className="inline-flex items-center gap-1">
@@ -349,7 +349,7 @@ export default function MembersPage() {
                       </span>
                     ) : null}
                   </p>
-                  <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-muted">
+                  <p className="mt-0.5 flex items-center gap-1 text-[12.5px] text-muted">
                     <Clock size={11} />
                     {member.lastLoginAt
                       ? `${t("members.lastLogin")}: ${formatDateTime(member.lastLoginAt)}`
@@ -372,7 +372,7 @@ export default function MembersPage() {
                     ))}
                   </Select>
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-[13px] text-muted">
                   {member.isActive ? t("common.active") : t("common.inactive")}
                 </div>
                 <div className="flex flex-wrap gap-1 sm:justify-end">
@@ -402,11 +402,11 @@ export default function MembersPage() {
               </div>
               {permissionsFor === member.userId ? (
                 <div className="border-t border-line/70 bg-paper/60 px-3 py-3">
-                  <p className="text-[11.5px] leading-relaxed text-ink-soft">
+                  <p className="text-[13.5px] leading-relaxed text-ink-soft">
                     {t("members.permissionHint")}
                   </p>
                   {!permissionState ? (
-                    <p className="mt-2 text-[12px] text-muted">{t("common.loading")}</p>
+                    <p className="mt-2 text-[14px] text-muted">{t("common.loading")}</p>
                   ) : (
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">
                       {PERMISSIONS.map((permission) => {
@@ -421,7 +421,7 @@ export default function MembersPage() {
                             key={permission}
                             className="flex items-center justify-between gap-2 rounded border border-line/70 bg-raised px-2.5 py-2"
                           >
-                            <label className="flex min-w-0 items-center gap-2 text-[12px] text-ink-soft">
+                            <label className="flex min-w-0 items-center gap-2 text-[14px] text-ink-soft">
                               <input
                                 type="checkbox"
                                 checked={checked}
@@ -437,7 +437,7 @@ export default function MembersPage() {
                               <button
                                 type="button"
                                 onClick={() => void resetPermission(member, permission)}
-                                className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-muted underline-offset-2 hover:text-ink hover:underline"
+                                className="shrink-0 font-mono text-[11px] uppercase tracking-[0.08em] text-muted underline-offset-2 hover:text-ink hover:underline"
                                 title={t("members.permissionReset")}
                               >
                                 {t(
@@ -447,7 +447,7 @@ export default function MembersPage() {
                                 )}
                               </button>
                             ) : (
-                              <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-muted">
+                              <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
                                 {isDefault ? t("members.permissionDefault") : ""}
                               </span>
                             )}
@@ -462,7 +462,7 @@ export default function MembersPage() {
           );
         })}
         {members && members.length === 0 ? (
-          <p className="py-4 text-[13px] text-ink-soft">{t("members.empty")}</p>
+          <p className="py-4 text-[15px] text-ink-soft">{t("members.empty")}</p>
         ) : null}
       </Section>
     </PageEnter>

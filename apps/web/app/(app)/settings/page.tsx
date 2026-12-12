@@ -199,7 +199,7 @@ export default function SettingsPage() {
       />
 
       {!sync.online ? (
-        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] text-ink-soft">
           {t("settings.offlineBody")}
         </p>
       ) : null}
@@ -272,7 +272,7 @@ export default function SettingsPage() {
                     onChange={(event) => setExpiryDays(event.target.value.replace(/\D/g, ""))}
                     className="num max-w-[140px]"
                   />
-                  <p className="mt-1 text-[11px] text-ink-soft">{t("settings.expiryBody")}</p>
+                  <p className="mt-1 text-[13px] text-ink-soft">{t("settings.expiryBody")}</p>
                 </div>
                 <div>
                   <Label htmlFor="settings-lowstock" hint={t("common.optional")}>
@@ -286,21 +286,21 @@ export default function SettingsPage() {
                     placeholder="0"
                     className="num max-w-[140px]"
                   />
-                  <p className="mt-1 text-[11px] text-ink-soft">{t("settings.lowStockBody")}</p>
+                  <p className="mt-1 text-[13px] text-ink-soft">{t("settings.lowStockBody")}</p>
                 </div>
               </div>
 
               {error ? (
                 <div
                   role="alert"
-                  className="mt-4 flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[12.5px] text-beet"
+                  className="mt-4 flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[14.5px] text-beet"
                 >
                   <CircleAlert size={14} className="mt-0.5 shrink-0" />
                   <span>{error}</span>
                 </div>
               ) : null}
               {saved ? (
-                <p className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf">
+                <p className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14.5px] text-leaf">
                   {saved}
                 </p>
               ) : null}
@@ -334,26 +334,26 @@ export default function SettingsPage() {
           >
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                   {t("common.role")}
                 </p>
-                <p className="mt-1 text-[13px] font-medium">
+                <p className="mt-1 text-[15px] font-medium">
                   {session?.org?.role ? t(`role.${session.org.role}` as never) : "—"}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                   {t("superadmin.plan")}
                 </p>
-                <p className="mt-1 text-[13px] font-medium">
+                <p className="mt-1 text-[15px] font-medium">
                   {session?.org?.plan ? t(`superadmin.plan.${session.org.plan}` as never) : "—"}
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                   {t("superadmin.organizations")}
                 </p>
-                <p className="mt-1 text-[13px] font-medium">{session?.memberships.length ?? 0}</p>
+                <p className="mt-1 text-[15px] font-medium">{session?.memberships.length ?? 0}</p>
               </div>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -390,7 +390,7 @@ export default function SettingsPage() {
                 </Link>
               ) : null}
             </div>
-            <p className="mt-3 max-w-[62ch] text-[11.5px] leading-relaxed text-ink-soft">
+            <p className="mt-3 max-w-[62ch] text-[13.5px] leading-relaxed text-ink-soft">
               {t("settings.membersBody")}
             </p>
           </Section>
@@ -411,7 +411,7 @@ export default function SettingsPage() {
               ))}
             </div>
             <div className="mt-5">
-              <p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+              <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                 <Languages size={12} />
                 {t("settings.language")}
               </p>
@@ -448,11 +448,11 @@ export default function SettingsPage() {
                   {t("settings.clearCache")}
                 </Button>
               </div>
-              {exportMessage ? <p className="text-[12px] text-leaf">{exportMessage}</p> : null}
-              <p className="max-w-[62ch] text-[11.5px] leading-relaxed text-ink-soft">
+              {exportMessage ? <p className="text-[14px] text-leaf">{exportMessage}</p> : null}
+              <p className="max-w-[62ch] text-[13.5px] leading-relaxed text-ink-soft">
                 {t("settings.exportBody")}
               </p>
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+              <p className="font-mono text-[12px] uppercase tracking-[0.12em] text-ink-soft">
                 {t("settings.lastCatalogSync")} {relativeTime(sync.lastCatalogSync)}
               </p>
             </div>
@@ -505,12 +505,12 @@ export default function SettingsPage() {
                 </div>
               </div>
               {pinError ? (
-                <p role="alert" className="text-[12.5px] text-beet">
+                <p role="alert" className="text-[14.5px] text-beet">
                   {pinError}
                 </p>
               ) : null}
               {pinMessage ? (
-                <p role="status" className="text-[12.5px] text-leaf">
+                <p role="status" className="text-[14.5px] text-leaf">
                   {pinMessage}
                 </p>
               ) : null}
@@ -518,7 +518,7 @@ export default function SettingsPage() {
                 <Button type="submit" disabled={pinBusy || !sync.online}>
                   {pinBusy ? t("common.saving") : t("settings.changePin")}
                 </Button>
-                <p className="text-[11px] text-ink-soft">{t("settings.pinHint")}</p>
+                <p className="text-[13px] text-ink-soft">{t("settings.pinHint")}</p>
               </div>
             </form>
           </Section>
@@ -526,11 +526,11 @@ export default function SettingsPage() {
           <Section eyebrow={t("settings.account")} title={t("settings.session")}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[13px] font-medium">
+                <p className="text-[15px] font-medium">
                   {session?.user.name ?? "Account"} ·{" "}
                   {session?.org?.role ? t(`role.${session.org.role}` as never) : "Platform"}
                 </p>
-                <p className="mt-0.5 text-[12px] text-ink-soft">
+                <p className="mt-0.5 text-[14px] text-ink-soft">
                   {t("login.offlineNote")} {t("settings.sessionNote")}
                   {sync.pending > 0 ? ` (${sync.pending} ${t("settings.sessionWaiting")})` : ""}.
                 </p>
@@ -547,7 +547,7 @@ export default function SettingsPage() {
           </Section>
 
           <Section eyebrow={t("settings.about")} title={t("settings.localFirst")} className="pb-4">
-            <div className="flex items-start gap-3 text-[12.5px] text-ink-soft">
+            <div className="flex items-start gap-3 text-[14.5px] text-ink-soft">
               <Store size={16} className="mt-0.5 shrink-0 text-leaf" />
               <p className="max-w-[62ch] leading-relaxed">{t("settings.versionBody")}</p>
             </div>

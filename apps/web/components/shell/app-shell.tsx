@@ -98,7 +98,7 @@ function GlobalSearch() {
           onChange={(event) => setValue(event.target.value)}
           placeholder={`${t("common.search")} — ${t("inventory.searchPlaceholder")}`}
           aria-label={t("common.search")}
-          className="h-8 w-64 rounded-sm border border-line bg-raised pl-8 pr-2 text-[12px] text-ink placeholder:text-ink-soft/80 focus:border-leaf focus:outline-none"
+          className="h-8 w-64 rounded-sm border border-line-strong bg-raised pl-8 pr-2 text-[14px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none"
         />
       </form>
     </search>
@@ -114,16 +114,16 @@ function SidebarLink({ item, pathname }: { item: NavItem; pathname: string }) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex items-center gap-3 rounded px-2.5 py-2 text-[13.5px] font-medium transition-colors",
+        "group flex items-center gap-3 rounded px-2.5 py-2 text-[15.5px] font-medium transition-colors",
         active
           ? "bg-on-dark/10 text-on-dark"
-          : "text-on-dark/65 hover:bg-on-dark/5 hover:text-on-dark",
+          : "text-on-dark/80 hover:bg-on-dark/5 hover:text-on-dark",
       )}
     >
       <Icon
         size={17}
         strokeWidth={1.8}
-        className={cn(active ? "text-celery" : "text-on-dark/50 group-hover:text-on-dark/80")}
+        className={cn(active ? "text-celery" : "text-on-dark/80 group-hover:text-on-dark/80")}
         aria-hidden="true"
       />
       <span>{t(item.key)}</span>
@@ -147,7 +147,7 @@ function OrgSwitcher() {
     return (
       <div className="flex items-center gap-2 px-1 text-on-dark/75">
         <Building2 size={14} aria-hidden="true" />
-        <span className="truncate text-[11.5px] font-medium">{current?.name ?? t("app.name")}</span>
+        <span className="truncate text-[13.5px] font-medium">{current?.name ?? t("app.name")}</span>
       </div>
     );
   }
@@ -155,11 +155,11 @@ function OrgSwitcher() {
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded px-1 py-1 text-on-dark/75 hover:bg-on-dark/5 hover:text-on-dark">
         <Building2 size={14} aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium">{current.name}</span>
+        <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{current.name}</span>
         <ChevronsUpDown size={12} aria-hidden="true" />
       </summary>
       <div className="absolute bottom-full left-0 z-40 mb-2 w-60 rounded border border-line bg-raised p-1.5 text-ink shadow-lift">
-        <p className="px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+        <p className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
           {t("superadmin.organizations")}
         </p>
         {memberships.map((membership) => (
@@ -185,11 +185,11 @@ function OrgSwitcher() {
               }
             }}
             aria-current={membership.orgId === current.id ? "true" : undefined}
-            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12.5px] hover:bg-ink/5"
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[14.5px] hover:bg-ink/5"
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{membership.orgName}</span>
-              <span className="block text-[10.5px] text-muted">
+              <span className="block text-[12.5px] text-muted">
                 {t(`role.${membership.role}` as MessageKey)}
               </span>
             </span>
@@ -219,7 +219,7 @@ function ThemeButton({ dark = false }: { dark?: boolean }) {
       className={cn(
         "flex h-7 w-7 items-center justify-center rounded border transition-colors",
         dark
-          ? "border-on-dark/15 text-on-dark/70 hover:bg-on-dark/10 hover:text-on-dark"
+          ? "border-on-dark/15 text-on-dark/80 hover:bg-on-dark/10 hover:text-on-dark"
           : "border-line bg-raised text-ink-soft hover:border-ink/25 hover:text-ink",
       )}
     >
@@ -242,7 +242,7 @@ function LanguageSelect({ dark = false }: { dark?: boolean }) {
         aria-hidden="true"
         className={cn(
           "pointer-events-none absolute left-2",
-          dark ? "text-on-dark/55" : "text-ink-soft",
+          dark ? "text-on-dark/75" : "text-ink-soft",
         )}
       />
       <select
@@ -250,7 +250,7 @@ function LanguageSelect({ dark = false }: { dark?: boolean }) {
         onChange={(event) => setLocale(event.target.value as typeof locale)}
         aria-label="Language"
         className={cn(
-          "h-7 appearance-none rounded border pl-6 pr-5 text-[11px] font-medium focus:outline-none",
+          "h-7 appearance-none rounded border pl-6 pr-5 text-[13px] font-medium focus:outline-none",
           dark
             ? "border-on-dark/15 bg-transparent text-on-dark/75 hover:bg-on-dark/10"
             : "border-line bg-raised text-ink-soft hover:border-ink/25",
@@ -267,7 +267,7 @@ function LanguageSelect({ dark = false }: { dark?: boolean }) {
         aria-hidden="true"
         className={cn(
           "pointer-events-none absolute right-1.5",
-          dark ? "text-on-dark/50" : "text-muted",
+          dark ? "text-on-dark/80" : "text-muted",
         )}
       />
     </label>
@@ -280,7 +280,7 @@ function UserAvatar() {
   return (
     <Link
       href="/settings"
-      className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised font-mono text-[11px] font-medium text-leaf"
+      className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised font-mono text-[13px] font-medium text-leaf"
     >
       <span aria-hidden="true">{initial}</span>
       <span className="sr-only">{session?.user.name ?? "Settings and account"}</span>
@@ -317,7 +317,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="flex-1 px-3" aria-label="Primary">
           {ledger.length > 0 ? (
             <>
-              <p className="px-2.5 font-mono text-[9px] uppercase tracking-[0.2em] text-on-dark/65">
+              <p className="px-2.5 font-mono text-[11px] uppercase tracking-[0.2em] text-on-dark/80">
                 {t("nav.ledger")}
               </p>
               <ul className="mt-1.5 space-y-0.5">
@@ -331,7 +331,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : null}
           {stall.length > 0 ? (
             <>
-              <p className="mt-6 px-2.5 font-mono text-[9px] uppercase tracking-[0.2em] text-on-dark/65">
+              <p className="mt-6 px-2.5 font-mono text-[11px] uppercase tracking-[0.2em] text-on-dark/80">
                 {t("nav.stall")}
               </p>
               <ul className="mt-1.5 space-y-0.5">
@@ -345,7 +345,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : null}
           {session?.platformAdmin ? (
             <>
-              <p className="mt-6 px-2.5 font-mono text-[9px] uppercase tracking-[0.2em] text-on-dark/65">
+              <p className="mt-6 px-2.5 font-mono text-[11px] uppercase tracking-[0.2em] text-on-dark/80">
                 {t("nav.platform")}
               </p>
               <ul className="mt-1.5 space-y-0.5">
@@ -369,7 +369,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {can("record_movements") ? (
             <Link
               href="/receive"
-              className="mt-3 flex h-11 items-center justify-center gap-2 rounded border border-celery/60 bg-celery text-[13px] font-bold text-leaf-deep transition-colors hover:bg-celery/90"
+              className="mt-3 flex h-11 items-center justify-center gap-2 rounded border border-celery/60 bg-celery text-[15px] font-bold text-leaf-deep transition-colors hover:bg-celery/90"
             >
               <ArrowDownToLine size={17} strokeWidth={1.9} aria-hidden="true" />
               {t("nav.receive")}
@@ -384,14 +384,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ThemeButton dark />
               <Link
                 href="/settings"
-                className="flex h-7 w-7 items-center justify-center rounded border border-on-dark/15 text-on-dark/60 transition-colors hover:bg-on-dark/10 hover:text-on-dark"
+                className="flex h-7 w-7 items-center justify-center rounded border border-on-dark/15 text-on-dark/75 transition-colors hover:bg-on-dark/10 hover:text-on-dark"
               >
                 <Settings size={15} strokeWidth={1.8} aria-hidden="true" />
                 <span className="sr-only">{t("nav.settings")}</span>
               </Link>
             </div>
           </div>
-          <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.14em] text-on-dark/65">
+          <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-on-dark/80">
             {today || "\u00a0"}
           </p>
         </div>
@@ -410,8 +410,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <div className="sticky top-0 z-20 hidden h-12 items-center justify-between gap-6 border-b border-line bg-paper px-10 lg:flex">
-          <div className="flex items-baseline gap-2 text-[12px]">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
+          <div className="flex items-baseline gap-2 text-[14px]">
+            <span className="font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft">
               {t("nav.ledger")}
             </span>
             <span className="text-line" aria-hidden="true">
@@ -423,7 +423,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="text-line" aria-hidden="true">
                   /
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+                <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-muted">
                   {session.org.name}
                 </span>
               </>

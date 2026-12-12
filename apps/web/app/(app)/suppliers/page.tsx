@@ -92,7 +92,7 @@ export default function SuppliersPage() {
       />
 
       {!sync.online ? (
-        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] text-ink-soft">
           Offline — the cached supplier list is shown. Adding a supplier needs the local server.
         </p>
       ) : null}
@@ -153,14 +153,14 @@ export default function SuppliersPage() {
           {error ? (
             <div
               role="alert"
-              className="mt-3 flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[12.5px] text-beet"
+              className="mt-3 flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[14.5px] text-beet"
             >
               <CircleAlert size={14} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
           ) : null}
           {saved ? (
-            <p className="mt-3 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf">
+            <p className="mt-3 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14.5px] text-leaf">
               {saved}
             </p>
           ) : null}
@@ -222,7 +222,7 @@ export default function SuppliersPage() {
           title={t("suppliers.all")}
           className="mt-6"
           action={
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+            <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-ink-soft">
               {suppliers.length}
             </span>
           }
@@ -232,31 +232,31 @@ export default function SuppliersPage() {
               {suppliers.map((supplier) => (
                 <div key={supplier.id} className="border-b border-line/70 py-3 last:border-0">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-[14px] font-semibold">{supplier.name}</span>
+                    <span className="text-[16px] font-semibold">{supplier.name}</span>
                     <div className="flex items-center gap-2">
                       {typeof supplier.lotCount === "number" ? (
                         <Badge tone="neutral">
                           {supplier.lotCount} {supplier.lotCount === 1 ? "lot" : "lots"}
                         </Badge>
                       ) : null}
-                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">
+                      <span className="font-mono text-[12px] uppercase tracking-[0.1em] text-ink-soft">
                         {t("common.since")} {formatDate(supplier.createdAt)}
                       </span>
                     </div>
                   </div>
-                  <div className="mt-0.5 text-[12.5px] text-ink-soft">
+                  <div className="mt-0.5 text-[14.5px] text-ink-soft">
                     {supplier.contactName ?? t("suppliers.noContact")}
                     {supplier.phone ? <span className="num"> · {supplier.phone}</span> : null}
                   </div>
                   {supplier.notes ? (
-                    <p className="mt-1 max-w-[62ch] text-[12px] text-ink-soft">{supplier.notes}</p>
+                    <p className="mt-1 max-w-[62ch] text-[14px] text-ink-soft">{supplier.notes}</p>
                   ) : null}
                 </div>
               ))}
             </StaggerList>
           </div>
           {fromCatalog ? (
-            <p className="mt-3 text-[11.5px] text-ink-soft">
+            <p className="mt-3 text-[13.5px] text-ink-soft">
               Offline supplier list. Lots counts refresh on sync.
             </p>
           ) : null}

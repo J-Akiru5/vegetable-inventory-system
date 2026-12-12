@@ -90,12 +90,12 @@ export function MovementFlowChart({
     <section className="mt-6 border-y border-line py-5" aria-labelledby="movement-flow-title">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div>
-          <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-muted">Activity</p>
-          <h2 id="movement-flow-title" className="mt-1 font-display text-[22px] tracking-[-0.01em]">
+          <p className="font-mono text-[11.5px] uppercase tracking-[0.18em] text-muted">Activity</p>
+          <h2 id="movement-flow-title" className="mt-1 font-display text-[24px] tracking-[-0.01em]">
             How the ledger moved
           </h2>
         </div>
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+        <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-muted">
           Last {chartDays} days · row counts
         </span>
       </div>
@@ -113,14 +113,14 @@ export function MovementFlowChart({
                   padding={{ left: 0, right: 18 }}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "var(--muted)", fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  tick={{ fill: "var(--muted)", fontSize: 12, fontFamily: "var(--font-mono)" }}
                 />
                 <YAxis
                   allowDecimals={false}
                   width={34}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "var(--muted)", fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  tick={{ fill: "var(--muted)", fontSize: 12, fontFamily: "var(--font-mono)" }}
                 />
                 <Tooltip
                   cursor={{ fill: "rgb(var(--line-rgb) / 0.35)" }}
@@ -128,12 +128,12 @@ export function MovementFlowChart({
                     background: "var(--paper-raised)",
                     border: "1px solid var(--line)",
                     borderRadius: 6,
-                    fontSize: 12,
+                    fontSize: 13,
                     boxShadow: "0 8px 24px rgba(20,32,26,0.08)",
                   }}
                   labelStyle={{
                     fontFamily: "var(--font-mono)",
-                    fontSize: 10,
+                    fontSize: 12,
                     letterSpacing: "0.06em",
                     color: "var(--muted)",
                     marginBottom: 4,
@@ -159,7 +159,7 @@ export function MovementFlowChart({
             {STACKED.map((type) => (
               <span
                 key={type}
-                className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-soft"
+                className="flex items-center gap-1.5 font-mono text-[11.5px] uppercase tracking-[0.08em] text-ink-soft"
               >
                 <span
                   className="h-1.5 w-1.5 rounded-full"
@@ -174,11 +174,11 @@ export function MovementFlowChart({
 
         <div className="min-w-0 pr-1 lg:border-l lg:border-line lg:pl-7">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-muted">
+            <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-muted">
               Movement mix
             </p>
-            <span className="num text-[13px] text-ink">
-              {total} <span className="font-sans text-[11px] text-muted">rows</span>
+            <span className="num text-[15px] text-ink">
+              {total} <span className="font-sans text-[13px] text-muted">rows</span>
             </span>
           </div>
           <ul className="mt-3 space-y-2.5">
@@ -186,7 +186,7 @@ export function MovementFlowChart({
               const pct = Math.round((entry.count / total) * 100);
               return (
                 <li key={entry.type}>
-                  <div className="flex items-baseline justify-between gap-3 text-[12px]">
+                  <div className="flex items-baseline justify-between gap-3 text-[14px]">
                     <span className="flex min-w-0 items-center gap-2">
                       <span
                         className="h-2 w-2 shrink-0 rounded-sm"
@@ -207,7 +207,7 @@ export function MovementFlowChart({
               );
             })}
           </ul>
-          <p className="mt-3 text-[10.5px] leading-relaxed text-muted">
+          <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
             Row counts, not mixed units. Money and COGS live in Reports.
           </p>
         </div>

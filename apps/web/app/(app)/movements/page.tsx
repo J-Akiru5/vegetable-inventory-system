@@ -61,7 +61,7 @@ function QueuedRow({ row, unit }: { row: OutboxRow; unit?: Unit }) {
           <MovementBadge type={payload.type} />
           <span
             className={cn(
-              "rounded-sm border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em]",
+              "rounded-sm border px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[0.08em]",
               row.status === "conflict"
                 ? "border-beet/30 bg-beet/10 text-beet"
                 : "border-sky/60 bg-sky/30 text-ink-soft",
@@ -69,11 +69,11 @@ function QueuedRow({ row, unit }: { row: OutboxRow; unit?: Unit }) {
           >
             {row.status === "conflict" ? "Conflict" : "Queued"}
           </span>
-          <span className="truncate text-[13.5px] font-semibold">
+          <span className="truncate text-[15.5px] font-semibold">
             {row.productName ?? "Unknown product"}
           </span>
         </div>
-        <div className="mt-1 text-[11.5px] text-ink-soft">
+        <div className="mt-1 text-[13.5px] text-ink-soft">
           <span className="num">{formatDateTime(new Date(row.createdAt).toISOString())}</span>
           {payload.reason ? <span> · {payload.reason}</span> : null}
           {row.message ? <span> · {row.message}</span> : null}
@@ -81,7 +81,7 @@ function QueuedRow({ row, unit }: { row: OutboxRow; unit?: Unit }) {
       </div>
       <div
         className={cn(
-          "num shrink-0 text-[13.5px] font-medium",
+          "num shrink-0 text-[15.5px] font-medium",
           row.status === "conflict" ? "text-beet" : "text-ink-soft",
         )}
       >
@@ -166,7 +166,7 @@ export default function MovementsPage() {
       {queued.length > 0 ? (
         <div className="mt-5 border border-sky/60 bg-sky/20">
           <div className="flex items-center justify-between gap-3 border-b border-sky/60 px-3 py-2">
-            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
+            <p className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.14em] text-ink-soft">
               {queued.some((row) => row.status === "conflict") ? (
                 <TriangleAlert size={13} className="text-beet" />
               ) : (
@@ -226,7 +226,7 @@ export default function MovementsPage() {
               aria-pressed={period === value}
               onClick={() => setPeriod(value)}
               className={cn(
-                "h-8 rounded-sm px-2.5 text-[12px] font-semibold transition-colors",
+                "h-8 rounded-sm px-2.5 text-[14px] font-semibold transition-colors",
                 period === value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
               )}
             >
@@ -239,7 +239,7 @@ export default function MovementsPage() {
           {t("common.exportCsv")}
         </Button>
         {resource.data ? (
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+          <span className="font-mono text-[12px] uppercase tracking-[0.12em] text-ink-soft">
             {t("movements.shown", { count: movements.length })}
           </span>
         ) : null}
@@ -298,7 +298,7 @@ export default function MovementsPage() {
               />
             ))}
           </StaggerList>
-          <p className="mt-3 text-[11px] text-ink-soft">
+          <p className="mt-3 text-[13px] text-ink-soft">
             Showing the latest {movements.length} movements
             {period > 0 ? ` from the last ${period} days` : ""}. Product names resolve from the
             cached catalog.

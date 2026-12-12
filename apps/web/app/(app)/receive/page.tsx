@@ -179,7 +179,7 @@ export default function ReceivePage() {
       />
 
       {!sync.online ? (
-        <p className="mt-3 flex items-center gap-2 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+        <p className="mt-3 flex items-center gap-2 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] text-ink-soft">
           <CloudOff size={14} className="shrink-0 text-carrot" />
           Offline — this receive will be saved on this device and sync exactly once when the
           connection returns.
@@ -198,7 +198,7 @@ export default function ReceivePage() {
               <h2 className="font-display text-lg leading-tight">
                 {receipt.status === "queued" ? "Queued for sync" : "Received"}
               </h2>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+              <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">
                 {receipt.quantityLabel} of {receipt.productName} · lot {receipt.lotCode}.
                 {receipt.status === "queued"
                   ? " It will appear in the ledger once synced."
@@ -273,7 +273,7 @@ export default function ReceivePage() {
                 ))}
               </SelectField>
               {errors.product ? (
-                <p className="mt-1 text-[11.5px] text-beet">{errors.product}</p>
+                <p className="mt-1 text-[13.5px] text-beet">{errors.product}</p>
               ) : null}
             </div>
 
@@ -294,7 +294,7 @@ export default function ReceivePage() {
                   aria-invalid={Boolean(errors.lotCode)}
                 />
                 {errors.lotCode ? (
-                  <p className="mt-1 text-[11.5px] text-beet">{errors.lotCode}</p>
+                  <p className="mt-1 text-[13.5px] text-beet">{errors.lotCode}</p>
                 ) : null}
               </div>
               <div>
@@ -338,7 +338,7 @@ export default function ReceivePage() {
                   aria-invalid={Boolean(errors.quantity)}
                 />
                 {errors.quantity ? (
-                  <p className="mt-1 text-[11.5px] text-beet">{errors.quantity}</p>
+                  <p className="mt-1 text-[13.5px] text-beet">{errors.quantity}</p>
                 ) : null}
               </div>
               <div>
@@ -359,7 +359,7 @@ export default function ReceivePage() {
                   aria-invalid={Boolean(errors.unitCost)}
                 />
                 {errors.unitCost ? (
-                  <p className="mt-1 text-[11.5px] text-beet">{errors.unitCost}</p>
+                  <p className="mt-1 text-[13.5px] text-beet">{errors.unitCost}</p>
                 ) : null}
               </div>
             </div>
@@ -376,7 +376,7 @@ export default function ReceivePage() {
                 className="num max-w-[220px]"
               />
               {product && product.shelfLifeDays > 0 ? (
-                <p className="mt-1 text-[11px] text-ink-soft">
+                <p className="mt-1 text-[13px] text-ink-soft">
                   Shelf life for {product.name} is {product.shelfLifeDays} days.
                 </p>
               ) : null}
@@ -392,14 +392,14 @@ export default function ReceivePage() {
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Delivery reference, condition on arrival…"
-                className="w-full rounded border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-ink-soft/70 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
+                className="w-full rounded border border-line-strong bg-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
               />
             </div>
 
             {apiError ? (
               <div
                 role="alert"
-                className="flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[12.5px] text-beet"
+                className="flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[14.5px] text-beet"
               >
                 <CircleAlert size={14} className="mt-0.5 shrink-0" />
                 <span>{apiError}</span>
@@ -433,42 +433,42 @@ export default function ReceivePage() {
           </form>
 
           <aside className="self-start border-t border-line pt-4 lg:sticky lg:top-16">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
+            <p className="font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft">
               What gets recorded
             </p>
             <div className="mt-3 space-y-0">
-              <div className="flex justify-between border-b border-line/70 py-2 text-[12.5px]">
+              <div className="flex justify-between border-b border-line/70 py-2 text-[14.5px]">
                 <span className="text-ink-soft">Product</span>
                 <span className="font-medium">{product?.name ?? "—"}</span>
               </div>
-              <div className="flex justify-between border-b border-line/70 py-2 text-[12.5px]">
+              <div className="flex justify-between border-b border-line/70 py-2 text-[14.5px]">
                 <span className="text-ink-soft">Lot</span>
                 <span className="num">{lotCode || "—"}</span>
               </div>
-              <div className="flex justify-between border-b border-line/70 py-2 text-[12.5px]">
+              <div className="flex justify-between border-b border-line/70 py-2 text-[14.5px]">
                 <span className="text-ink-soft">Quantity</span>
                 <span className="num">
                   {quantityMilli !== null && product ? formatQty(quantityMilli, product.unit) : "—"}
                 </span>
               </div>
-              <div className="flex justify-between border-b border-line/70 py-2 text-[12.5px]">
+              <div className="flex justify-between border-b border-line/70 py-2 text-[14.5px]">
                 <span className="text-ink-soft">Unit cost</span>
                 <span className="num">
                   {costCentavos !== null ? formatMoney(costCentavos, currency) : "—"}
                 </span>
               </div>
-              <div className="flex justify-between border-b border-line/70 py-2 text-[12.5px]">
+              <div className="flex justify-between border-b border-line/70 py-2 text-[14.5px]">
                 <span className="text-ink-soft">Expiry</span>
                 <span>{expiry || "No expiry"}</span>
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between gap-3">
-              <span className="text-[12px] text-ink-soft">Estimated total</span>
+              <span className="text-[14px] text-ink-soft">Estimated total</span>
               <span className="font-display text-3xl leading-none tracking-[-0.02em]">
                 {formatMoney(estimatedTotal, currency)}
               </span>
             </div>
-            <p className="mt-3 max-w-[44ch] text-[11.5px] leading-relaxed text-ink-soft">
+            <p className="mt-3 max-w-[44ch] text-[13.5px] leading-relaxed text-ink-soft">
               The server computes the authoritative lot value and stock. Queued receives sync
               exactly once using the same idempotency key.
             </p>

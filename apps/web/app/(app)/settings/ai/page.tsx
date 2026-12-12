@@ -188,7 +188,7 @@ export default function AiSettingsPage() {
       />
 
       {data?.secretStorage === "app-secret" ? (
-        <p className="mt-4 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+        <p className="mt-4 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] text-ink-soft">
           Keys are encrypted with APP_SECRET. Set a separate AI_SECRET_KEY before sharing this
           machine.
         </p>
@@ -201,7 +201,7 @@ export default function AiSettingsPage() {
       {notice ? (
         <p
           role="status"
-          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12.5px] text-leaf"
+          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14.5px] text-leaf"
         >
           {notice}
         </p>
@@ -210,7 +210,7 @@ export default function AiSettingsPage() {
       {open ? (
         <form onSubmit={save} className="mt-6 border border-line bg-raised p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+            <h2 className="flex items-center gap-2 text-[17px] font-semibold">
               <Sparkles size={16} className="text-leaf" />
               {form.id ? t("common.edit") : t("settings.aiAdd")}
             </h2>
@@ -235,7 +235,7 @@ export default function AiSettingsPage() {
                 ))}
               </Select>
               {selectedCatalog ? (
-                <p className="mt-1 text-[11px] text-ink-soft">{selectedCatalog.description}</p>
+                <p className="mt-1 text-[13px] text-ink-soft">{selectedCatalog.description}</p>
               ) : null}
             </div>
             <div>
@@ -298,7 +298,7 @@ export default function AiSettingsPage() {
                 className="num"
               />
             </div>
-            <label className="flex items-center gap-2 self-end pb-2 text-[12.5px] text-ink-soft">
+            <label className="flex items-center gap-2 self-end pb-2 text-[14.5px] text-ink-soft">
               <input
                 type="checkbox"
                 checked={form.enabled}
@@ -308,7 +308,7 @@ export default function AiSettingsPage() {
               {t("settings.aiEnabled")}
             </label>
           </div>
-          <p className="mt-4 border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
+          <p className="mt-4 border-t border-line pt-3 text-[13.5px] leading-relaxed text-muted">
             {t("settings.aiDescription")}
           </p>
           <div className="mt-4 flex gap-2">
@@ -320,7 +320,7 @@ export default function AiSettingsPage() {
             </Button>
           </div>
           {form.id ? (
-            <p className="mt-3 text-[11px] text-muted">
+            <p className="mt-3 text-[13px] text-muted">
               {data?.organization.find((entry) => entry.id === form.id)?.hasKey
                 ? t("settings.aiStored", {
                     last4: data.organization.find((entry) => entry.id === form.id)?.keyLast4 ?? "",
@@ -343,20 +343,20 @@ export default function AiSettingsPage() {
             className="grid gap-3 border-b border-line/70 py-4 last:border-0 sm:grid-cols-[1.4fr_1fr_auto] sm:items-center"
           >
             <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+              <p className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
                 {config.label}
-                <span className="rounded-sm bg-sky/20 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-soft">
+                <span className="rounded-sm bg-sky/20 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-soft">
                   {config.provider}
                 </span>
                 {!config.enabled ? (
-                  <span className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                  <span className="text-[12px] uppercase tracking-[0.1em] text-muted">
                     {t("common.inactive")}
                   </span>
                 ) : null}
               </p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[13.5px] text-ink-soft">
                 <span className="num">{config.model ?? "default model"}</span>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted">
+                <span className="inline-flex items-center gap-1 font-mono text-[12px] text-muted">
                   <KeyRound size={11} />
                   {config.hasKey
                     ? t("settings.aiStored", { last4: config.keyLast4 ?? "" })
@@ -364,10 +364,10 @@ export default function AiSettingsPage() {
                 </span>
               </p>
               {testResult[config.id] ? (
-                <p className="mt-1 text-[11px] text-ink-soft">{testResult[config.id]}</p>
+                <p className="mt-1 text-[13px] text-ink-soft">{testResult[config.id]}</p>
               ) : null}
             </div>
-            <div className="text-[11px] text-muted">
+            <div className="text-[13px] text-muted">
               {config.baseUrl ? <span className="num break-all">{config.baseUrl}</span> : null}
             </div>
             <div className="flex flex-wrap gap-1 sm:justify-end">
@@ -397,7 +397,7 @@ export default function AiSettingsPage() {
           </div>
         ))}
         {data && data.organization.length === 0 ? (
-          <p className="py-4 text-[13px] text-ink-soft">{t("settings.aiNoOrg")}</p>
+          <p className="py-4 text-[15px] text-ink-soft">{t("settings.aiNoOrg")}</p>
         ) : null}
       </Section>
 
@@ -407,7 +407,7 @@ export default function AiSettingsPage() {
         className="mt-8"
       >
         {data?.platform.length === 0 ? (
-          <p className="py-2 text-[13px] text-ink-soft">{t("settings.aiNoPlatform")}</p>
+          <p className="py-2 text-[15px] text-ink-soft">{t("settings.aiNoPlatform")}</p>
         ) : null}
         {data?.platform.map((config) => (
           <div
@@ -415,22 +415,22 @@ export default function AiSettingsPage() {
             className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 py-3 last:border-0"
           >
             <div>
-              <p className="text-[13px] font-medium">{config.label}</p>
-              <p className="text-[11px] text-muted">
+              <p className="text-[15px] font-medium">{config.label}</p>
+              <p className="text-[13px] text-muted">
                 {config.provider} · {config.model ?? "default"} ·{" "}
                 {config.hasKey
                   ? `${t("settings.aiStored", { last4: config.keyLast4 ?? "" })}`
                   : t("settings.aiNoKey")}
               </p>
             </div>
-            <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
               {t("settings.platformFallback")}
             </span>
           </div>
         ))}
       </Section>
 
-      <div className="mt-8 flex items-center gap-2 text-[11.5px] text-ink-soft">
+      <div className="mt-8 flex items-center gap-2 text-[13.5px] text-ink-soft">
         <CircleAlert size={13} className="text-carrot" />
         {t("settings.aiBrowserNote")}
       </div>

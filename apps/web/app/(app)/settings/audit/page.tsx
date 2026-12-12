@@ -72,14 +72,14 @@ export default function AuditPage() {
 
       <Section eyebrow="Audit" title={t("superadmin.auditTitle")} className="mt-7">
         {entries?.length === 0 ? (
-          <p className="py-4 text-[13px] text-ink-soft">{t("superadmin.auditTitle")}</p>
+          <p className="py-4 text-[15px] text-ink-soft">{t("superadmin.auditTitle")}</p>
         ) : null}
         {entries?.map((entry) => (
           <div
             key={entry.id}
-            className="grid gap-1 border-b border-line/70 py-3 text-[12px] last:border-0 sm:grid-cols-[160px_1fr_auto] sm:items-baseline"
+            className="grid gap-1 border-b border-line/70 py-3 text-[14px] last:border-0 sm:grid-cols-[160px_1fr_auto] sm:items-baseline"
           >
-            <span className="font-mono text-[10px] text-muted">
+            <span className="font-mono text-[12px] text-muted">
               {formatDateTime(entry.createdAt)}
             </span>
             <span className="min-w-0">
@@ -90,14 +90,14 @@ export default function AuditPage() {
                 {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ""}
               </span>
             </span>
-            <span className="text-[10px] text-muted">
+            <span className="text-[12px] text-muted">
               {entry.detail ? JSON.stringify(entry.detail).slice(0, 120) : ""}
             </span>
           </div>
         ))}
       </Section>
 
-      <p className="mt-6 flex items-center gap-2 text-[11px] text-muted">
+      <p className="mt-6 flex items-center gap-2 text-[13px] text-muted">
         <ScrollText size={12} />
         {t("settings.auditBody")}
       </p>

@@ -8,25 +8,27 @@
   --paper: #f4f1e6;
   --paper-raised: #fffdf7;
   --line: #d9d2be;
+  --line-strong: #8f8772;
   --leaf: #2f5d3a;
   --leaf-deep: #1d3b2a;
   --celery: #c7e36b;
-  --carrot: #d9653b;
+  --carrot: #b54724;
   --beet: #8c3b57;
   --sky: #bfd8d2;
-  --muted: #5a665c;
+  --muted: #4e594f;
   --ink-rgb: 20 32 26;
   --ink-soft-rgb: 51 68 58;
   --paper-rgb: 244 241 230;
   --paper-raised-rgb: 255 253 247;
   --line-rgb: 217 210 190;
+  --line-strong-rgb: 143 135 114;
   --leaf-rgb: 47 93 58;
   --leaf-deep-rgb: 29 59 42;
   --celery-rgb: 199 227 107;
-  --carrot-rgb: 217 101 59;
+  --carrot-rgb: 181 71 36;
   --beet-rgb: 140 59 87;
   --sky-rgb: 191 216 210;
-  --muted-rgb: 90 102 92;
+  --muted-rgb: 78 89 79;
   --on-dark: #f4f1e6;
   --on-dark-rgb: 244 241 230;
   --btn-primary-text: #f4f1e6;
@@ -41,25 +43,27 @@
   --paper: #0f1712;
   --paper-raised: #16211a;
   --line: #2a3a2f;
+  --line-strong: #5c7566;
   --leaf: #8fd694;
   --leaf-deep: #0a110d;
   --celery: #c7e36b;
   --carrot: #f08a5d;
   --beet: #e07a9a;
   --sky: #8fc7bd;
-  --muted: #8b9a8f;
+  --muted: #9aa99d;
   --ink-rgb: 231 239 232;
   --ink-soft-rgb: 180 195 183;
   --paper-rgb: 15 23 18;
   --paper-raised-rgb: 22 33 26;
   --line-rgb: 42 58 47;
+  --line-strong-rgb: 92 117 102;
   --leaf-rgb: 143 214 148;
   --leaf-deep-rgb: 10 17 13;
   --celery-rgb: 199 227 107;
   --carrot-rgb: 240 138 93;
   --beet-rgb: 224 122 154;
   --sky-rgb: 143 199 189;
-  --muted-rgb: 139 154 143;
+  --muted-rgb: 154 169 157;
   --btn-primary-text: #0f1712;
   --btn-primary-hover: #a8e6ad;
   --shadow-lift: 0 1px 0 rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.3);
@@ -79,8 +83,8 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -136,6 +140,26 @@ a {
 
 .hairline {
   border-color: var(--line);
+}
+
+/* Flush KPI cells share 2px rules. The outer border is supplied by the board. */
+.ledger-kpi > * {
+  border-color: var(--ink);
+}
+.ledger-kpi > *:nth-child(odd) {
+  border-right-width: 2px;
+}
+.ledger-kpi > *:nth-child(-n + 2) {
+  border-bottom-width: 2px;
+}
+@media (min-width: 1024px) {
+  .ledger-kpi > * {
+    border-right-width: 2px;
+    border-bottom-width: 0;
+  }
+  .ledger-kpi > *:last-child {
+    border-right-width: 0;
+  }
 }
 
 .safe-bottom {

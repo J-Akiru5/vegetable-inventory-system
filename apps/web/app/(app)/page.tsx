@@ -26,7 +26,7 @@ function CategoryBars({
   categoryName: (value: string) => string;
 }) {
   if (categories.length === 0) {
-    return <p className="text-[13px] text-ink-soft">No stock value yet.</p>;
+    return <p className="text-[15px] text-ink-soft">No stock value yet.</p>;
   }
   const max = Math.max(1, ...categories.map((entry) => entry.valueCentavos));
   return (
@@ -35,7 +35,7 @@ function CategoryBars({
         .sort((a, b) => b.valueCentavos - a.valueCentavos)
         .map((entry) => (
           <div key={entry.category} className="border-b border-line/70 py-2 last:border-0">
-            <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+            <div className="flex items-baseline justify-between gap-3 text-[14.5px]">
               <span className="truncate font-medium">{categoryName(entry.category)}</span>
               <span className="num shrink-0">{formatMoney(entry.valueCentavos, currency)}</span>
             </div>
@@ -115,12 +115,12 @@ export default function DashboardPage() {
       />
 
       {showedDerived ? (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] leading-relaxed text-ink-soft">
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] leading-relaxed text-ink-soft">
           <span className="font-semibold text-beet">Offline view.</span>
           Built from the last cached catalog. Waste totals and recent movements need a sync.
         </p>
       ) : resource.fromCache && resource.updatedAt ? (
-        <p className="mt-3 text-[11.5px] text-ink-soft">
+        <p className="mt-3 text-[13.5px] text-ink-soft">
           Cached copy · {relativeTime(resource.updatedAt)}
         </p>
       ) : null}
@@ -167,178 +167,200 @@ export default function DashboardPage() {
 
       {data && !brandNew ? (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-5 lg:grid-cols-4">
-            <Stat
-              label={t("dashboard.value")}
-              value={
-                <CountUp
-                  value={data.kpis.inventoryValueCentavos}
-                  format={(value) => formatMoney(value, currency)}
-                />
-              }
-              hint="live ledger value"
-            />
-            <Stat
-              label={t("dashboard.low")}
-              tone={data.kpis.lowStockCount > 0 ? "warn" : "default"}
-              value={<CountUp value={data.kpis.lowStockCount} format={(value) => String(value)} />}
-              hint="at or below reorder point"
-            />
-            <Stat
-              label={t("dashboard.expiring")}
-              tone={data.kpis.expiringCount > 0 ? "bad" : "default"}
-              value={<CountUp value={data.kpis.expiringCount} format={(value) => String(value)} />}
-              hint="lots to sell or use first"
-            />
-            <Stat
-              label={t("dashboard.waste")}
-              tone={data.kpis.waste7dCentavos > 0 ? "bad" : "default"}
-              value={
-                <CountUp
-                  value={data.kpis.waste7dCentavos}
-                  format={(value) => formatMoney(value, currency)}
-                />
-              }
-              hint={`${data.kpis.movementCount7d} movements this week`}
-            />
-          </div>
-
-          <div className="mt-9 grid gap-9 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="space-y-9">
-              <Section
-                eyebrow={t("reorder.eyebrow")}
-                title={t("dashboard.lowTitle")}
-                action={
-                  <span className="flex items-center gap-3">
-                    <Link href="/reorder" className="text-leaf underline-offset-4 hover:underline">
-                      {t("dashboard.planReorder")}
-                    </Link>
-                    <Link
-                      href="/inventory"
-                      className="text-leaf underline-offset-4 hover:underline"
-                    >
-                      {t("dashboard.allStock")}
-                    </Link>
-                  </span>
-                }
-              >
-                {data.lowStock.length === 0 ? (
-                  <EmptyPanel
-                    title="Nothing below the line"
-                    description="Every product is above its reorder point. The next delivery can wait."
+          <div className="mt-6 border-2 border-ink">
+            <div className="ledger-kpi grid grid-cols-2 border-b-2 border-ink lg:grid-cols-4">
+              <Stat
+                variant="plain"
+                label={t("dashboard.value")}
+                value={
+                  <CountUp
+                    value={data.kpis.inventoryValueCentavos}
+                    format={(value) => formatMoney(value, currency)}
                   />
-                ) : (
-                  <StaggerList key={`low-${data.lowStock.length}`}>
-                    {data.lowStock.slice(0, 6).map((product) => (
-                      <Link
-                        key={product.id}
-                        href={`/inventory/${product.id}`}
-                        className="block border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60"
-                      >
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="truncate text-[13.5px] font-semibold">
-                            {product.name}
-                          </span>
-                          <span className="num shrink-0 text-[12.5px]">
-                            {formatQty(product.stockMilli, product.unit)}
-                          </span>
-                        </div>
-                        <StockBar
-                          value={product.stockMilli}
-                          max={Math.max(product.reorderPointMilli * 2, 1)}
-                          status={product.status}
-                          className="mt-1.5"
-                        />
-                        <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px] text-ink-soft">
-                          <span>{category(product.category)}</span>
-                          <span>
-                            {t("inventory.reorderPoint")}{" "}
-                            {formatQty(product.reorderPointMilli, product.unit)}
-                          </span>
-                        </div>
-                      </Link>
-                    ))}
-                  </StaggerList>
-                )}
-              </Section>
-
-              <Section
-                eyebrow={t("nav.ledger")}
-                title={t("dashboard.recentTitle")}
-                action={
-                  <Link href="/movements" className="text-leaf underline-offset-4 hover:underline">
-                    Open ledger
-                  </Link>
                 }
-              >
-                {data.recentMovements.length === 0 ? (
-                  <EmptyPanel
-                    icon={ScrollText}
-                    title="No movements yet"
-                    description="Receives, issues and waste will appear here as they are recorded."
+                hint="live ledger value"
+              />
+              <Stat
+                variant="plain"
+                label={t("dashboard.low")}
+                tone={data.kpis.lowStockCount > 0 ? "warn" : "default"}
+                value={
+                  <CountUp value={data.kpis.lowStockCount} format={(value) => String(value)} />
+                }
+                hint="at or below reorder point"
+              />
+              <Stat
+                variant="plain"
+                label={t("dashboard.expiring")}
+                tone={data.kpis.expiringCount > 0 ? "bad" : "default"}
+                value={
+                  <CountUp value={data.kpis.expiringCount} format={(value) => String(value)} />
+                }
+                hint="lots to sell or use first"
+              />
+              <Stat
+                variant="plain"
+                label={t("dashboard.waste")}
+                tone={data.kpis.waste7dCentavos > 0 ? "bad" : "default"}
+                value={
+                  <CountUp
+                    value={data.kpis.waste7dCentavos}
+                    format={(value) => formatMoney(value, currency)}
                   />
-                ) : (
-                  <StaggerList key={`movements-${data.recentMovements.length}`}>
-                    {data.recentMovements.slice(0, 8).map((movement) => (
-                      <MovementRow
-                        key={movement.id}
-                        movement={movement}
-                        unit={unitById.get(movement.productId)}
-                        currency={currency}
-                        compact
-                      />
-                    ))}
-                  </StaggerList>
-                )}
-              </Section>
+                }
+                hint={`${data.kpis.movementCount7d} movements this week`}
+              />
             </div>
 
-            <div className="space-y-9">
-              <Section eyebrow="FEFO" title={t("dashboard.expiringTitle")}>
-                {data.expiring.length === 0 ? (
-                  <EmptyPanel
-                    icon={Clock}
-                    title="Nothing expiring soon"
-                    description="No lot expires in the next few days. Keep rotating oldest first."
-                  />
-                ) : (
-                  <StaggerList key={`expiring-${data.expiring.length}`}>
-                    {data.expiring.slice(0, 6).map((lot) => (
+            <div className="lg:grid lg:grid-cols-[1.15fr_0.85fr]">
+              <div className="divide-y-2 divide-ink lg:border-r-2 lg:border-ink">
+                <Section
+                  variant="plain"
+                  eyebrow={t("reorder.eyebrow")}
+                  title={t("dashboard.lowTitle")}
+                  action={
+                    <span className="flex items-center gap-3">
                       <Link
-                        key={lot.id}
-                        href={`/inventory/${lot.productId}`}
-                        className="flex items-baseline justify-between gap-3 border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60"
+                        href="/reorder"
+                        className="text-leaf underline-offset-4 hover:underline"
                       >
-                        <div className="min-w-0">
-                          <div className="truncate text-[13.5px] font-semibold">
-                            {nameById.get(lot.productId) ?? lot.lotCode}
-                          </div>
-                          <div className="mt-0.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-ink-soft">
-                            {lot.lotCode}
-                            {lot.supplierName ? ` · ${lot.supplierName}` : ""}
-                          </div>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <div className="text-[11.5px] font-medium text-beet">
-                            {expiryLabel(lot.expiresAt)}
-                          </div>
-                          <div className="num text-[11px] text-ink-soft">
-                            {formatQty(lot.stockMilli, unitById.get(lot.productId) ?? "piece")}
-                          </div>
-                        </div>
+                        {t("dashboard.planReorder")}
                       </Link>
-                    ))}
-                  </StaggerList>
-                )}
-              </Section>
+                      <Link
+                        href="/inventory"
+                        className="text-leaf underline-offset-4 hover:underline"
+                      >
+                        {t("dashboard.allStock")}
+                      </Link>
+                    </span>
+                  }
+                >
+                  {data.lowStock.length === 0 ? (
+                    <EmptyPanel
+                      title="Nothing below the line"
+                      description="Every product is above its reorder point. The next delivery can wait."
+                    />
+                  ) : (
+                    <StaggerList key={`low-${data.lowStock.length}`}>
+                      {data.lowStock.slice(0, 6).map((product) => (
+                        <Link
+                          key={product.id}
+                          href={`/inventory/${product.id}`}
+                          className="block border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60"
+                        >
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="truncate text-[15.5px] font-semibold">
+                              {product.name}
+                            </span>
+                            <span className="num shrink-0 text-[14.5px]">
+                              {formatQty(product.stockMilli, product.unit)}
+                            </span>
+                          </div>
+                          <StockBar
+                            value={product.stockMilli}
+                            max={Math.max(product.reorderPointMilli * 2, 1)}
+                            status={product.status}
+                            className="mt-1.5"
+                          />
+                          <div className="mt-1 flex items-baseline justify-between gap-3 text-[13px] text-ink-soft">
+                            <span>{category(product.category)}</span>
+                            <span>
+                              {t("inventory.reorderPoint")}{" "}
+                              {formatQty(product.reorderPointMilli, product.unit)}
+                            </span>
+                          </div>
+                        </Link>
+                      ))}
+                    </StaggerList>
+                  )}
+                </Section>
 
-              <Section eyebrow={t("reports.valueByCategory")} title={t("inventory.value")}>
-                <CategoryBars
-                  categories={data.categoryBreakdown}
-                  currency={currency}
-                  categoryName={category}
-                />
-              </Section>
+                <Section
+                  variant="plain"
+                  eyebrow={t("nav.ledger")}
+                  title={t("dashboard.recentTitle")}
+                  action={
+                    <Link
+                      href="/movements"
+                      className="text-leaf underline-offset-4 hover:underline"
+                    >
+                      Open ledger
+                    </Link>
+                  }
+                >
+                  {data.recentMovements.length === 0 ? (
+                    <EmptyPanel
+                      icon={ScrollText}
+                      title="No movements yet"
+                      description="Receives, issues and waste will appear here as they are recorded."
+                    />
+                  ) : (
+                    <StaggerList key={`movements-${data.recentMovements.length}`}>
+                      {data.recentMovements.slice(0, 8).map((movement) => (
+                        <MovementRow
+                          key={movement.id}
+                          movement={movement}
+                          unit={unitById.get(movement.productId)}
+                          currency={currency}
+                          compact
+                        />
+                      ))}
+                    </StaggerList>
+                  )}
+                </Section>
+              </div>
+
+              <div className="divide-y-2 divide-ink border-t-2 border-ink lg:border-t-0">
+                <Section variant="plain" eyebrow="FEFO" title={t("dashboard.expiringTitle")}>
+                  {data.expiring.length === 0 ? (
+                    <EmptyPanel
+                      icon={Clock}
+                      title="Nothing expiring soon"
+                      description="No lot expires in the next few days. Keep rotating oldest first."
+                    />
+                  ) : (
+                    <StaggerList key={`expiring-${data.expiring.length}`}>
+                      {data.expiring.slice(0, 6).map((lot) => (
+                        <Link
+                          key={lot.id}
+                          href={`/inventory/${lot.productId}`}
+                          className="flex items-baseline justify-between gap-3 border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-[15.5px] font-semibold">
+                              {nameById.get(lot.productId) ?? lot.lotCode}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[12.5px] uppercase tracking-[0.06em] text-ink-soft">
+                              {lot.lotCode}
+                              {lot.supplierName ? ` · ${lot.supplierName}` : ""}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <div className="text-[13.5px] font-medium text-beet">
+                              {expiryLabel(lot.expiresAt)}
+                            </div>
+                            <div className="num text-[13px] text-ink-soft">
+                              {formatQty(lot.stockMilli, unitById.get(lot.productId) ?? "piece")}
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                    </StaggerList>
+                  )}
+                </Section>
+
+                <Section
+                  variant="plain"
+                  eyebrow={t("reports.valueByCategory")}
+                  title={t("inventory.value")}
+                >
+                  <CategoryBars
+                    categories={data.categoryBreakdown}
+                    currency={currency}
+                    categoryName={category}
+                  />
+                </Section>
+              </div>
             </div>
           </div>
         </>

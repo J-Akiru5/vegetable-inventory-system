@@ -148,7 +148,7 @@ export default function AssistantPage() {
                 <p className="mt-3 font-display text-xl tracking-[-0.01em]">
                   {t("assistant.empty")}
                 </p>
-                <p className="mt-1 max-w-sm text-[13px] text-ink-soft">
+                <p className="mt-1 max-w-sm text-[15px] text-ink-soft">
                   {t("assistant.emptyBody")}
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -159,7 +159,7 @@ export default function AssistantPage() {
                       onClick={() =>
                         void send(t(`assistant.suggest${index}` as "assistant.suggest1"))
                       }
-                      className="rounded-full border border-line bg-paper px-3 py-1.5 text-[11.5px] text-ink-soft transition hover:border-leaf/40 hover:text-ink"
+                      className="rounded-full border border-line bg-paper px-3 py-1.5 text-[13.5px] text-ink-soft transition hover:border-leaf/40 hover:text-ink"
                     >
                       {t(`assistant.suggest${index}` as "assistant.suggest1")}
                     </button>
@@ -180,7 +180,7 @@ export default function AssistantPage() {
                   </span>
                 ) : null}
                 <div
-                  className={`max-w-[86%] rounded px-3.5 py-2.5 text-[13.5px] leading-relaxed ${
+                  className={`max-w-[86%] rounded px-3.5 py-2.5 text-[15.5px] leading-relaxed ${
                     message.role === "user"
                       ? "bg-leaf text-[color:var(--btn-primary-text)]"
                       : "border border-line bg-paper text-ink"
@@ -189,13 +189,13 @@ export default function AssistantPage() {
                   <p className="whitespace-pre-wrap">{message.content}</p>
                   {message.role === "assistant" ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line/70 pt-1.5">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
                         {message.local
                           ? t("assistant.local")
                           : t("assistant.provider", { provider: message.provider ?? "AI" })}
                       </span>
                       {message.notice ? (
-                        <span className="text-[10px] text-ink-soft">{message.notice}</span>
+                        <span className="text-[12px] text-ink-soft">{message.notice}</span>
                       ) : null}
                     </div>
                   ) : null}
@@ -209,7 +209,7 @@ export default function AssistantPage() {
             ))}
 
             {busy ? (
-              <div role="status" className="flex items-center gap-2 text-[12px] text-ink-soft">
+              <div role="status" className="flex items-center gap-2 text-[14px] text-ink-soft">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-leaf/10 text-leaf">
                   <Sparkles size={14} className="animate-pulse motion-reduce:animate-none" />
                 </span>
@@ -222,7 +222,7 @@ export default function AssistantPage() {
           {error ? (
             <p
               role="alert"
-              className="border-t border-beet/25 bg-beet/5 px-4 py-2 text-[12px] text-beet"
+              className="border-t border-beet/25 bg-beet/5 px-4 py-2 text-[14px] text-beet"
             >
               {error}
             </p>
@@ -249,7 +249,7 @@ export default function AssistantPage() {
                 maxLength={4000}
                 placeholder={t("assistant.placeholder")}
                 aria-label={t("assistant.placeholder")}
-                className="min-h-[44px] flex-1 resize-none rounded border border-line bg-paper px-3 py-2 text-[13px] text-ink placeholder:text-ink-soft/70 focus:border-leaf focus:outline-none"
+                className="min-h-[44px] flex-1 resize-none rounded border border-line-strong bg-paper px-3 py-2 text-[15px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none"
               />
               <Button type="submit" disabled={busy || !input.trim()} className="h-11">
                 <Send size={15} />
@@ -261,15 +261,15 @@ export default function AssistantPage() {
 
         <aside className="hidden space-y-4 lg:block">
           <div className="rounded border border-line bg-raised p-4">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
               {t("assistant.eyebrow")}
             </p>
-            <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+            <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">
               {t("assistant.description")}
             </p>
           </div>
           <div className="rounded border border-line bg-raised p-4">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
               {t("assistant.empty")}
             </p>
             <div className="mt-2 space-y-1.5">
@@ -278,7 +278,7 @@ export default function AssistantPage() {
                   key={index}
                   type="button"
                   onClick={() => void send(t(`assistant.suggest${index}` as "assistant.suggest1"))}
-                  className="block w-full rounded border border-line bg-paper px-2.5 py-2 text-left text-[11.5px] text-ink-soft transition hover:border-leaf/40 hover:text-ink"
+                  className="block w-full rounded border border-line bg-paper px-2.5 py-2 text-left text-[13.5px] text-ink-soft transition hover:border-leaf/40 hover:text-ink"
                 >
                   {t(`assistant.suggest${index}` as "assistant.suggest1")}
                 </button>
@@ -286,10 +286,10 @@ export default function AssistantPage() {
             </div>
           </div>
           <div className="rounded border border-line bg-raised p-4">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
               {t("settings.aiProvider")}
             </p>
-            <p className="mt-2 text-[12px] leading-relaxed text-ink-soft">
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">
               {can("manage_ai")
                 ? t("settings.aiBody")
                 : "An owner or admin configures the provider. Without a key, answers are computed locally from this organization's ledger."}

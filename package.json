@@ -19,6 +19,7 @@
     "db:seed": "pnpm --filter @vis/db seed",
     "db:reset": "pnpm --filter @vis/db reset",
     "db:backup": "node scripts/backup-db.mjs",
+    "qa:accessibility": "node scripts/qa-accessibility.mjs",
     "qa:screens": "node scripts/qa-screenshots.mjs",
     "qa:platform": "node scripts/qa-platform.mjs",
     "qa:offline": "node scripts/qa-offline.mjs",

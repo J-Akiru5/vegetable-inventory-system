@@ -102,7 +102,7 @@ export function ErrorPanel({
 }) {
   return (
     <div role="alert" className="border border-beet/25 bg-beet/5 px-5 py-6">
-      <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-beet">
+      <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.16em] text-beet">
         <CircleAlert size={14} strokeWidth={1.8} />
         Error
       </div>

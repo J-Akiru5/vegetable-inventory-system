@@ -134,7 +134,7 @@ export function ProductSheet({
         {error ? (
           <p
             role="alert"
-            className="flex items-start gap-2 border border-beet/25 bg-beet/10 px-3 py-2 text-[12.5px] text-beet"
+            className="flex items-start gap-2 border border-beet/25 bg-beet/10 px-3 py-2 text-[14.5px] text-beet"
           >
             <CircleAlert size={14} className="mt-0.5 shrink-0" />
             {error}
@@ -252,7 +252,7 @@ export function ProductSheet({
             />
           </div>
           {editing ? (
-            <label className="flex items-center gap-2.5 self-end pb-2 text-[12.5px] text-ink-soft">
+            <label className="flex items-center gap-2.5 self-end pb-2 text-[14.5px] text-ink-soft">
               <input
                 type="checkbox"
                 checked={active}
@@ -264,7 +264,7 @@ export function ProductSheet({
           ) : null}
         </div>
 
-        <p className="border-t border-line pt-3 text-[11.5px] leading-relaxed text-muted">
+        <p className="border-t border-line pt-3 text-[13.5px] leading-relaxed text-muted">
           Barcodes must be unique. A keyboard-wedge scanner types into the barcode field. Cost is a
           reference for receiving, not a valuation; historical COGS comes from the lot cost.
         </p>

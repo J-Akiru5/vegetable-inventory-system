@@ -21,7 +21,7 @@ function dayLabel(value: string): string {
 
 function TrendChart({ trend }: { trend: ReportsData["movementTrend"] }) {
   if (trend.length === 0) {
-    return <p className="text-[13px] text-ink-soft">No movement days in this window.</p>;
+    return <p className="text-[15px] text-ink-soft">No movement days in this window.</p>;
   }
   const max = Math.max(
     1,
@@ -64,11 +64,11 @@ function TrendChart({ trend }: { trend: ReportsData["movementTrend"] }) {
           );
         })}
       </div>
-      <div className="mt-1 flex justify-between font-mono text-[9px] uppercase tracking-[0.1em] text-ink-soft">
+      <div className="mt-1 flex justify-between font-mono text-[11px] uppercase tracking-[0.1em] text-ink-soft">
         <span>{dayLabel(first.date)}</span>
         <span>{dayLabel(last.date)}</span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-soft">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-soft">
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-sm bg-leaf" /> Received
         </span>
@@ -78,7 +78,7 @@ function TrendChart({ trend }: { trend: ReportsData["movementTrend"] }) {
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-sm bg-beet" /> Wasted
         </span>
-        <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em]">
+        <span className="ml-auto font-mono text-[11px] uppercase tracking-[0.1em]">
           Relative volume
         </span>
       </div>
@@ -120,7 +120,7 @@ export default function ReportsPage() {
                 aria-pressed={days === option}
                 onClick={() => setDays(option)}
                 className={cn(
-                  "h-8 rounded-sm px-3 text-[12px] font-semibold transition-colors",
+                  "h-8 rounded-sm px-3 text-[14px] font-semibold transition-colors",
                   days === option ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
                 )}
               >
@@ -154,7 +154,7 @@ export default function ReportsPage() {
       {data ? (
         <>
           {resource.fromCache ? (
-            <p className="mt-3 text-[11.5px] text-ink-soft">
+            <p className="mt-3 text-[13.5px] text-ink-soft">
               Cached report from the last successful load.
             </p>
           ) : null}
@@ -208,7 +208,7 @@ export default function ReportsPage() {
                       key={entry.reason}
                       className="border-b border-line/70 py-2.5 last:border-0"
                     >
-                      <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+                      <div className="flex items-baseline justify-between gap-3 text-[14.5px]">
                         <span className="font-medium capitalize">{entry.reason}</span>
                         <span className="num">{formatMoney(entry.valueCentavos, currency)}</span>
                       </div>
@@ -223,7 +223,7 @@ export default function ReportsPage() {
                           }}
                         />
                       </div>
-                      <div className="mt-1 text-[11px] text-ink-soft">
+                      <div className="mt-1 text-[13px] text-ink-soft">
                         {wasteTotal > 0
                           ? `${Math.round((entry.valueCentavos / wasteTotal) * 100)}% of waste value`
                           : "No value"}
@@ -248,7 +248,7 @@ export default function ReportsPage() {
                       key={entry.category}
                       className="border-b border-line/70 py-2.5 last:border-0"
                     >
-                      <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+                      <div className="flex items-baseline justify-between gap-3 text-[14.5px]">
                         <span className="font-medium">{category(entry.category)}</span>
                         <span className="num">{formatMoney(entry.valueCentavos, currency)}</span>
                       </div>
@@ -291,14 +291,14 @@ export default function ReportsPage() {
                         className="flex items-baseline justify-between gap-3 border-b border-line/70 py-2.5 last:border-0"
                       >
                         <div className="min-w-0">
-                          <div className="truncate text-[13px] font-semibold">{entry.name}</div>
-                          <div className="num mt-0.5 text-[11px] text-ink-soft">
+                          <div className="truncate text-[15px] font-semibold">{entry.name}</div>
+                          <div className="num mt-0.5 text-[13px] text-ink-soft">
                             {unit
                               ? formatQty(entry.quantityMilli, unit)
                               : `${formatQty(entry.quantityMilli, "piece", { withUnit: false })} u`}
                           </div>
                         </div>
-                        <span className="num shrink-0 text-[12.5px] font-medium text-beet">
+                        <span className="num shrink-0 text-[14.5px] font-medium text-beet">
                           {formatMoney(entry.valueCentavos, currency)}
                         </span>
                       </div>
@@ -309,7 +309,7 @@ export default function ReportsPage() {
             </Section>
           </div>
 
-          <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+          <p className="mt-6 font-mono text-[12px] uppercase tracking-[0.12em] text-ink-soft">
             Generated {new Date(data.generatedAt).toLocaleString()}
           </p>
         </>

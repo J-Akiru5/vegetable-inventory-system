@@ -27,13 +27,13 @@ export function Wordmark({
         <span
           className={cn(
             "block truncate font-display leading-none tracking-[-0.01em]",
-            compact ? "text-[15px]" : "text-[17px]",
+            compact ? "text-[17px]" : "text-[18px]",
           )}
         >
           Vegetable Inventory
         </span>
         {!compact ? (
-          <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.16em] text-on-dark/65">
+          <span className="mt-1 block font-mono text-[11px] uppercase tracking-[0.16em] text-on-dark/80">
             Market ledger · v0.2.0
           </span>
         ) : null}

@@ -211,20 +211,20 @@ export function MovementSheet({
               <h3 className="font-display text-lg leading-tight">
                 {outcome.status === "queued" ? "Saved for sync" : "Recorded"}
               </h3>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+              <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">
                 {outcome.status === "queued"
                   ? `${outcome.quantityLabel} for ${product.name} is queued on this device. It syncs when the connection returns.`
                   : `${outcome.quantityLabel} for ${product.name} was ${DONE_LABEL[outcome.mode]}.`}
               </p>
               {outcome.status === "duplicate" ? (
-                <p className="mt-1 text-[12px] text-ink-soft">
+                <p className="mt-1 text-[14px] text-ink-soft">
                   This movement already existed, so no duplicate was created.
                 </p>
               ) : null}
             </div>
           </div>
           {outcome.status === "queued" ? (
-            <p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+            <p className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.12em] text-ink-soft">
               <TriangleAlert size={12} className="text-carrot" />
               Visible in Movements as queued
             </p>
@@ -240,7 +240,7 @@ export function MovementSheet({
                 onClick={() => switchMode(value)}
                 aria-pressed={mode === value}
                 className={cn(
-                  "h-8 rounded-sm text-[12.5px] font-semibold transition-colors",
+                  "h-8 rounded-sm text-[14.5px] font-semibold transition-colors",
                   mode === value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-raised",
                 )}
               >
@@ -256,7 +256,7 @@ export function MovementSheet({
                 onClick={() => setDirection("in")}
                 aria-pressed={direction === "in"}
                 className={cn(
-                  "h-8 rounded-sm text-[12.5px] font-semibold transition-colors",
+                  "h-8 rounded-sm text-[14.5px] font-semibold transition-colors",
                   direction === "in" ? "bg-leaf text-paper" : "text-ink-soft hover:bg-raised",
                 )}
               >
@@ -267,7 +267,7 @@ export function MovementSheet({
                 onClick={() => setDirection("out")}
                 aria-pressed={direction === "out"}
                 className={cn(
-                  "h-8 rounded-sm text-[12.5px] font-semibold transition-colors",
+                  "h-8 rounded-sm text-[14.5px] font-semibold transition-colors",
                   direction === "out" ? "bg-beet text-paper" : "text-ink-soft hover:bg-raised",
                 )}
               >
@@ -328,7 +328,7 @@ export function MovementSheet({
                   onClick={() => setReason(preset)}
                   aria-pressed={reason === preset}
                   className={cn(
-                    "rounded-sm border px-2 py-1 text-[11.5px] transition-colors",
+                    "rounded-sm border px-2 py-1 text-[13.5px] transition-colors",
                     reason === preset
                       ? "border-leaf bg-leaf/10 font-medium text-leaf"
                       : "border-line bg-raised text-ink-soft hover:border-ink/25",
@@ -356,12 +356,12 @@ export function MovementSheet({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Anything the next person should know"
-              className="w-full rounded border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-ink-soft/70 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
+              className="w-full rounded border border-line-strong bg-raised px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
             />
           </div>
 
           {outward ? (
-            <p className="flex items-center gap-2 text-[11.5px] text-ink-soft">
+            <p className="flex items-center gap-2 text-[13.5px] text-ink-soft">
               <Scale size={13} className="shrink-0" />
               Guarded against the last synced stock. The server checks again on sync.
             </p>
@@ -370,7 +370,7 @@ export function MovementSheet({
           {error ? (
             <div
               role="alert"
-              className="flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[12.5px] text-beet"
+              className="flex items-start gap-2 border border-beet/30 bg-beet/5 px-3 py-2.5 text-[14.5px] text-beet"
             >
               <CircleAlert size={14} className="mt-0.5 shrink-0" />
               <span>{error}</span>

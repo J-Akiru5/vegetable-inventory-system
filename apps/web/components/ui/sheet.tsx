@@ -151,7 +151,7 @@ export function Sheet({
             <h2 id="sheet-title" className="font-display text-xl leading-tight tracking-[-0.01em]">
               {title}
             </h2>
-            {description ? <p className="mt-1 text-[13px] text-ink-soft">{description}</p> : null}
+            {description ? <p className="mt-1 text-[15px] text-ink-soft">{description}</p> : null}
           </div>
           <button
             type="button"

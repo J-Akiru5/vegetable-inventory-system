@@ -60,7 +60,7 @@ function StatCard({
   return (
     <div className="border border-line bg-raised p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">{label}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">{label}</p>
         <Icon size={14} className="text-leaf" aria-hidden="true" />
       </div>
       <p className="num mt-2 text-2xl font-medium">{value}</p>
@@ -224,22 +224,22 @@ function PlatformAiPanel({
         </Button>
       </div>
 
-      <p className="max-w-[80ch] text-[12px] leading-relaxed text-ink-soft">
+      <p className="max-w-[80ch] text-[14px] leading-relaxed text-ink-soft">
         {t("superadmin.aiDescription")}
       </p>
       {error ? (
-        <p role="alert" className="border border-beet/25 bg-beet/5 px-3 py-2 text-[12px] text-beet">
+        <p role="alert" className="border border-beet/25 bg-beet/5 px-3 py-2 text-[14px] text-beet">
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p className="border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf">{notice}</p>
+        <p className="border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14px] text-leaf">{notice}</p>
       ) : null}
 
       {open ? (
         <form onSubmit={save} className="border border-line bg-raised p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-[14px] font-semibold">
+            <h3 className="text-[16px] font-semibold">
               {form.id ? t("common.edit") : t("settings.aiAdd")}
             </h3>
             <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
@@ -271,7 +271,7 @@ function PlatformAiPanel({
                 ))}
               </Select>
               {selected ? (
-                <p className="mt-1 text-[10.5px] text-ink-soft">{selected.description}</p>
+                <p className="mt-1 text-[12.5px] text-ink-soft">{selected.description}</p>
               ) : null}
             </div>
             <div>
@@ -326,7 +326,7 @@ function PlatformAiPanel({
                 className="num"
               />
             </div>
-            <label className="flex items-center gap-2 text-[12px] text-ink-soft">
+            <label className="flex items-center gap-2 text-[14px] text-ink-soft">
               <input
                 type="checkbox"
                 checked={form.enabled}
@@ -346,7 +346,7 @@ function PlatformAiPanel({
 
       <div className="border border-line bg-raised">
         {configs.length === 0 ? (
-          <p className="p-4 text-[12.5px] text-ink-soft">
+          <p className="p-4 text-[14.5px] text-ink-soft">
             No provider in this scope. The assistant falls back to local, data-grounded answers.
           </p>
         ) : null}
@@ -356,14 +356,14 @@ function PlatformAiPanel({
             className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 p-4 last:border-0"
           >
             <div className="min-w-0">
-              <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
+              <p className="flex flex-wrap items-center gap-2 text-[15.5px] font-semibold">
                 {config.label}
                 <Badge tone="info">{config.provider}</Badge>
                 {!config.enabled ? <Badge tone="neutral">{t("common.inactive")}</Badge> : null}
               </p>
-              <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink-soft">
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-ink-soft">
                 <span className="num">{config.model ?? "default model"}</span>
-                <span className="inline-flex items-center gap-1 font-mono text-[10px] text-muted">
+                <span className="inline-flex items-center gap-1 font-mono text-[12px] text-muted">
                   <KeyRound size={11} />
                   {config.hasKey
                     ? t("settings.aiStored", { last4: config.keyLast4 ?? "" })
@@ -371,7 +371,7 @@ function PlatformAiPanel({
                 </span>
               </p>
               {result[config.id] ? (
-                <p className="mt-1 text-[11px] text-ink-soft">{result[config.id]}</p>
+                <p className="mt-1 text-[13px] text-ink-soft">{result[config.id]}</p>
               ) : null}
             </div>
             <div className="flex gap-1">
@@ -543,7 +543,7 @@ function UsersPanel({
   return (
     <div className="mt-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-[70ch] text-[12px] text-ink-soft">
+        <p className="max-w-[70ch] text-[14px] text-ink-soft">
           Platform administrators can manage every organization. Tenant roles stay scoped to their
           own organization.
         </p>
@@ -560,14 +560,14 @@ function UsersPanel({
       </div>
 
       {error ? (
-        <p role="alert" className="border border-beet/25 bg-beet/5 px-3 py-2 text-[12px] text-beet">
+        <p role="alert" className="border border-beet/25 bg-beet/5 px-3 py-2 text-[14px] text-beet">
           {error}
         </p>
       ) : null}
       {notice ? (
         <p
           role="status"
-          className="border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf"
+          className="border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14px] text-leaf"
         >
           {notice}
         </p>
@@ -575,7 +575,7 @@ function UsersPanel({
 
       {attachOpen ? (
         <form onSubmit={attachMember} className="border border-line bg-raised p-4">
-          <p className="max-w-[70ch] text-[11.5px] leading-relaxed text-ink-soft">
+          <p className="max-w-[70ch] text-[13.5px] leading-relaxed text-ink-soft">
             {t("superadmin.attachHint")}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -710,7 +710,7 @@ function UsersPanel({
                 ))}
               </Select>
             </div>
-            <label className="flex items-center gap-2 text-[12px] text-ink-soft">
+            <label className="flex items-center gap-2 text-[14px] text-ink-soft">
               <input
                 type="checkbox"
                 checked={form.platformAdmin}
@@ -730,7 +730,7 @@ function UsersPanel({
       ) : null}
 
       <div className="border border-line bg-raised">
-        {!users ? <p className="p-4 text-[12px] text-muted">{t("common.loading")}</p> : null}
+        {!users ? <p className="p-4 text-[14px] text-muted">{t("common.loading")}</p> : null}
         {users?.map((user) => {
           const self = user.id === session?.user.id;
           return (
@@ -739,7 +739,7 @@ function UsersPanel({
               className="grid gap-3 border-b border-line/70 p-4 last:border-0 sm:grid-cols-[1.4fr_1.2fr_auto] sm:items-center"
             >
               <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
+                <p className="flex flex-wrap items-center gap-2 text-[15.5px] font-semibold">
                   {user.name}
                   {self ? <Badge tone="info">{t("common.you")}</Badge> : null}
                   {user.platformAdmin ? (
@@ -747,11 +747,11 @@ function UsersPanel({
                   ) : null}
                   {!user.isActive ? <Badge tone="warn">{t("common.inactive")}</Badge> : null}
                 </p>
-                <p className="mt-0.5 text-[11px] text-ink-soft">
+                <p className="mt-0.5 text-[13px] text-ink-soft">
                   @{user.username}
                   {user.email ? ` · ${user.email}` : ""}
                 </p>
-                <p className="mt-0.5 text-[10.5px] text-muted">
+                <p className="mt-0.5 text-[12.5px] text-muted">
                   {user.lastLoginAt
                     ? `${t("members.lastLogin")}: ${formatDateTime(user.lastLoginAt)}`
                     : t("common.never")}
@@ -761,7 +761,7 @@ function UsersPanel({
                 {user.memberships.map((membership) => (
                   <span
                     key={membership.orgId}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2 py-0.5 text-[10.5px] text-ink-soft"
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-2 py-0.5 text-[12.5px] text-ink-soft"
                   >
                     {membership.orgName} · {t(`role.${membership.role}` as MessageKey)}
                     <button
@@ -776,7 +776,7 @@ function UsersPanel({
                   </span>
                 ))}
                 {user.memberships.length === 0 ? (
-                  <span className="text-[11px] text-muted">{t("superadmin.noOrg")}</span>
+                  <span className="text-[13px] text-muted">{t("superadmin.noOrg")}</span>
                 ) : null}
               </div>
               <div className="flex flex-wrap gap-1 sm:justify-end">
@@ -897,7 +897,7 @@ export function SuperadminDashboard() {
               type="button"
               aria-pressed={tab === entry.id}
               onClick={() => setTab(entry.id)}
-              className={`flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-[12px] font-medium transition-colors ${
+              className={`flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-[14px] font-medium transition-colors ${
                 tab === entry.id
                   ? "bg-leaf text-[color:var(--btn-primary-text)]"
                   : "text-ink-soft hover:bg-ink/5"
@@ -913,7 +913,7 @@ export function SuperadminDashboard() {
       {error ? (
         <p
           role="alert"
-          className="mt-4 border border-beet/25 bg-beet/5 px-3 py-2 text-[12px] text-beet"
+          className="mt-4 border border-beet/25 bg-beet/5 px-3 py-2 text-[14px] text-beet"
         >
           {error}
         </p>
@@ -921,13 +921,13 @@ export function SuperadminDashboard() {
       {notice ? (
         <p
           role="status"
-          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[12px] text-leaf"
+          className="mt-4 border border-leaf/30 bg-leaf/5 px-3 py-2 text-[14px] text-leaf"
         >
           {notice}
         </p>
       ) : null}
 
-      {!data ? <p className="mt-6 text-[12.5px] text-muted">{t("common.loading")}</p> : null}
+      {!data ? <p className="mt-6 text-[14.5px] text-muted">{t("common.loading")}</p> : null}
 
       {data && tab === "overview" ? (
         <div className="mt-6 space-y-7">
@@ -958,21 +958,21 @@ export function SuperadminDashboard() {
                   className="grid gap-2 py-3 sm:grid-cols-[1.5fr_0.7fr_0.7fr_0.8fr] sm:items-center"
                 >
                   <div>
-                    <p className="flex items-center gap-2 text-[13.5px] font-semibold">
+                    <p className="flex items-center gap-2 text-[15.5px] font-semibold">
                       {org.name}
                       <Badge tone={statusTone(org.status)}>
                         {t(`common.${org.status}` as "common.active")}
                       </Badge>
                     </p>
-                    <p className="font-mono text-[10.5px] text-muted">/{org.slug}</p>
+                    <p className="font-mono text-[12.5px] text-muted">/{org.slug}</p>
                   </div>
-                  <p className="text-[11.5px] text-ink-soft">
+                  <p className="text-[13.5px] text-ink-soft">
                     {org.memberCount} {t("superadmin.members").toLowerCase()}
                   </p>
-                  <p className="text-[11.5px] text-ink-soft">
+                  <p className="text-[13.5px] text-ink-soft">
                     {org.productCount} {t("superadmin.totalProducts").toLowerCase()}
                   </p>
-                  <p className="text-[11px] text-muted">
+                  <p className="text-[13px] text-muted">
                     {org.lastActivityAt
                       ? relativeTime(Date.parse(org.lastActivityAt))
                       : t("common.never")}
@@ -985,8 +985,8 @@ export function SuperadminDashboard() {
           <Section eyebrow={t("superadmin.audit")} title={t("superadmin.auditTitle")}>
             <div className="space-y-2">
               {data.recentAudit.slice(0, 8).map((entry) => (
-                <div key={entry.id} className="flex flex-wrap items-baseline gap-2 text-[11.5px]">
-                  <span className="font-mono text-[9.5px] text-muted">
+                <div key={entry.id} className="flex flex-wrap items-baseline gap-2 text-[13.5px]">
+                  <span className="font-mono text-[11.5px] text-muted">
                     {formatDateTime(entry.createdAt)}
                   </span>
                   <span className="font-medium">{entry.actor}</span>
@@ -1059,7 +1059,7 @@ export function SuperadminDashboard() {
                 className="grid gap-3 border-b border-line/70 p-4 last:border-0 lg:grid-cols-[1.5fr_0.8fr_0.8fr_auto] lg:items-center"
               >
                 <div>
-                  <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold">
+                  <p className="flex flex-wrap items-center gap-2 text-[15.5px] font-semibold">
                     {org.name}
                     <Badge tone={statusTone(org.status)}>
                       {t(`common.${org.status}` as "common.active")}
@@ -1068,8 +1068,8 @@ export function SuperadminDashboard() {
                       {t(`superadmin.plan.${org.plan}` as "superadmin.plan.stall")}
                     </Badge>
                   </p>
-                  <p className="font-mono text-[10.5px] text-muted">/{org.slug}</p>
-                  <p className="mt-1 flex flex-wrap gap-3 text-[11px] text-ink-soft">
+                  <p className="font-mono text-[12.5px] text-muted">/{org.slug}</p>
+                  <p className="mt-1 flex flex-wrap gap-3 text-[13px] text-ink-soft">
                     <span>
                       {org.memberCount} {t("superadmin.members").toLowerCase()}
                     </span>
@@ -1081,12 +1081,12 @@ export function SuperadminDashboard() {
                     </span>
                   </p>
                 </div>
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   {org.lastActivityAt
                     ? relativeTime(Date.parse(org.lastActivityAt))
                     : t("common.never")}
                 </p>
-                <p className="text-[11px] text-muted">
+                <p className="text-[13px] text-muted">
                   {t("common.since")} {formatDateTime(org.createdAt)}
                 </p>
                 <div className="flex flex-wrap gap-1 lg:justify-end">
@@ -1141,9 +1141,9 @@ export function SuperadminDashboard() {
           {data.recentAudit.map((entry) => (
             <div
               key={entry.id}
-              className="grid gap-1 border-b border-line/70 p-3.5 text-[12px] last:border-0 sm:grid-cols-[150px_1fr_auto] sm:items-center"
+              className="grid gap-1 border-b border-line/70 p-3.5 text-[14px] last:border-0 sm:grid-cols-[150px_1fr_auto] sm:items-center"
             >
-              <span className="font-mono text-[10px] text-muted">
+              <span className="font-mono text-[12px] text-muted">
                 {formatDateTime(entry.createdAt)}
               </span>
               <span>
@@ -1154,13 +1154,13 @@ export function SuperadminDashboard() {
                   {entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ""}
                 </span>
               </span>
-              <span className="text-[10.5px] text-muted">{entry.orgName ?? "Platform"}</span>
+              <span className="text-[12.5px] text-muted">{entry.orgName ?? "Platform"}</span>
             </div>
           ))}
         </div>
       ) : null}
 
-      <div className="mt-8 flex items-center gap-2 text-[11px] text-muted">
+      <div className="mt-8 flex items-center gap-2 text-[13px] text-muted">
         <CircleAlert size={12} />
         Platform authority is separate from organization roles. Every change is written to the audit
         log.

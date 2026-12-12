@@ -6,6 +6,7 @@ export function Stat({
   value,
   hint,
   tone = "default",
+  variant = "ruled",
   className,
   children,
 }: {
@@ -13,6 +14,7 @@ export function Stat({
   value: ReactNode;
   hint?: string;
   tone?: "default" | "warn" | "bad" | "good";
+  variant?: "ruled" | "plain";
   className?: string;
   children?: ReactNode;
 }) {
@@ -25,12 +27,24 @@ export function Stat({
           ? "text-leaf"
           : "text-ink";
   return (
-    <div className={cn("border-t border-line pt-3", className)}>
-      <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">{label}</div>
-      <div className={cn("mt-1 font-display text-3xl leading-none tracking-[-0.03em]", toneClass)}>
+    <div
+      className={cn(
+        variant === "plain"
+          ? "flex h-full flex-col bg-paper p-3 sm:p-4"
+          : "border-t border-line pt-3",
+        className,
+      )}
+    >
+      <div className="font-mono text-[12px] uppercase tracking-[0.14em] text-ink-soft">{label}</div>
+      <div
+        className={cn(
+          "mt-2 font-display text-[clamp(26px,3vw,32px)] leading-none tracking-[-0.03em]",
+          toneClass,
+        )}
+      >
         {value}
       </div>
-      {hint ? <div className="mt-1.5 text-[12px] text-ink-soft">{hint}</div> : null}
+      {hint ? <div className="mt-auto pt-2 text-[14px] text-ink-soft">{hint}</div> : null}
       {children}
     </div>
   );

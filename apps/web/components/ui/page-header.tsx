@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export function Overline({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn("font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft", className)}>
+    <p className={cn("font-mono text-[12px] uppercase tracking-[0.2em] text-ink-soft", className)}>
       {children}
     </p>
   );
@@ -50,6 +50,7 @@ export function Section({
   children,
   className,
   id,
+  variant = "ruled",
 }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -57,19 +58,31 @@ export function Section({
   children: ReactNode;
   className?: string;
   id?: string;
+  variant?: "ruled" | "plain";
 }) {
   return (
-    <section id={id} className={cn("border-t border-line pt-4", className)}>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
+    <section
+      id={id}
+      className={cn(
+        variant === "plain" ? "bg-paper p-4 sm:p-5" : "border-t border-line pt-4",
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1",
+          variant === "plain" ? "mb-4" : "mb-3",
+        )}
+      >
         <div className="min-w-0">
           {eyebrow ? (
-            <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
+            <div className="font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft">
               {eyebrow}
             </div>
           ) : null}
           <h2 className="mt-0.5 font-display text-xl leading-tight tracking-[-0.01em]">{title}</h2>
         </div>
-        {action ? <div className="shrink-0 text-[12px]">{action}</div> : null}
+        {action ? <div className="shrink-0 text-[14px]">{action}</div> : null}
       </div>
       {children}
     </section>

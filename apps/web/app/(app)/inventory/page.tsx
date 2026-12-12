@@ -154,7 +154,7 @@ export default function InventoryPage() {
       />
 
       {fromCatalog ? (
-        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+        <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] text-ink-soft">
           Offline view from the cached catalog. Stock figures are the last synced values.
         </p>
       ) : null}
@@ -173,7 +173,7 @@ export default function InventoryPage() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("inventory.searchPlaceholder")}
             aria-label={t("inventory.searchPlaceholder")}
-            className="h-10 w-full rounded border border-line bg-raised pl-9 pr-8 text-sm text-ink placeholder:text-ink-soft/75 focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
+            className="h-10 w-full rounded border border-line-strong bg-raised pl-9 pr-8 text-sm text-ink placeholder:text-muted focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
           />
           {search ? (
             <button
@@ -218,7 +218,7 @@ export default function InventoryPage() {
                 aria-pressed={status === option.value}
                 onClick={() => setStatus(option.value)}
                 className={cn(
-                  "h-8 rounded-sm px-3 text-[12px] font-semibold transition-colors",
+                  "h-8 rounded-sm px-3 text-[14px] font-semibold transition-colors",
                   status === option.value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
                 )}
               >
@@ -272,7 +272,7 @@ export default function InventoryPage() {
 
       {products.length > 0 ? (
         <div className="mt-6">
-          <div className="hidden grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)_170px_120px_110px] gap-4 border-b border-line px-0 py-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-soft lg:grid">
+          <div className="hidden grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)_170px_120px_110px] gap-4 border-b border-line px-0 py-2 font-mono text-[11.5px] uppercase tracking-[0.14em] text-ink-soft lg:grid">
             <span>{t("inventory.product")}</span>
             <span>{t("inventory.category")}</span>
             <span>{t("nav.stock")}</span>

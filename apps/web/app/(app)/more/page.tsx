@@ -117,7 +117,7 @@ export default function MorePage() {
               title={session.org?.name ?? t("more.organization")}
             >
               <label className="block">
-                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
                   {t("more.activeOrg")}
                 </span>
                 <select
@@ -127,7 +127,7 @@ export default function MorePage() {
                       void switchOrg(event.target.value).then(() => router.refresh());
                     }
                   }}
-                  className="mt-1 h-10 w-full rounded border border-line bg-raised px-3 text-sm text-ink focus:border-leaf focus:outline-none"
+                  className="mt-1 h-10 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink focus:border-leaf focus:outline-none"
                 >
                   {session.memberships
                     .filter((membership) => membership.orgStatus === "active")
@@ -138,7 +138,7 @@ export default function MorePage() {
                     ))}
                 </select>
               </label>
-              <p className="mt-2 text-[11.5px] text-ink-soft">{t("more.orgScope")}</p>
+              <p className="mt-2 text-[13.5px] text-ink-soft">{t("more.orgScope")}</p>
             </Section>
           ) : null}
 
@@ -151,10 +151,10 @@ export default function MorePage() {
                   ) : (
                     <WifiOff size={16} className="text-carrot" />
                   )}
-                  <span className="text-[13.5px] font-semibold">
+                  <span className="text-[15.5px] font-semibold">
                     {sync.online ? t("more.online") : t("more.offline")}
                   </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">
+                  <span className="font-mono text-[12px] uppercase tracking-[0.1em] text-ink-soft">
                     {sync.syncing ? t("more.syncingNow") : t("more.localFirst")}
                   </span>
                 </div>
@@ -169,14 +169,14 @@ export default function MorePage() {
                 </Button>
               </div>
 
-              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 text-[12px]">
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 text-[14px]">
                 <div>
                   <dt className="text-ink-soft">{t("more.waitingToSync")}</dt>
-                  <dd className="num mt-0.5 text-[15px] font-medium">{sync.pending}</dd>
+                  <dd className="num mt-0.5 text-[17px] font-medium">{sync.pending}</dd>
                 </div>
                 <div>
                   <dt className="text-ink-soft">{t("more.conflicts")}</dt>
-                  <dd className="num mt-0.5 text-[15px] font-medium">{sync.conflicts}</dd>
+                  <dd className="num mt-0.5 text-[17px] font-medium">{sync.conflicts}</dd>
                 </div>
                 <div>
                   <dt className="text-ink-soft">{t("more.lastMovementSync")}</dt>
@@ -189,7 +189,7 @@ export default function MorePage() {
               </dl>
             </div>
 
-            <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-relaxed text-ink-soft">
+            <p className="mt-3 flex items-start gap-2 text-[13.5px] leading-relaxed text-ink-soft">
               <CloudOff size={14} className="mt-0.5 shrink-0" />
               {t("more.offlineHint")}
             </p>
@@ -208,14 +208,14 @@ export default function MorePage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <MovementBadge type={row.payload.type} />
                       <Badge tone="bad">{t("more.conflict")}</Badge>
-                      <span className="text-[13px] font-semibold">
+                      <span className="text-[15px] font-semibold">
                         {row.productName ?? t("more.unknownProduct")}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
+                    <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
                       {row.message ?? t("more.serverRejected")}
                     </p>
-                    <p className="num mt-1 text-[11px] text-ink-soft">
+                    <p className="num mt-1 text-[13px] text-ink-soft">
                       {formatQty(
                         row.payload.quantityMilli,
                         unitById.get(row.payload.productId) ?? "piece",
@@ -256,16 +256,16 @@ export default function MorePage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <MovementBadge type={row.payload.type} />
-                        <span className="truncate text-[13px] font-semibold">
+                        <span className="truncate text-[15px] font-semibold">
                           {row.productName ?? t("more.unknownProduct")}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-ink-soft">
+                      <p className="mt-0.5 text-[13px] text-ink-soft">
                         {formatDateTime(new Date(row.createdAt).toISOString())}
                         {row.message ? ` · ${row.message}` : ""}
                       </p>
                     </div>
-                    <span className="num shrink-0 text-[12.5px] text-ink-soft">
+                    <span className="num shrink-0 text-[14.5px] text-ink-soft">
                       {formatQty(
                         row.payload.quantityMilli,
                         unitById.get(row.payload.productId) ?? "piece",
@@ -293,8 +293,8 @@ export default function MorePage() {
                       <Icon size={16} strokeWidth={1.8} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13.5px] font-semibold">{t(entry.labelKey)}</span>
-                      <span className="block truncate text-[11.5px] text-ink-soft">
+                      <span className="block text-[15.5px] font-semibold">{t(entry.labelKey)}</span>
+                      <span className="block truncate text-[13.5px] text-ink-soft">
                         {t(entry.descriptionKey)}
                       </span>
                     </span>
@@ -308,7 +308,7 @@ export default function MorePage() {
           <Section eyebrow="PWA" title={t("more.pwa")}>
             <div className="flex items-start gap-3 border border-line bg-raised px-4 py-4">
               <Smartphone size={18} className="mt-0.5 shrink-0 text-leaf" />
-              <p className="max-w-[46ch] text-[12px] leading-relaxed text-ink-soft">
+              <p className="max-w-[46ch] text-[14px] leading-relaxed text-ink-soft">
                 {t("more.pwaBody")}
               </p>
             </div>

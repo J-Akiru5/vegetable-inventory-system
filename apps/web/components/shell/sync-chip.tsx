@@ -53,9 +53,9 @@ export function SyncChip({
       title={title}
       aria-label={`${label}. ${title}`}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors disabled:cursor-default",
+        "inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 font-mono text-[12px] uppercase tracking-[0.1em] transition-colors disabled:cursor-default",
         surface === "dark"
-          ? "border-on-dark/15 text-on-dark/70 enabled:hover:bg-on-dark/10"
+          ? "border-on-dark/15 text-on-dark/80 enabled:hover:bg-on-dark/10"
           : "border-line bg-raised text-ink-soft enabled:hover:border-ink/25",
       )}
     >

@@ -45,8 +45,8 @@ function sortFefo(lots: Lot[]): Lot[] {
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2">
-      <dt className="text-[12px] text-ink-soft">{label}</dt>
-      <dd className="text-right text-[13px] font-medium">{children}</dd>
+      <dt className="text-[14px] text-ink-soft">{label}</dt>
+      <dd className="text-right text-[15px] font-medium">{children}</dd>
     </div>
   );
 }
@@ -85,7 +85,7 @@ export default function ProductDetailPage() {
     <PageEnter>
       <Link
         href="/inventory"
-        className="mb-4 inline-flex items-center gap-1 text-[12.5px] font-medium text-ink-soft transition-colors hover:text-leaf"
+        className="mb-4 inline-flex items-center gap-1 text-[14.5px] font-medium text-ink-soft transition-colors hover:text-leaf"
       >
         <ChevronLeft size={15} strokeWidth={1.9} />
         Inventory
@@ -162,7 +162,7 @@ export default function ProductDetailPage() {
           />
 
           {usingCatalog ? (
-            <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[12px] text-ink-soft">
+            <p className="mt-3 border border-carrot/25 bg-carrot/10 px-3 py-2 text-[14px] text-ink-soft">
               Offline view from the cached catalog. Movement history needs a sync.
             </p>
           ) : null}
@@ -183,7 +183,7 @@ export default function ProductDetailPage() {
                   className="mt-3"
                 />
                 {product.status !== "ok" ? (
-                  <p className="mt-2 text-[12px] text-beet">
+                  <p className="mt-2 text-[14px] text-beet">
                     {product.status === "out"
                       ? "No stock left. Receive a new lot or adjust after counting."
                       : "Below the reorder point. Plan the next delivery."}
@@ -228,7 +228,7 @@ export default function ProductDetailPage() {
                     Adjust after count
                   </Button>
                 </div>
-                <p className="mt-3 max-w-[56ch] text-[12px] leading-relaxed text-ink-soft">
+                <p className="mt-3 max-w-[56ch] text-[14px] leading-relaxed text-ink-soft">
                   Issue and waste are checked against the last synced stock, then checked again by
                   the server. Offline records queue on this device and sync exactly once.
                 </p>
@@ -255,14 +255,14 @@ export default function ProductDetailPage() {
                       return (
                         <div key={lot.id} className="border-b border-line/70 py-3 last:border-0">
                           <div className="flex items-baseline justify-between gap-3">
-                            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-soft">
+                            <span className="font-mono text-[13px] uppercase tracking-[0.08em] text-ink-soft">
                               {lot.lotCode}
                             </span>
-                            <span className="num text-[13px] font-medium">
+                            <span className="num text-[15px] font-medium">
                               {formatQty(lot.stockMilli, product.unit)}
                             </span>
                           </div>
-                          <div className="mt-1 flex items-baseline justify-between gap-3 text-[11.5px] text-ink-soft">
+                          <div className="mt-1 flex items-baseline justify-between gap-3 text-[13.5px] text-ink-soft">
                             <span className="min-w-0 truncate">
                               {lot.supplierName ?? "No supplier"} · received{" "}
                               {formatDateShort(lot.receivedAt)}
@@ -275,7 +275,7 @@ export default function ProductDetailPage() {
                               {expiryLabel(lot.expiresAt)}
                             </span>
                           </div>
-                          <div className="mt-1 flex items-baseline justify-between gap-3 text-[11px] text-ink-soft">
+                          <div className="mt-1 flex items-baseline justify-between gap-3 text-[13px] text-ink-soft">
                             <span className="num">
                               @ {formatMoney(lot.unitCostCentavos, currency)}/
                               {unitLabel(product.unit)}

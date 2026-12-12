@@ -74,14 +74,14 @@ export default function LoginPage() {
           </span>
           <div>
             <div className="font-display text-lg leading-none">Vegetable Inventory</div>
-            <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-on-dark/55">
+            <div className="mt-1 font-mono text-[12px] uppercase tracking-[0.18em] text-on-dark/75">
               {t("app.tagline")} · v0.2.0
             </div>
           </div>
         </div>
 
         <div className="relative max-w-lg">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-celery">
+          <p className="font-mono text-[13px] uppercase tracking-[0.22em] text-celery">
             {t("login.market")}
           </p>
           <h1 className="mt-4 font-display text-5xl leading-[1.04] tracking-[-0.02em]">
@@ -89,12 +89,12 @@ export default function LoginPage() {
             <br />
             {t("login.heroTitle2")}
           </h1>
-          <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-on-dark/70">
+          <p className="mt-5 max-w-sm text-[17px] leading-relaxed text-on-dark/80">
             {t("login.heroBody")}
           </p>
         </div>
 
-        <div className="relative grid grid-cols-3 gap-4 border-t border-on-dark/15 pt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-on-dark/45">
+        <div className="relative grid grid-cols-3 gap-4 border-t border-on-dark/15 pt-5 font-mono text-[12px] uppercase tracking-[0.14em] text-on-dark/80">
           <span>{t("login.feature1")}</span>
           <span>{t("login.feature2")}</span>
           <span>{t("login.feature3")}</span>
@@ -120,7 +120,7 @@ export default function LoginPage() {
                 value={locale}
                 onChange={(event) => setLocale(event.target.value as typeof locale)}
                 aria-label={t("settings.language")}
-                className="h-8 appearance-none rounded border border-line bg-raised pl-6 pr-6 text-[11px] font-medium text-ink-soft focus:outline-none"
+                className="h-8 appearance-none rounded border border-line bg-raised pl-6 pr-6 text-[13px] font-medium text-ink-soft focus:outline-none"
               >
                 {locales.map((entry) => (
                   <option key={entry} value={entry}>
@@ -146,7 +146,7 @@ export default function LoginPage() {
         </div>
 
         <div className="w-full max-w-sm">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
+          <p className="font-mono text-[12px] uppercase tracking-[0.2em] text-ink-soft">
             {t("login.eyebrow")}
           </p>
           <h1 className="sr-only lg:hidden">{t("login.title")}</h1>
@@ -157,7 +157,7 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="username"
-                className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft"
+                className="mb-1.5 block font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft"
               >
                 {t("login.username")}
               </label>
@@ -167,14 +167,14 @@ export default function LoginPage() {
                 autoComplete="username"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
-                className="h-11 w-full rounded border border-line bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
                 placeholder={t("login.usernamePlaceholder")}
               />
             </div>
             <div>
               <label
                 htmlFor="pin"
-                className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft"
+                className="mb-1.5 block font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft"
               >
                 {t("login.pin")}
               </label>
@@ -187,7 +187,7 @@ export default function LoginPage() {
                 maxLength={8}
                 value={pin}
                 onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
-                className="h-14 w-full rounded border border-line bg-raised px-4 font-mono text-2xl tracking-[0.35em] text-ink shadow-sm outline-none transition focus:border-leaf"
+                className="h-14 w-full rounded border border-line-strong bg-raised px-4 font-mono text-2xl tracking-[0.35em] text-ink shadow-sm outline-none transition focus:border-leaf"
                 placeholder="••••"
               />
             </div>
@@ -208,7 +208,7 @@ export default function LoginPage() {
           <div className="mt-7 border-t border-line pt-4">
             {demoMode ? (
               <>
-                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
                   {t("login.demo")}
                 </p>
                 <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -217,10 +217,10 @@ export default function LoginPage() {
                       key={account.username}
                       type="button"
                       onClick={() => fillDemo(account)}
-                      className="rounded border border-line bg-raised px-2 py-2 text-left text-[10.5px] leading-tight text-ink-soft transition hover:border-leaf/40 hover:text-ink"
+                      className="rounded border border-line bg-raised px-2 py-2 text-left text-[12.5px] leading-tight text-ink-soft transition hover:border-leaf/40 hover:text-ink"
                     >
                       <span className="block font-semibold text-ink">{t(account.labelKey)}</span>
-                      <span className="mt-0.5 block font-mono text-[9.5px] text-muted">
+                      <span className="mt-0.5 block font-mono text-[11.5px] text-muted">
                         {account.username} · {account.pin}
                       </span>
                     </button>
@@ -228,12 +228,12 @@ export default function LoginPage() {
                 </div>
               </>
             ) : (
-              <p className="border border-line bg-raised px-3 py-2 text-[11px] leading-relaxed text-ink-soft">
+              <p className="border border-line bg-raised px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
                 Demo credentials are disabled. Use the account and PIN configured for this
                 installation.
               </p>
             )}
-            <p className="mt-3 font-mono text-[9.5px] leading-relaxed text-muted">
+            <p className="mt-3 font-mono text-[11.5px] leading-relaxed text-muted">
               {t("login.offlineNote")}
             </p>
           </div>

@@ -5,6 +5,23 @@ this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- `pnpm qa:accessibility` captures the dashboard in light, dark, wide and mobile viewports and reports
+  computed contrast, type sizes, card gaps and horizontal overflow.
+
+### Changed
+
+- Larger, more legible type scale: 16px body, 13-17px UI text, and a 12px metadata floor. Dashboard KPI
+  values scale with the viewport.
+- The dashboard KPI cells and section groups now form one flush ledger board with a shared 2px ink rule
+  (black in light mode, white in dark mode) and zero gaps between cards.
+
+### Fixed
+
+- Light-theme low-stock carrot now meets AA at 4.77:1; light and dark muted text and sidebar metadata
+  were strengthened. Focus and chart labels remain theme-aware.
+
 ## [0.2.0] - 2026-12-12
 
 ### Added

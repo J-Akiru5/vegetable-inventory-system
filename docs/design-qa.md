@@ -56,3 +56,16 @@ passed unless the screenshot or command output exists.
 - [x] Settings includes self-service PIN change and an organization audit link.
 
 Evidence: `docs/qa/dark-hil-*`, `docs/qa/platform-*`, `docs/qa/mobile-tl-*`; run `pnpm qa:platform`.
+
+## Issue #20 accessibility pass
+
+- [x] Body text is 16px; KPI labels are 12px; KPI hints are 14px; section titles are 22px.
+- [x] Dashboard KPI label contrast is 9.15:1 in light and 9.93:1 in dark; hints match.
+- [x] The dashboard is one flush ledger board: 2px ink rules, measured 0px gaps between KPI cells,
+      KPI/section boundary, and section columns.
+- [x] Light carrot is `#B54724` (4.77:1 on paper); muted text is strengthened in both themes.
+- [x] 1440x1000 light/dark, 1883x930 dark, and 390x844 light/dark have no horizontal scroll and zero
+      console errors.
+- [x] Sidebar and bottom-nav labels remain readable without clipping at the tested widths.
+
+Evidence: `docs/qa/a11y-dashboard-*`; run `pnpm qa:accessibility`.

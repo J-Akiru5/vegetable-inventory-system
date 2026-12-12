@@ -9,7 +9,8 @@ The interface should feel like a well-kept paper ledger from a good market stall
 - No purple/blue SaaS gradients, no glassmorphism, no giant rounded tile grids.
 - No centered marketing hero inside the app. The first viewport is the work.
 - No emoji as iconography. Use Lucide at 16–20px, 1.6 stroke.
-- No card for every row. Use ruled sections, hairline dividers, and a single surface.
+- No card for every row. Use ruled sections, hairline dividers, and a single surface. The dashboard may
+  use one flush ledger board: a shared 2px ink rule with zero gaps between its KPI and section cells.
 - No animation that delays a task. Motion confirms state; it does not perform.
 - No placeholders like "Lorem ipsum". Empty states say what to do next.
 
@@ -25,10 +26,10 @@ The interface should feel like a well-kept paper ledger from a good market stall
 | `--leaf`         | `#2F5D3A` | Primary action, active navigation |
 | `--leaf-deep`    | `#1D3B2A` | Sidebar, headings                 |
 | `--celery`       | `#C7E36B` | Positive stock, highlight mark    |
-| `--carrot`       | `#D9653B` | Low stock, destructive-adjacent   |
+| `--carrot`       | `#B54724` | Low stock, destructive-adjacent   |
 | `--beet`         | `#8C3B57` | Expired / waste severity          |
 | `--sky`          | `#BFD8D2` | Informational tint                |
-| `--muted`        | `#6F7A6F` | Metadata, labels                  |
+| `--muted`        | `#4E594F` | Metadata, labels                  |
 
 Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. The accent is celery, not a gradient.
 
@@ -49,7 +50,7 @@ Use the palette in proportion: 70% paper/ink, 20% leaf, 10% celery/carrot/beet. 
 | `--carrot`       | `#F08A5D`  | Low stock                  |
 | `--beet`         | `#E07A9A`  | Waste / expiry             |
 | `--sky`          | `#8FC7BD`  | Informational              |
-| `--muted`        | `#8B9A8F`  | Metadata                   |
+| `--muted`        | `#9AA99D`  | Metadata                   |
 
 Semantic extras: `--on-dark` (cream text on the sidebar in both themes), `--btn-primary-text` (cream in
 light, near-black in dark) and `--btn-primary-hover`. Charts and tooltips use the same CSS variables, so a
@@ -60,7 +61,8 @@ theme switch repaints Recharts without a second chart configuration.
 - Display + UI: **Inter** (400/500/600/700), used for page titles, body, labels and navigation.
 - Data: **IBM Plex Mono** (400/500), used for quantities, money, dates, SKUs, and table numbers.
 - Headings use Inter with tight tracking and weight, not a second display family.
-- Body measure: 62–72 characters. Heading sizes: `clamp(28px, 4vw, 42px)` for page titles; 13–15px UI text.
+- Body measure: 62-72 characters. Body is 16px; UI text is 13-17px; metadata is never below 12px.
+  Page titles use `clamp(28px, 4vw, 42px)`.
 
 ## Layout
 
@@ -83,7 +85,9 @@ theme switch repaints Recharts without a second chart configuration.
 
 - Buttons: 40px min height, 8px radius, 1px border, no shadow. Primary = leaf filled; secondary = paper with line; destructive = beet text on paper.
 - Inputs: 44px min height, paper-raised, 1px line, 8px radius, mono for numeric fields.
-- Badges: small caps, 11px, 6px radius, tinted background at 12% opacity, not pills.
+- Badges: small caps, 12px, 6px radius, tinted background at 12% opacity, not pills.
+- Ledger board: one outer 2px `--ink` rule; flush KPI/section cells share 2px internal rules; no gaps,
+  no shadow. The rule is black in light mode and white in dark mode.
 - Stock bar: 4px tall, track `--line`, fill leaf; turns carrot below reorder, beet at zero.
 - Sheets: bottom sheet on mobile, right-side panel on desktop, 16px radius max.
 - Tables: 44px rows, hairline dividers, numeric columns right-aligned in mono.

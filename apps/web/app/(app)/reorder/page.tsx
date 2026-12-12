@@ -167,22 +167,22 @@ export default function ReorderPage() {
         <div className="mt-6 space-y-8">
           <div className="grid gap-5 border-y border-line py-4 sm:grid-cols-3">
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+              <div className="font-mono text-[12px] uppercase tracking-[0.14em] text-muted">
                 {t("reorder.productsToBuy")}
               </div>
               <div className="num mt-1 text-2xl">{rows.length}</div>
             </div>
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+              <div className="font-mono text-[12px] uppercase tracking-[0.14em] text-muted">
                 {t("reorder.estimatedCost")}
               </div>
               <div className="num mt-1 text-2xl">{formatMoney(totalCentavos, currency)}</div>
             </div>
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+              <div className="font-mono text-[12px] uppercase tracking-[0.14em] text-muted">
                 {t("reorder.target")}
               </div>
-              <div className="mt-1 text-[12.5px] text-ink-soft">{t("reorder.targetBody")}</div>
+              <div className="mt-1 text-[14.5px] text-ink-soft">{t("reorder.targetBody")}</div>
             </div>
           </div>
 
@@ -209,7 +209,7 @@ export default function ReorderPage() {
                     >
                       {row.product.name}
                     </Link>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-soft">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13.5px] text-ink-soft">
                       <span className="num">{row.product.sku}</span>
                       <StatusBadge status={row.product.status} />
                       {row.product.barcode ? (
@@ -224,29 +224,29 @@ export default function ReorderPage() {
                     />
                   </div>
                   <div>
-                    <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted">
+                    <div className="font-mono text-[11.5px] uppercase tracking-[0.12em] text-muted">
                       {t("reorder.suggested")}
                     </div>
-                    <div className="num mt-0.5 text-[15px] font-medium text-leaf">
+                    <div className="num mt-0.5 text-[17px] font-medium text-leaf">
                       {formatQty(row.suggestedMilli, row.product.unit)}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted">
+                    <div className="mt-0.5 text-[13px] text-muted">
                       {t("reorder.stock")} {formatQty(row.product.stockMilli, row.product.unit)}
                     </div>
                   </div>
                   <div>
-                    <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted">
+                    <div className="font-mono text-[11.5px] uppercase tracking-[0.12em] text-muted">
                       {t("common.supplier")}
                     </div>
-                    <div className="mt-0.5 text-[12.5px] text-ink-soft">
+                    <div className="mt-0.5 text-[14.5px] text-ink-soft">
                       {row.supplier ?? t("reorder.noSupplier")}
                     </div>
                   </div>
                   <div className="sm:text-right">
-                    <div className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted">
+                    <div className="font-mono text-[11.5px] uppercase tracking-[0.12em] text-muted">
                       {t("reorder.estimated")}
                     </div>
-                    <div className="num mt-0.5 text-[14px] font-medium">
+                    <div className="num mt-0.5 text-[16px] font-medium">
                       {formatMoney(row.estimatedCentavos, currency)}
                     </div>
                   </div>

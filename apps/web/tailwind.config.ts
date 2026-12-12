@@ -16,6 +16,7 @@ const config: Config = {
         paper: withAlpha("--paper-rgb"),
         raised: withAlpha("--paper-raised-rgb"),
         line: withAlpha("--line-rgb"),
+        "line-strong": withAlpha("--line-strong-rgb"),
         leaf: withAlpha("--leaf-rgb"),
         "leaf-deep": withAlpha("--leaf-deep-rgb"),
         celery: withAlpha("--celery-rgb"),
@@ -29,6 +30,13 @@ const config: Config = {
         display: ["var(--font-display)", "Georgia", "serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+      },
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.2rem" }],
+        sm: ["0.9375rem", { lineHeight: "1.5rem" }],
+        base: ["1rem", { lineHeight: "1.6" }],
+        xl: ["1.375rem", { lineHeight: "1.75rem" }],
+        "3xl": ["2rem", { lineHeight: "1.1" }],
       },
       borderRadius: {
         sm: "6px",
