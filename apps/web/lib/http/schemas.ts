@@ -20,7 +20,9 @@ export const productCreateSchema = z.object({
   defaultCostCentavos: z.number().int().nonnegative().optional(),
 });
 
-export const productPatchSchema = productCreateSchema.partial();
+export const productPatchSchema = productCreateSchema.partial().extend({
+  isActive: z.boolean().optional(),
+});
 
 export const supplierCreateSchema = z.object({
   name: z.string().trim().min(1, "Supplier name is required"),
@@ -79,6 +81,24 @@ export const movementInputSchema = z
         code: "custom",
         path: ["reason"],
         message: "A reason is required for waste and adjust",
+      });
+    }
+    if (value.direction !== undefined && value.type !== "adjust") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["direction"],
+        message: "direction is only valid for adjust",
+      });
+    }
+    if (
+      value.unitCostCentavos !== undefined &&
+      value.type !== "receive" &&
+      !(value.type === "adjust" && value.direction === "in")
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["unitCostCentavos"],
+        message: "unitCostCentavos is only valid for receive or an inbound adjust",
       });
     }
   });

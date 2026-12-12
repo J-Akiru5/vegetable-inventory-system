@@ -18,6 +18,7 @@ const {
   getReports,
   resetDatabase,
   syncMovements,
+  updateSettings,
 } = await import("../src/index");
 
 type Product = Awaited<ReturnType<typeof createProduct>>;
@@ -227,7 +228,11 @@ describe("overdraw protection", () => {
       }),
     );
     expect(fefo.code).toBe("insufficient_stock");
-    expect(fefo.details).toEqual({ availableMilli: 1000 });
+    expect(fefo.details).toEqual({
+      requiredMilli: 1001,
+      largestLotMilli: 1000,
+      availableMilli: 1000,
+    });
 
     const db = getDb();
     const count = db.prepare("SELECT COUNT(*) AS n FROM movements").get() as { n: number };
@@ -409,7 +414,11 @@ describe("FEFO allocation", () => {
       }),
     );
     expect(error.code).toBe("insufficient_stock");
-    expect(error.details).toEqual({ availableMilli: 4000 });
+    expect(error.details).toEqual({
+      requiredMilli: 4000,
+      largestLotMilli: 3000,
+      availableMilli: 4000,
+    });
     expect(stockOf(product.id).stockMilli).toBe(4000);
   });
 
@@ -654,5 +663,42 @@ describe("dashboard and report money", () => {
       },
     ]);
     expect(report.valueByCategory).toEqual([{ category: "Test category", valueCentavos: 6500 }]);
+  });
+});
+
+describe("client cost trust", () => {
+  it("ignores a client cost on an outbound movement", () => {
+    const product = makeProduct();
+    receive(product.id, 1000, { cost: 5000, lotCode: "LOT-COST", key: "cost-receive" });
+
+    const issued = createMovement({
+      type: "issue",
+      productId: product.id,
+      quantityMilli: 100,
+      unitCostCentavos: 1,
+      idempotencyKey: "cost-issue",
+    });
+
+    expect(issued.movement.unitCostCentavos).toBe(5000);
+  });
+});
+
+describe("settings validation", () => {
+  it("rejects invalid numeric values instead of silently coercing", () => {
+    expect(() => updateSettings({ expiryWarningDays: "abc" })).toThrow(AppError);
+    expect(() => updateSettings({ expiryWarningDays: "0" })).toThrow(AppError);
+    expect(() => updateSettings({ lowStockDefaultMilli: "-1" })).toThrow(AppError);
+    expect(() => updateSettings({ currency: "peso" })).toThrow(AppError);
+  });
+
+  it("accepts and normalizes valid values", () => {
+    const settings = updateSettings({
+      storeName: "  Test Stall  ",
+      currency: "php",
+      expiryWarningDays: "5",
+    });
+    expect(settings.storeName).toBe("Test Stall");
+    expect(settings.currency).toBe("PHP");
+    expect(settings.expiryWarningDays).toBe("5");
   });
 });

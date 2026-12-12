@@ -241,8 +241,9 @@ export function listProducts(filter: ProductFilter = {}): Product[] {
   const clauses: string[] = ["is_active = 1"];
   const params: Array<string | number> = [];
   if (filter.q?.trim()) {
-    clauses.push("(lower(name) LIKE lower(?) OR lower(sku) LIKE lower(?))");
-    const like = `%${filter.q.trim()}%`;
+    clauses.push("(lower(name) LIKE lower(?) ESCAPE '\\' OR lower(sku) LIKE lower(?) ESCAPE '\\')");
+    const escaped = filter.q.trim().replace(/[\\%_]/g, (char) => `\\${char}`);
+    const like = `%${escaped}%`;
     params.push(like, like);
   }
   if (filter.category && filter.category !== "all") {
@@ -294,7 +295,12 @@ export function createProduct(input: ProductInput): Product {
   if (!sku || !name || !category) {
     throw new AppError("invalid_input", "SKU, name and category are required");
   }
-  const reorderPointMilli = optionalInteger(input.reorderPointMilli, "reorderPointMilli", 0);
+  const defaultReorder = int(getSettings().lowStockDefaultMilli ?? 0);
+  const reorderPointMilli = optionalInteger(
+    input.reorderPointMilli,
+    "reorderPointMilli",
+    defaultReorder,
+  );
   const shelfLifeDays = optionalInteger(input.shelfLifeDays, "shelfLifeDays", 7);
   const defaultCostCentavos = optionalInteger(input.defaultCostCentavos, "defaultCostCentavos", 0);
   const id = randomUUID();
@@ -421,6 +427,18 @@ export function createSupplier(input: SupplierInput): Supplier {
   return mapSupplier(row);
 }
 
+function filterDate(value: string, endOfDay: boolean): string {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (dateOnly) {
+    return `${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`;
+  }
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) {
+    throw new AppError("invalid_input", "Date filters must be ISO dates or timestamps");
+  }
+  return new Date(parsed).toISOString();
+}
+
 export function listMovements(filter: MovementFilter = {}): Movement[] {
   const clauses: string[] = ["1 = 1"];
   const params: Array<string | number> = [];
@@ -434,11 +452,11 @@ export function listMovements(filter: MovementFilter = {}): Movement[] {
   }
   if (filter.from) {
     clauses.push("m.occurred_at >= ?");
-    params.push(filter.from);
+    params.push(filterDate(filter.from, false));
   }
   if (filter.to) {
     clauses.push("m.occurred_at <= ?");
-    params.push(filter.to);
+    params.push(filterDate(filter.to, true));
   }
   const limit = Math.min(500, Math.max(1, int(filter.limit ?? 100)));
   params.push(limit);
@@ -518,9 +536,13 @@ function fefoLot(productId: string, requiredMilli: number): FefoLot {
     };
   }
   const available = lots.reduce((sum, lot) => sum + int(lot.stock_milli), 0);
-  throw new AppError("insufficient_stock", "Not enough stock in any single lot", 409, {
-    availableMilli: available,
-  });
+  const largest = lots.reduce((max, lot) => Math.max(max, int(lot.stock_milli)), 0);
+  throw new AppError(
+    "insufficient_stock",
+    "No single lot has enough stock; choose a lot or split the movement.",
+    409,
+    { requiredMilli, largestLotMilli: largest, availableMilli: available },
+  );
 }
 
 function idempotencyPayload(input: MovementInput): Record<string, unknown> {
@@ -537,7 +559,10 @@ function idempotencyPayload(input: MovementInput): Record<string, unknown> {
       : null,
     quantityMilli: input.quantityMilli,
     direction: input.direction ?? null,
-    unitCostCentavos: input.unitCostCentavos ?? null,
+    unitCostCentavos:
+      input.type === "receive" || (input.type === "adjust" && input.direction === "in")
+        ? (input.unitCostCentavos ?? null)
+        : null,
     reason: trimmed(input.reason) || null,
     note: trimmed(input.note) || null,
     reference: trimmed(input.reference) || null,
@@ -624,8 +649,12 @@ export function createMovement(input: MovementInput): { movement: Movement; dupl
     const at = input.occurredAt ? new Date(input.occurredAt).toISOString() : nowIso();
     let lotId = trimmed(input.lotId) || undefined;
     let lotRow: Record<string, unknown> | undefined;
+    // Cost is authoritative only for inbound stock. Issue/waste/return use the
+    // lot's recorded cost so a client cannot rewrite historical valuation.
+    const costAllowed =
+      input.type === "receive" || (input.type === "adjust" && input.direction === "in");
     let unitCost: number | undefined =
-      input.unitCostCentavos === undefined || input.unitCostCentavos === null
+      !costAllowed || input.unitCostCentavos === undefined || input.unitCostCentavos === null
         ? undefined
         : requireInteger(input.unitCostCentavos, "unitCostCentavos");
 
@@ -930,6 +959,40 @@ export function getSettings(): Record<string, string> {
   return Object.fromEntries(rows.map((row) => [row.key, row.value]));
 }
 
+function validateSetting(key: string, value: string): string {
+  if (key === "storeName") {
+    const trimmedValue = value.trim();
+    if (trimmedValue.length === 0 || trimmedValue.length > 120) {
+      throw new AppError("invalid_input", "storeName must be 1–120 characters");
+    }
+    return trimmedValue;
+  }
+  if (key === "currency") {
+    const code = value.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(code)) {
+      throw new AppError("invalid_input", "currency must be a three-letter code");
+    }
+    return code;
+  }
+  if (key === "lowStockDefaultMilli") {
+    if (!/^\d+$/.test(value.trim())) {
+      throw new AppError("invalid_input", "lowStockDefaultMilli must be a non-negative integer");
+    }
+    return value.trim();
+  }
+  if (key === "expiryWarningDays") {
+    if (!/^\d+$/.test(value.trim())) {
+      throw new AppError("invalid_input", "expiryWarningDays must be a positive integer");
+    }
+    const days = Number(value.trim());
+    if (days < 1 || days > 365) {
+      throw new AppError("invalid_input", "expiryWarningDays must be between 1 and 365");
+    }
+    return String(days);
+  }
+  throw new AppError("invalid_input", `Unknown setting: ${key}`);
+}
+
 export function updateSettings(values: Record<string, string>): Record<string, string> {
   const allowed = ["storeName", "currency", "lowStockDefaultMilli", "expiryWarningDays"];
   const db = getDb();
@@ -938,7 +1001,9 @@ export function updateSettings(values: Record<string, string>): Record<string, s
       "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     );
     for (const key of allowed) {
-      if (values[key] !== undefined) statement.run(key, String(values[key]));
+      if (values[key] !== undefined) {
+        statement.run(key, validateSetting(key, String(values[key])));
+      }
     }
   });
   return getSettings();
