@@ -1,9 +1,24 @@
 "use client";
 
 import { Button, cn, EmptyState, Select } from "@vis/ui";
-import { ArrowDownToLine, ChevronDown, Download, PackageOpen, Plus, Search, X } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ChevronDown,
+  Download,
+  PackageOpen,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import {
+  InventoryFilterSheet,
+  type InventorySort,
+  type InventoryStatus,
+  parseSort,
+} from "@/components/data/inventory-filters";
 import { ProductRow } from "@/components/data/product-row";
 import { ProductSheet } from "@/components/data/product-sheet";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -21,26 +36,53 @@ import { usePaginationParams, useUrlParam } from "@/lib/client/use-pagination";
 import { useResource } from "@/lib/client/use-resource";
 import { useSync } from "@/lib/offline/sync";
 
-type StatusFilter = "all" | "low" | "out" | "ok";
+type StatusFilter = InventoryStatus;
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "low", label: "Low" },
-  { value: "out", label: "Out" },
+const STATUS_OPTIONS: {
+  value: "all" | "low" | "out";
+  key: "common.all" | "common.low" | "common.out";
+}[] = [
+  { value: "all", key: "common.all" },
+  { value: "low", key: "common.low" },
+  { value: "out", key: "common.out" },
 ];
 
 function parseStatus(value: string): StatusFilter {
   return value === "low" || value === "out" || value === "ok" ? value : "all";
 }
 
+/**
+ * Orders the products already on screen. The API has no sort contract, so this
+ * never claims more than a page sort; the sheet says so when the page is partial.
+ */
+function sortProducts(products: Product[], sort: InventorySort, locale: string): Product[] {
+  if (sort === "default") return products;
+  const list = [...products];
+  if (sort === "name") {
+    list.sort((a, b) => a.name.localeCompare(b.name, locale));
+  } else if (sort === "stock") {
+    list.sort((a, b) => a.stockMilli - b.stockMilli);
+  } else if (sort === "value") {
+    list.sort((a, b) => b.valueCentavos - a.valueCentavos);
+  } else {
+    const time = (product: Product) =>
+      product.nearestExpiry ? new Date(product.nearestExpiry).getTime() : Number.POSITIVE_INFINITY;
+    list.sort((a, b) => time(a) - time(b));
+  }
+  return list;
+}
+
 export default function InventoryPage() {
   const sync = useSync();
   const { can } = useAuth();
-  const { t, category: categoryName } = useI18n();
+  const { t, category: categoryName, locale } = useI18n();
   const [search, setSearch] = useUrlParam("q", "");
   const [category, setCategory] = useUrlParam("category", "all");
   const [rawStatus, setRawStatus] = useUrlParam("status", "all");
+  const [rawSort, setRawSort] = useUrlParam("sort", "default");
   const status = parseStatus(rawStatus);
+  const sort = parseSort(rawSort);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const debouncedSearch = useDebouncedValue(search, 250);
   const { page, pageSize, setPage, setPageSize } = usePaginationParams();
   const [exporting, setExporting] = useState(false);
@@ -95,6 +137,10 @@ export default function InventoryPage() {
   }, [resource.data, fromCatalog, catalogProducts, search, category, status]);
 
   const products: Product[] = resource.data ? liveProducts : offlineProducts;
+  const orderedProducts = useMemo(
+    () => sortProducts(products, sort, locale),
+    [products, sort, locale],
+  );
   const total = pagination?.total ?? products.length;
   const filteredValueCentavos =
     resource.data?.filteredValueCentavos ??
@@ -103,7 +149,13 @@ export default function InventoryPage() {
     resource.data?.categories ??
     Array.from(new Set(catalogProducts.map((product) => product.category))).sort();
 
-  const filtersActive = search.trim() !== "" || category !== "all" || status !== "all";
+  const filtersActive =
+    search.trim() !== "" || category !== "all" || status !== "all" || sort !== "default";
+  const activeFilterCount =
+    (search.trim() !== "" ? 1 : 0) +
+    (category !== "all" ? 1 : 0) +
+    (status !== "all" ? 1 : 0) +
+    (sort !== "default" ? 1 : 0);
 
   function changeSearch(next: string) {
     setSearch(next);
@@ -120,10 +172,16 @@ export default function InventoryPage() {
     setPage(1);
   }
 
+  function changeSort(next: InventorySort) {
+    setRawSort(next);
+    setPage(1);
+  }
+
   function clearFilters() {
     setSearch("");
     setCategory("all");
     setRawStatus("all");
+    setRawSort("default");
     setPage(1);
   }
 
@@ -180,10 +238,9 @@ export default function InventoryPage() {
         title={t("inventory.title")}
         description={
           hasRows
-            ? `${total} ${filtersActive ? "matching" : "products"} · ${formatMoney(
-                filteredValueCentavos,
-                currency,
-              )}`
+            ? `${t(filtersActive ? "inventory.countFiltered" : "inventory.count", {
+                count: total,
+              })} · ${formatMoney(filteredValueCentavos, currency)}`
             : t("inventory.description")
         }
         actions={
@@ -193,13 +250,19 @@ export default function InventoryPage() {
                 variant="secondary"
                 data-assistant-target="new-product"
                 onClick={() => setProductSheet({ open: true, product: null })}
+                className="h-12 lg:h-10"
               >
                 <Plus size={15} strokeWidth={2} />
                 {t("inventory.addProduct")}
               </Button>
             ) : null}
+            {/* On phones the Receive FAB owns this action. */}
             {can("record_movements") ? (
-              <Link href="/receive" data-assistant-target="receive-stock">
+              <Link
+                href="/receive"
+                data-assistant-target="receive-stock"
+                className="hidden lg:block"
+              >
                 <Button>
                   <ArrowDownToLine size={15} strokeWidth={1.9} />
                   {t("inventory.receiveStock")}
@@ -208,6 +271,23 @@ export default function InventoryPage() {
             ) : null}
           </>
         }
+      />
+
+      <InventoryFilterSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        categories={categories}
+        category={category}
+        status={status}
+        sort={sort}
+        onCategory={changeCategory}
+        onStatus={changeStatus}
+        onSort={changeSort}
+        onClear={clearFilters}
+        onExport={() => void exportCsv()}
+        exporting={exporting}
+        resultCount={total}
+        pageCount={products.length}
       />
 
       <ProductSheet
@@ -228,7 +308,103 @@ export default function InventoryPage() {
         </p>
       ) : null}
 
-      <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      {/* Compact width: a Material search bar and a filter sheet. */}
+      <div className="mt-5 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              size={18}
+              strokeWidth={1.9}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => changeSearch(event.target.value)}
+              placeholder={t("inventory.searchPlaceholder")}
+              aria-label={t("inventory.searchPlaceholder")}
+              enterKeyHint="search"
+              className="h-12 w-full rounded-full border border-line-strong bg-raised pl-11 pr-11 text-[15px] text-ink placeholder:text-muted focus:border-leaf focus:outline-none focus:ring-1 focus:ring-leaf/20"
+            />
+            {search ? (
+              <button
+                type="button"
+                onClick={() => changeSearch("")}
+                aria-label={t("inventory.clear")}
+                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft"
+              >
+                <X size={16} />
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            aria-haspopup="dialog"
+            className="m3-state flex h-12 shrink-0 items-center gap-2 rounded-full border border-line bg-raised px-4 text-[14px] font-semibold text-ink"
+          >
+            <SlidersHorizontal size={16} strokeWidth={1.9} aria-hidden="true" />
+            {t("mobile.filters")}
+            {activeFilterCount > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-leaf px-1 font-mono text-[11px] leading-none text-[color:var(--btn-primary-text)]">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
+        </div>
+
+        {filtersActive ? (
+          <div className="no-scrollbar mt-1.5 flex min-h-12 items-center gap-1.5 overflow-x-auto">
+            <span className="sr-only">{t("mobile.activeFilters")}</span>
+            {search.trim() ? (
+              <span className="m3-chip inline-flex h-8 shrink-0 items-center px-3 text-[13px] font-medium text-ink">
+                “{search.trim()}”
+              </span>
+            ) : null}
+            {category !== "all" ? (
+              <span
+                data-selected="true"
+                className="m3-chip inline-flex h-8 shrink-0 items-center px-3 text-[13px] font-medium"
+              >
+                {categoryName(category)}
+              </span>
+            ) : null}
+            {status !== "all" ? (
+              <span
+                data-selected="true"
+                className="m3-chip inline-flex h-8 shrink-0 items-center px-3 text-[13px] font-medium"
+              >
+                {status === "low" ? t("common.low") : t("common.out")}
+              </span>
+            ) : null}
+            {sort !== "default" ? (
+              <span
+                data-selected="true"
+                className="m3-chip inline-flex h-8 shrink-0 items-center px-3 text-[13px] font-medium"
+              >
+                {sort === "name"
+                  ? t("mobile.sortName")
+                  : sort === "stock"
+                    ? t("mobile.sortStock")
+                    : sort === "expiry"
+                      ? t("mobile.sortExpiry")
+                      : t("mobile.sortValue")}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="flex h-12 shrink-0 items-center px-2 text-[13px] font-semibold text-leaf"
+            >
+              {t("mobile.clearAll")}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Desktop keeps the inline ledger controls unchanged. */}
+      <div className="mt-5 hidden flex-col gap-2.5 lg:flex lg:flex-row lg:items-center">
         <div className="relative flex-1 sm:max-w-xs">
           <Search
             size={15}
@@ -291,7 +467,7 @@ export default function InventoryPage() {
                   status === option.value ? "bg-leaf text-paper" : "text-ink-soft hover:bg-paper",
                 )}
               >
-                {option.label}
+                {t(option.key)}
               </button>
             ))}
           </fieldset>
@@ -392,8 +568,10 @@ export default function InventoryPage() {
             </div>
           ) : (
             <>
-              <StaggerList key={`${serverQuery}-${category}-${status}-${page}-${products.length}`}>
-                {products.map((product) => (
+              <StaggerList
+                key={`${serverQuery}-${category}-${status}-${sort}-${page}-${orderedProducts.length}`}
+              >
+                {orderedProducts.map((product) => (
                   <ProductRow key={product.id} product={product} currency={currency} />
                 ))}
               </StaggerList>

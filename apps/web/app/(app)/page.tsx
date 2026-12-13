@@ -103,7 +103,7 @@ export default function DashboardPage() {
               </Link>
             ) : null}
             {can("record_movements") ? (
-              <Link href="/receive">
+              <Link href="/receive" className="hidden lg:block">
                 <Button size="md">
                   <ArrowDownToLine size={15} strokeWidth={1.9} />
                   {t("inventory.receiveStock")}

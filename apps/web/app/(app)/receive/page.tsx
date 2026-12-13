@@ -479,21 +479,21 @@ export default function ReceivePage() {
       ) : null}
 
       {products.length > 0 ? (
-        <div
-          className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-10 border-t border-line bg-paper px-4 py-3 lg:hidden"
-          style={{ paddingBottom: "0.75rem" }}
-        >
-          <Button
-            type="submit"
-            form="receive-form"
-            size="lg"
-            className="w-full"
-            disabled={busy}
-            data-assistant-target="receive-stock"
-          >
-            {busy ? "Recording…" : "Receive stock"}
-          </Button>
-        </div>
+        <>
+          <div className="h-20 lg:hidden" aria-hidden="true" />
+          <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-20 border-t border-[color:var(--m3-outline-variant)] bg-[color:var(--m3-surface-2)] px-4 py-2.5 lg:hidden">
+            <Button
+              type="submit"
+              form="receive-form"
+              size="lg"
+              className="w-full"
+              disabled={busy}
+              data-assistant-target="receive-stock"
+            >
+              {busy ? "Recording…" : "Receive stock"}
+            </Button>
+          </div>
+        </>
       ) : null}
     </PageEnter>
   );

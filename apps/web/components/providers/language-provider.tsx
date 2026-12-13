@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { setFormatLocale } from "@/lib/client/format";
 import {
   isLocale,
@@ -31,9 +39,12 @@ function writeCookie(name: string, value: string): void {
 
 export function LanguageProvider({
   initialLocale = "en",
+  hasSavedLocale = true,
   children,
 }: {
   initialLocale?: Locale;
+  /** True when the server already found an explicit `vis_locale` cookie. */
+  hasSavedLocale?: boolean;
   children: ReactNode;
 }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
@@ -53,6 +64,21 @@ export function LanguageProvider({
       // Storage may be blocked; the cookie still persists the choice.
     }
   }, []);
+
+  // The cookie is the server-visible copy. When it was cleared but the browser
+  // still holds an explicit choice in localStorage, that choice still wins and
+  // the cookie is restored so the next server render agrees.
+  useEffect(() => {
+    if (hasSavedLocale) return;
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem("vis-locale");
+    } catch {
+      stored = null;
+    }
+    if (!isLocale(stored) || stored === initialLocale) return;
+    setLocale(stored);
+  }, [hasSavedLocale, initialLocale, setLocale]);
 
   const value = useMemo<LanguageContextValue>(
     () => ({

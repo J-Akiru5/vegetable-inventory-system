@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button } from "@vis/ui";
+import { Badge, Button, cn } from "@vis/ui";
 import {
   ChartColumn,
   ChevronRight,
@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
+import { type ThemeChoice, useTheme } from "@/components/providers/theme-provider";
 import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel } from "@/components/ui/feedback";
 import { PageEnter } from "@/components/ui/motion";
@@ -30,6 +31,12 @@ import { formatDateTime, formatQty, relativeTime } from "@/lib/client/format";
 import type { Unit } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
 import { useSync } from "@/lib/offline/sync";
+
+const THEME_CHOICES: { value: ThemeChoice; key: MessageKey }[] = [
+  { value: "light", key: "settings.themeLight" },
+  { value: "dark", key: "settings.themeDark" },
+  { value: "system", key: "settings.themeSystem" },
+];
 
 const LINKS = [
   {
@@ -90,7 +97,8 @@ const LINKS = [
 export default function MorePage() {
   const sync = useSync();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale, setLocale, labels, locales } = useI18n();
+  const { theme, setTheme } = useTheme();
   const { can, session, switchOrg } = useAuth();
   const links = LINKS.filter(
     (entry) =>
@@ -110,6 +118,67 @@ export default function MorePage() {
         title={t("more.title")}
         description={t("more.description")}
       />
+
+      {/* Compact width: language and theme where a thumb can reach them. */}
+      <section
+        aria-labelledby="mobile-preferences"
+        className="mt-6 rounded-3xl border border-[color:var(--m3-outline-variant)] bg-[color:var(--m3-surface-2)] p-4 lg:hidden"
+      >
+        <h2 id="mobile-preferences" className="text-[16px] font-semibold">
+          {t("mobile.preferences")}
+        </h2>
+        <p className="mt-1 max-w-[46ch] text-[13.5px] leading-relaxed text-ink-soft">
+          {t("mobile.languageBody")}
+        </p>
+
+        <fieldset className="mt-4">
+          <legend className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+            {t("settings.language")}
+          </legend>
+          <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-full border border-line bg-raised p-1">
+            {locales.map((entry) => (
+              <button
+                key={entry}
+                type="button"
+                aria-pressed={locale === entry}
+                onClick={() => setLocale(entry)}
+                className={cn(
+                  "h-12 rounded-full text-[14px] transition-colors",
+                  locale === entry
+                    ? "bg-[color:var(--m3-primary-container)] font-semibold text-[color:var(--m3-on-primary-container)]"
+                    : "m3-state font-medium text-ink-soft",
+                )}
+              >
+                {labels[entry]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="mt-4">
+          <legend className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+            {t("settings.theme")}
+          </legend>
+          <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-full border border-line bg-raised p-1">
+            {THEME_CHOICES.map((choice) => (
+              <button
+                key={choice.value}
+                type="button"
+                aria-pressed={theme === choice.value}
+                onClick={() => setTheme(choice.value)}
+                className={cn(
+                  "h-12 rounded-full text-[14px] transition-colors",
+                  theme === choice.value
+                    ? "bg-[color:var(--m3-primary-container)] font-semibold text-[color:var(--m3-on-primary-container)]"
+                    : "m3-state font-medium text-ink-soft",
+                )}
+              >
+                {t(choice.key)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </section>
 
       {sync.authRequired ? (
         <div
@@ -164,7 +233,7 @@ export default function MorePage() {
             </Section>
           ) : null}
 
-          <Section eyebrow={t("more.connection")} title={t("more.sync")}>
+          <Section id="sync" eyebrow={t("more.connection")} title={t("more.sync")}>
             <div className="border border-line bg-raised px-4 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">

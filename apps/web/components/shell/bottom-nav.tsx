@@ -25,7 +25,6 @@ interface MobileItem {
   key: MessageKey;
   icon: LucideIcon;
   fillOnActive?: boolean;
-  primary?: boolean;
   permission?: Permission;
   alsoActiveFor?: string[];
 }
@@ -43,7 +42,6 @@ const ITEMS: MobileItem[] = [
     href: "/receive",
     key: "nav.receive",
     icon: ArrowDownToLine,
-    primary: true,
     permission: "record_movements",
   },
   {
@@ -62,6 +60,9 @@ const ITEMS: MobileItem[] = [
   },
 ];
 
+/** Material navigation bars cap at five destinations. */
+const MAX_DESTINATIONS = 5;
+
 function isActive(pathname: string, item: MobileItem): boolean {
   if (item.href === "/") return pathname === "/";
   if (pathname === item.href || pathname.startsWith(`${item.href}/`)) return true;
@@ -70,16 +71,16 @@ function isActive(pathname: string, item: MobileItem): boolean {
 
 function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
   const { t } = useI18n();
-  const iconRef = useRef<HTMLSpanElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const reduced = usePrefersReducedMotion();
   const Icon = item.icon;
 
   useEffect(() => {
-    const element = iconRef.current;
+    const element = indicatorRef.current;
     if (!element || reduced || !active) return;
     const tween = gsap.fromTo(
       element,
-      { scale: 0.9, opacity: 0.7 },
+      { scale: 0.88, opacity: 0.75 },
       { scale: 1, opacity: 1, duration: 0.16, ease: "power2.out", clearProps: "transform,opacity" },
     );
     return () => {
@@ -92,40 +93,35 @@ function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       data-assistant-target={assistantNavTarget(item.href)}
-      className="flex select-none flex-col items-center justify-center gap-1 outline-offset-[-4px]"
+      className="m3-ripple group relative flex min-h-12 select-none flex-col items-center justify-center gap-1 outline-offset-[-4px]"
     >
-      <span ref={iconRef} className="flex h-8 items-center justify-center">
-        {item.primary ? (
-          <span
-            className={cn(
-              "flex h-8 w-9 items-center justify-center rounded-full transition-colors duration-150",
-              active ? "bg-leaf text-celery" : "bg-leaf/10 text-leaf",
-            )}
-          >
-            <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
-          </span>
-        ) : (
-          <Icon
-            size={20}
-            strokeWidth={active ? 2.1 : 1.7}
-            fill={active && item.fillOnActive ? "currentColor" : "none"}
-            className={active ? "text-leaf" : "text-ink-soft"}
-            aria-hidden="true"
-          />
+      <span
+        ref={indicatorRef}
+        className={cn(
+          "m3-nav-indicator flex h-8 w-16 items-center justify-center rounded-full",
+          active ? "bg-[color:var(--m3-nav-indicator)]" : "bg-transparent",
         )}
+      >
+        <Icon
+          size={23}
+          strokeWidth={active ? 2.2 : 1.75}
+          fill={active && item.fillOnActive ? "currentColor" : "none"}
+          className={
+            active
+              ? "text-[color:var(--m3-on-nav-indicator)]"
+              : "text-ink-soft group-active:text-ink"
+          }
+          aria-hidden="true"
+        />
       </span>
       <span
         className={cn(
-          "max-w-[74px] truncate text-[12px] font-semibold leading-none tracking-[0.01em]",
-          active ? "text-leaf" : "text-ink-soft",
+          "max-w-[78px] truncate text-[11.5px] leading-none tracking-[0.01em]",
+          active ? "font-semibold text-ink" : "font-medium text-ink-soft",
         )}
       >
         {t(item.key)}
       </span>
-      <span
-        aria-hidden="true"
-        className={cn("h-[3px] w-5 rounded-full", active ? "bg-celery" : "bg-transparent")}
-      />
     </Link>
   );
 }
@@ -141,14 +137,20 @@ export function BottomNav({ pathname }: { pathname: string }) {
       fillOnActive: true,
     });
   }
+  // The assistant keeps a destination on phones until the bar is full; it is
+  // always reachable from More and from the chat dock.
+  if (items.length > MAX_DESTINATIONS) {
+    const assistantIndex = items.findIndex((item) => item.href === "/assistant");
+    if (assistantIndex >= 0) items.splice(assistantIndex, 1);
+  }
+
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-raised lg:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      className="m3-nav-bar safe-bottom fixed inset-x-0 bottom-0 z-30 lg:hidden"
     >
       <div
-        className="mx-auto grid h-16 max-w-lg"
+        className="mx-auto grid h-20 max-w-lg"
         style={{ gridTemplateColumns: `repeat(${Math.max(items.length, 1)}, minmax(0, 1fr))` }}
       >
         {items.map((item) => (
