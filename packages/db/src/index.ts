@@ -183,8 +183,9 @@ export interface ProductPage extends PageResult<Product> {
 
 export async function listProductCategories(orgId: string): Promise<string[]> {
   const rows = await query(
-    `SELECT DISTINCT category FROM v_product_stock
+    `SELECT category FROM v_product_stock
      WHERE org_id = $1 AND is_active = 1
+     GROUP BY category
      ORDER BY lower(category)`,
     [orgId],
   );

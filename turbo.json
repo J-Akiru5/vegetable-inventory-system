@@ -1,7 +1,19 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": ["**/.env.*local", "VERSION"],
-  "globalEnv": ["APP_PIN", "APP_SECRET", "DATABASE_PATH", "NEXT_PUBLIC_APP_NAME"],
+  "globalEnv": [
+    "APP_PIN",
+    "APP_SECRET",
+    "AI_SECRET_KEY",
+    "DATABASE_PATH",
+    "NEXT_PUBLIC_APP_NAME",
+    "NEXT_PUBLIC_DEMO_MODE",
+    "NEXT_PUBLIC_SITE_URL",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "SUPABASE_DB_URL",
+    "SUPABASE_SERVICE_ROLE_KEY"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

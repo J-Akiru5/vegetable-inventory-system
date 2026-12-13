@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const auth = await requireAuth(request, "view_dashboard");
   if (!auth.ok) return auth.response;
   try {
-    return Response.json({ settings: getSettings(auth.context.orgId as string) });
+    return Response.json({ settings: await getSettings(auth.context.orgId as string) });
   } catch (error) {
     return jsonError(error);
   }
@@ -36,8 +36,8 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const settings = updateSettings(auth.context.orgId as string, parsed.data.settings);
-    writeAudit({
+    const settings = await updateSettings(auth.context.orgId as string, parsed.data.settings);
+    await writeAudit({
       orgId: auth.context.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

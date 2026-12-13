@@ -17,7 +17,7 @@ export async function GET(request: Request, context: RouteContext) {
 
   const { id } = await context.params;
   try {
-    return Response.json(getProduct(auth.context.orgId as string, id));
+    return Response.json(await getProduct(auth.context.orgId as string, id));
   } catch (error) {
     return jsonError(error);
   }
@@ -33,7 +33,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
   try {
     return Response.json({
-      product: updateProduct(auth.context.orgId as string, id, parsed.data),
+      product: await updateProduct(auth.context.orgId as string, id, parsed.data),
     });
   } catch (error) {
     return jsonError(error);

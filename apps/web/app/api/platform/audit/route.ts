@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
   try {
     const pageQuery = parsePageQuery(new URL(request.url).searchParams);
-    const result = listAuditPage(null, pageQuery);
+    const result = await listAuditPage(null, pageQuery);
     return Response.json({
       entries: result.items,
       pagination: paginationMeta(result.total, result.page, result.pageSize),

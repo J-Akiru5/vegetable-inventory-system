@@ -73,12 +73,12 @@ function assertSafeBaseUrl(baseUrl: string | null | undefined): void {
   }
 }
 
-export function listProvidersForScope(orgId: string): ProviderLists {
+export async function listProvidersForScope(orgId: string): Promise<ProviderLists> {
   return {
-    organization: listAiProviderConfigs(orgId),
+    organization: await listAiProviderConfigs(orgId),
     // A tenant AI manager may know that a platform fallback exists, but not
     // its model, base URL or key hint.
-    platform: listAiProviderConfigs(null).map((provider) => ({
+    platform: (await listAiProviderConfigs(null)).map((provider) => ({
       ...provider,
       baseUrl: null,
       model: null,
@@ -94,8 +94,8 @@ export function listProvidersForScope(orgId: string): ProviderLists {
  * skipped rather than failing the whole chain; the caller can then fall back to
  * local, data-grounded answers.
  */
-export function resolveRuntimeChain(orgId: string): AiRuntimeConfig[] {
-  const rows = listAiRuntimeConfigs(orgId);
+export async function resolveRuntimeChain(orgId: string): Promise<AiRuntimeConfig[]> {
+  const rows = await listAiRuntimeConfigs(orgId);
   const chain: AiRuntimeConfig[] = [];
   for (const row of rows) {
     const apiKey = row.apiKeyCiphertext
@@ -131,7 +131,7 @@ export function resolveRuntimeChain(orgId: string): AiRuntimeConfig[] {
   return chain;
 }
 
-export function saveProvider(
+export async function saveProvider(
   orgId: string | null,
   input: {
     id?: string;
@@ -146,12 +146,12 @@ export function saveProvider(
     priority?: number;
     params?: Record<string, unknown>;
   },
-): AiProviderConfig {
+): Promise<AiProviderConfig> {
   assertSafeBaseUrl(input.baseUrl);
   return saveProviderUnchecked(orgId, input);
 }
 
-function saveProviderUnchecked(
+async function saveProviderUnchecked(
   orgId: string | null,
   input: {
     id?: string;
@@ -166,8 +166,8 @@ function saveProviderUnchecked(
     priority?: number;
     params?: Record<string, unknown>;
   },
-): AiProviderConfig {
-  const existing = input.id ? getAiProviderConfig(input.id, orgId) : undefined;
+): Promise<AiProviderConfig> {
+  const existing = input.id ? await getAiProviderConfig(input.id, orgId) : undefined;
   if (input.id && !existing) {
     throw new AppError("not_found", "AI provider not found", 404);
   }
@@ -190,11 +190,14 @@ function saveProviderUnchecked(
   });
 }
 
-export function removeProvider(id: string, orgId: string | null): void {
-  deleteAiProviderConfig(id, orgId);
+export async function removeProvider(id: string, orgId: string | null): Promise<void> {
+  await deleteAiProviderConfig(id, orgId);
 }
 
-export function providerById(id: string, orgId: string | null): AiProviderConfig | undefined {
+export async function providerById(
+  id: string,
+  orgId: string | null,
+): Promise<AiProviderConfig | undefined> {
   return getAiProviderConfig(id, orgId);
 }
 
@@ -202,7 +205,7 @@ export async function testProvider(
   id: string,
   orgId: string | null,
 ): Promise<{ ok: boolean; reply: string; provider: string; model: string }> {
-  const row = getAiProviderSecretRow(id, orgId);
+  const row = await getAiProviderSecretRow(id, orgId);
   if (!row) throw new Error("AI provider not found");
   const apiKey = row.apiKeyCiphertext
     ? decryptApiKey({

@@ -189,6 +189,9 @@ create table if not exists public.ai_providers (
   label              text not null check (length(trim(label)) > 0),
   base_url           text,
   model              text,
+  -- Legacy environment-variable hint. Runtime keys are encrypted; this column
+  -- remains so older clients and exports keep their shape.
+  api_key_env        text,
   api_key_ciphertext text,
   api_key_iv         text,
   api_key_tag        text,

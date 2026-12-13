@@ -18,7 +18,7 @@ function syncFailure(
   return { idempotencyKey, status, message };
 }
 
-function processItem(raw: unknown, orgId: string, createdBy: string): SyncResult {
+async function processItem(raw: unknown, orgId: string, createdBy: string): Promise<SyncResult> {
   const parsed = movementInputSchema.safeParse(raw);
   if (!parsed.success) {
     const key =
@@ -30,7 +30,7 @@ function processItem(raw: unknown, orgId: string, createdBy: string): SyncResult
   }
 
   try {
-    const result = createMovement(orgId, { ...parsed.data, createdBy });
+    const result = await createMovement(orgId, { ...parsed.data, createdBy });
     return {
       idempotencyKey: parsed.data.idempotencyKey,
       status: result.duplicate ? "duplicate" : "synced",
@@ -61,8 +61,10 @@ export async function POST(request: Request) {
 
   try {
     return Response.json({
-      results: parsed.data.movements.map((item) =>
-        processItem(item, auth.context.orgId as string, auth.context.userName),
+      results: await Promise.all(
+        parsed.data.movements.map((item) =>
+          processItem(item, auth.context.orgId as string, auth.context.userName),
+        ),
       ),
       serverTime: new Date().toISOString(),
     });

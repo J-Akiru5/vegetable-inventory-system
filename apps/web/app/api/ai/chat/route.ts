@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       messages: parsed.data.messages,
       locale: parsed.data.locale ?? "en",
     });
-    writeAudit({
+    await writeAudit({
       orgId: auth.context.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

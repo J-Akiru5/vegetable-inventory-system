@@ -19,7 +19,7 @@ export interface AssistantReply {
   notice: string | null;
 }
 
-function localReply(
+async function localReply(
   input: {
     orgId: string;
     message: string;
@@ -27,8 +27,8 @@ function localReply(
   },
   fallbackReason: "no_provider" | "provider_error",
   notice: string,
-): AssistantReply {
-  const context = loadStallContext(input.orgId);
+): Promise<AssistantReply> {
+  const context = await loadStallContext(input.orgId);
   const actions = localActionsForMessage(input.message);
   return {
     content:
@@ -51,7 +51,7 @@ export async function answerChat(input: {
 }): Promise<AssistantReply> {
   const turns = input.messages.slice(-12);
   const message = turns.at(-1)?.content ?? "";
-  const chain = resolveRuntimeChain(input.orgId);
+  const chain = await resolveRuntimeChain(input.orgId);
 
   if (chain.length === 0) {
     return localReply(
@@ -61,7 +61,7 @@ export async function answerChat(input: {
     );
   }
 
-  const context = loadStallContext(input.orgId);
+  const context = await loadStallContext(input.orgId);
   const prompt = `${systemPrompt(input.locale)}\n\n${ASSISTANT_ACTION_PROMPT}\n\nSTALL DATA\n${contextAsText(context)}`;
   let lastError: unknown = null;
   for (const config of chain) {

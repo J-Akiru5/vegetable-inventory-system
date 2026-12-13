@@ -16,8 +16,8 @@ export async function POST(request: Request) {
   const parsed = platformMembershipSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
   try {
-    const member = addMember(parsed.data.orgId, parsed.data.userId, parsed.data.role);
-    writeAudit({
+    const member = await addMember(parsed.data.orgId, parsed.data.userId, parsed.data.role);
+    await writeAudit({
       orgId: parsed.data.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -44,8 +44,8 @@ export async function DELETE(request: Request) {
     return errorResponse("conflict", "You cannot remove your own active membership", 409);
   }
   try {
-    revokeMember(orgId, userId);
-    writeAudit({
+    await revokeMember(orgId, userId);
+    await writeAudit({
       orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
