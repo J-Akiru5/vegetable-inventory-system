@@ -97,10 +97,10 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-042 | Supabase Auth email/password and sessions | auth subagent | #24 | complete (11e5767, merged) |
 | VIS-043 | Dexie offline cache/outbox under Supabase Auth | offline subagent | #24 | complete (ee085de, merged) |
 | VIS-044 | Vercel production config and env validation | deploy subagent | #24 | complete (1abdc0e, merged) |
-| VIS-045 | Offline auth-session persistence | offline-auth subagent | #24 | in progress |
-| VIS-046 | Postgres CI and developer workflow | ci subagent | #24 | in progress |
-| VIS-048 | Material 3 mobile experience + Hiligaynon phone default | mobile subagent | #24 | in progress |
-| VIS-049 | Brand research, naming and logo direction | brand subagent | #24 | in progress |
+| VIS-045 | Offline auth-session persistence | offline-auth subagent | #24 | complete (745150d, merged) |
+| VIS-046 | Postgres CI and developer workflow | ci subagent | #24 | complete (6d8d7e9, merged) |
+| VIS-048 | Material 3 mobile experience + Hiligaynon phone default | mobile subagent | #24 | complete (merged, QA passed) |
+| VIS-049 | Brand research, naming and logo direction | brand subagent | #24 | complete (502467b, merged; Matuod recommendation) |
 | VIS-047 | Postgres test suite (33 DB + 17 route tests) | test subagent | #24 | complete (f31e4ee, merged) |
 
 ## 6. API contract
