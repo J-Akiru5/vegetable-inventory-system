@@ -402,7 +402,7 @@ export function alignImport(
 /** Remove the export-side formula guard from a text cell. */
 function cleanText(value: string | undefined | null): string {
   const raw = (value ?? "").replace(/\r\n?/g, "\n");
-  return (raw.startsWith("\t") && /^[=+\-@]/.test(raw.slice(1)) ? raw.slice(1) : raw).trim();
+  return (raw.startsWith("\t") && /^[=+\-@\t\r\n]/.test(raw.slice(1)) ? raw.slice(1) : raw).trim();
 }
 
 /**
