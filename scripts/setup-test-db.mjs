@@ -37,10 +37,7 @@ const authStub = readFileSync(
   join(root, "packages", "db", "tests", "fixtures", "supabase-auth-stub.sql"),
   "utf8",
 );
-const migration = readFileSync(
-  join(root, "supabase", "migrations", "0001_initial.sql"),
-  "utf8",
-);
+const migration = readFileSync(join(root, "supabase", "migrations", "0001_initial.sql"), "utf8");
 
 const client = new Client({ connectionString, application_name: "vis-test-db-setup" });
 

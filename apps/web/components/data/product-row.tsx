@@ -41,7 +41,10 @@ export function ProductRow({ product, currency = "PHP" }: { product: Product; cu
               </span>
             </div>
             <div className="mt-0.5 text-[14px] text-ink-soft">
-              {product.category} · {product.lotCount} {product.lotCount === 1 ? "lot" : "lots"}
+              {category(product.category)} ·{" "}
+              {product.lotCount === 1
+                ? t("inventory.lotSingle")
+                : t("inventory.lotPlural", { count: product.lotCount })}
             </div>
           </div>
           <div className="shrink-0 text-right">
@@ -82,7 +85,9 @@ export function ProductRow({ product, currency = "PHP" }: { product: Product; cu
             </span>
           </div>
           <div className="mt-0.5 text-[14px] text-ink-soft">
-            {product.lotCount} {product.lotCount === 1 ? "lot" : "lots"}
+            {product.lotCount === 1
+              ? t("inventory.lotSingle")
+              : t("inventory.lotPlural", { count: product.lotCount })}
           </div>
         </div>
         <div className="text-[14.5px] text-ink-soft">{category(product.category)}</div>

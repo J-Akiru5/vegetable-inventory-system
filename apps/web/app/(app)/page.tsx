@@ -178,7 +178,7 @@ export default function DashboardPage() {
                     format={(value) => formatMoney(value, currency)}
                   />
                 }
-                hint="live ledger value"
+                hint={t("dashboard.valueHint")}
               />
               <Stat
                 variant="plain"
@@ -187,7 +187,7 @@ export default function DashboardPage() {
                 value={
                   <CountUp value={data.kpis.lowStockCount} format={(value) => String(value)} />
                 }
-                hint="at or below reorder point"
+                hint={t("dashboard.lowHint")}
               />
               <Stat
                 variant="plain"
@@ -196,7 +196,7 @@ export default function DashboardPage() {
                 value={
                   <CountUp value={data.kpis.expiringCount} format={(value) => String(value)} />
                 }
-                hint="lots to sell or use first"
+                hint={t("dashboard.expiringHint")}
               />
               <Stat
                 variant="plain"
@@ -208,7 +208,7 @@ export default function DashboardPage() {
                     format={(value) => formatMoney(value, currency)}
                   />
                 }
-                hint={`${data.kpis.movementCount7d} movements this week`}
+                hint={t("dashboard.movementsHint", { count: data.kpis.movementCount7d })}
               />
             </div>
 
@@ -222,13 +222,13 @@ export default function DashboardPage() {
                     <span className="flex items-center gap-3">
                       <Link
                         href="/reorder"
-                        className="text-leaf underline-offset-4 hover:underline"
+                        className="inline-flex min-h-12 items-center text-leaf underline-offset-4 hover:underline lg:min-h-0"
                       >
                         {t("dashboard.planReorder")}
                       </Link>
                       <Link
                         href="/inventory"
-                        className="text-leaf underline-offset-4 hover:underline"
+                        className="inline-flex min-h-12 items-center text-leaf underline-offset-4 hover:underline lg:min-h-0"
                       >
                         {t("dashboard.allStock")}
                       </Link>
@@ -246,7 +246,7 @@ export default function DashboardPage() {
                         <Link
                           key={product.id}
                           href={`/inventory/${product.id}`}
-                          className="block border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60"
+                          className="block min-h-12 border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60 lg:min-h-0"
                         >
                           <div className="flex items-baseline justify-between gap-3">
                             <span className="truncate text-[15.5px] font-semibold">
@@ -282,17 +282,17 @@ export default function DashboardPage() {
                   action={
                     <Link
                       href="/movements"
-                      className="text-leaf underline-offset-4 hover:underline"
+                      className="inline-flex min-h-12 items-center text-leaf underline-offset-4 hover:underline lg:min-h-0"
                     >
-                      Open ledger
+                      {t("dashboard.openLedger")}
                     </Link>
                   }
                 >
                   {data.recentMovements.length === 0 ? (
                     <EmptyPanel
                       icon={ScrollText}
-                      title="No movements yet"
-                      description="Receives, issues and waste will appear here as they are recorded."
+                      title={t("dashboard.noMovements")}
+                      description={t("dashboard.noMovementsBody")}
                     />
                   ) : (
                     <StaggerList key={`movements-${data.recentMovements.length}`}>
@@ -324,7 +324,7 @@ export default function DashboardPage() {
                         <Link
                           key={lot.id}
                           href={`/inventory/${lot.productId}`}
-                          className="flex items-baseline justify-between gap-3 border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60"
+                          className="flex min-h-12 items-baseline justify-between gap-3 border-b border-line/70 py-2.5 transition-colors last:border-0 hover:bg-raised/60 lg:min-h-0"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-[15.5px] font-semibold">

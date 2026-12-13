@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter } from "next/font/google";
 import { cookies, headers } from "next/headers";
+import Script from "next/script";
 import { AppProviders } from "@/components/providers";
 import type { ThemeChoice } from "@/components/providers/theme-provider";
 import { resolveInitialLocale } from "@/lib/i18n/locale";
@@ -72,16 +73,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
       className={`${sans.variable} ${mono.variable}`}
     >
-      <head>
-        <script
-          // Resolve system theme before paint; the provider keeps it in sync.
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: a tiny, static, first-party script prevents a theme flash.
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var c=document.cookie.match(/(?:^|; )vis_theme=([^;]+)/);var s=c?decodeURIComponent(c[1]):(localStorage.getItem('vis-theme')||'system');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.setAttribute('name','theme-color');document.head.appendChild(m);}m.setAttribute('content',d?'#0f1712':'#f4f1e6');}catch(e){}})();`,
-          }}
-        />
-      </head>
       <body>
+        <Script id="theme-bootstrap" strategy="beforeInteractive">
+          {`(function(){try{var c=document.cookie.match(/(?:^|; )vis_theme=([^;]+)/);var s=c?decodeURIComponent(c[1]):(localStorage.getItem('vis-theme')||'system');var d=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`}
+        </Script>
         <AppProviders
           initialLocale={locale}
           initialTheme={initialTheme}
