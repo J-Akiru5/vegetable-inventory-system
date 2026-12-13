@@ -5,6 +5,7 @@ import { ChevronDown, CloudOff, Download, ScrollText, TriangleAlert } from "luci
 import { useMemo, useState } from "react";
 import { MovementFlowChart } from "@/components/data/movement-flow-chart";
 import { MovementRow } from "@/components/data/movement-row";
+import { PrintSlipAction } from "@/components/documents/print-slip-action";
 import { useI18n } from "@/components/providers/language-provider";
 import { MovementBadge } from "@/components/ui/badges";
 import { EmptyPanel, ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
@@ -366,6 +367,7 @@ export default function MovementsPage() {
                   movement={movement}
                   unit={unitById.get(movement.productId)}
                   currency={currency}
+                  action={<PrintSlipAction movementId={movement.id} />}
                 />
               ))}
             </StaggerList>

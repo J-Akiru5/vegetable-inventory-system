@@ -1,5 +1,6 @@
 import { cn } from "@vis/ui";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { MovementBadge } from "@/components/ui/badges";
 import {
   formatDateTime,
@@ -23,6 +24,7 @@ export function MovementRow({
   compact = false,
   showProduct = true,
   queued = false,
+  action,
   className,
 }: {
   movement: Movement;
@@ -31,6 +33,8 @@ export function MovementRow({
   compact?: boolean;
   showProduct?: boolean;
   queued?: boolean;
+  /** Optional row action, e.g. the permission-gated print-slip button. */
+  action?: ReactNode;
   className?: string;
 }) {
   const positive = movement.quantityMilli > 0;
@@ -76,6 +80,7 @@ export function MovementRow({
             @ {formatMoney(movement.unitCostCentavos, currency)}/{unit ? unitLabel(unit) : "u"}
           </div>
         ) : null}
+        {action}
       </div>
     </div>
   );
