@@ -88,7 +88,7 @@ export default function DashboardPage() {
           <>
             {can("use_ai") ? (
               <Link href="/assistant">
-                <Button variant="secondary" size="md">
+                <Button variant="secondary" size="md" className="h-12 lg:h-10">
                   <Sparkles size={15} strokeWidth={1.8} />
                   {t("dashboard.askAssistant")}
                 </Button>
@@ -103,7 +103,7 @@ export default function DashboardPage() {
               </Link>
             ) : null}
             {can("record_movements") ? (
-              <Link href="/receive">
+              <Link href="/receive" className="hidden lg:block">
                 <Button size="md">
                   <ArrowDownToLine size={15} strokeWidth={1.9} />
                   {t("inventory.receiveStock")}

@@ -7,10 +7,8 @@ import {
   ChartColumn,
   Check,
   ChevronsUpDown,
-  Globe2,
   LayoutDashboard,
   type LucideIcon,
-  Moon,
   Package,
   ScrollText,
   Search,
@@ -18,7 +16,6 @@ import {
   ShieldCheck,
   ShoppingBasket,
   Sparkles,
-  Sun,
   Truck,
 } from "lucide-react";
 import Link from "next/link";
@@ -28,13 +25,17 @@ import { AssistantActionRunner } from "@/components/assistant/action-runner";
 import { AssistantDock } from "@/components/assistant/assistant-dock";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
-import { useTheme } from "@/components/providers/theme-provider";
 import { assistantNavTarget } from "@/lib/ai/actions";
 import { localTodayLabel } from "@/lib/client/format";
 import type { Permission } from "@/lib/client/types";
 import type { MessageKey } from "@/lib/i18n";
+import { useSync } from "@/lib/offline/sync";
 import { BottomNav } from "./bottom-nav";
+import { LanguageSelect, ThemeButton, UserAvatar } from "./header-controls";
+import { MobileTopBar } from "./mobile-top-bar";
+import { ReceiveFab } from "./receive-fab";
 import { SyncChip } from "./sync-chip";
+import { SyncSnackbar, syncNoticeKind } from "./sync-snackbar";
 import { Wordmark } from "./wordmark";
 
 interface NavItem {
@@ -70,6 +71,19 @@ const SECTION_KEYS: { prefix: string; key: MessageKey }[] = [
   { prefix: "/more", key: "nav.more" },
   { prefix: "/superadmin", key: "nav.superadmin" },
 ];
+
+/** Screens that need the compact app bar's back affordance. */
+const NESTED_ROUTES: { pattern: RegExp; parent: string }[] = [
+  { pattern: /^\/inventory\/[^/]+$/, parent: "/inventory" },
+  { pattern: /^\/settings\/(members|ai|audit)$/, parent: "/settings" },
+];
+
+/** Screens whose single primary action is receiving stock. */
+const FAB_ROUTES = new Set(["/", "/inventory"]);
+
+function mobileBackHref(pathname: string): string | null {
+  return NESTED_ROUTES.find((route) => route.pattern.test(pathname))?.parent ?? null;
+}
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -211,95 +225,13 @@ function OrgSwitcher() {
   );
 }
 
-function ThemeButton({ dark = false }: { dark?: boolean }) {
-  const { resolved, setTheme } = useTheme();
-  const { t } = useI18n();
-  const next = resolved === "dark" ? "light" : "dark";
-  return (
-    <button
-      type="button"
-      onClick={() => setTheme(next)}
-      aria-label={t(next === "dark" ? "theme.dark" : "theme.light")}
-      title={t(next === "dark" ? "theme.dark" : "theme.light")}
-      data-assistant-target="theme-toggle"
-      className={cn(
-        "flex h-7 w-7 items-center justify-center rounded border transition-colors",
-        dark
-          ? "border-on-dark/15 text-on-dark/80 hover:bg-on-dark/10 hover:text-on-dark"
-          : "border-line bg-raised text-ink-soft hover:border-ink/25 hover:text-ink",
-      )}
-    >
-      {resolved === "dark" ? (
-        <Sun size={14} strokeWidth={1.8} aria-hidden="true" />
-      ) : (
-        <Moon size={14} strokeWidth={1.8} aria-hidden="true" />
-      )}
-    </button>
-  );
-}
-
-function LanguageSelect({ dark = false }: { dark?: boolean }) {
-  const { locale, setLocale, labels, locales } = useI18n();
-  return (
-    <label className="relative flex items-center">
-      <Globe2
-        size={13}
-        strokeWidth={1.8}
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute left-2",
-          dark ? "text-on-dark/75" : "text-ink-soft",
-        )}
-      />
-      <select
-        value={locale}
-        onChange={(event) => setLocale(event.target.value as typeof locale)}
-        aria-label="Language"
-        className={cn(
-          "h-7 appearance-none rounded border pl-6 pr-5 text-[13px] font-medium focus:outline-none",
-          dark
-            ? "border-on-dark/15 bg-transparent text-on-dark/75 hover:bg-on-dark/10"
-            : "border-line bg-raised text-ink-soft hover:border-ink/25",
-        )}
-      >
-        {locales.map((entry) => (
-          <option key={entry} value={entry} className="bg-raised text-ink">
-            {labels[entry]}
-          </option>
-        ))}
-      </select>
-      <ChevronsUpDown
-        size={10}
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute right-1.5",
-          dark ? "text-on-dark/80" : "text-muted",
-        )}
-      />
-    </label>
-  );
-}
-
-function UserAvatar() {
-  const { session } = useAuth();
-  const initial = session?.user.name?.trim().charAt(0).toUpperCase() || "A";
-  return (
-    <Link
-      href="/settings"
-      data-assistant-target="nav-settings"
-      className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised font-mono text-[13px] font-medium text-leaf"
-    >
-      <span aria-hidden="true">{initial}</span>
-      <span className="sr-only">{session?.user.name ?? "Settings and account"}</span>
-    </Link>
-  );
-}
-
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
   const { can, session } = useAuth();
   const { t } = useI18n();
+  const sync = useSync();
   const [today, setToday] = useState("");
+  const [dismissedNotice, setDismissedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const update = () => setToday(localTodayLabel());
@@ -314,8 +246,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const ledger = LEDGER_NAV.filter(allowed);
   const stall = STALL_NAV.filter(allowed);
 
+  // Snackbar state: one derived notice, dismissed until the sync situation
+  // changes. More shows the full sync panel, and Receive owns that strip with
+  // its sticky submit bar, so neither needs the floating notice.
+  const noticeKind = syncNoticeKind(sync);
+  const noticeSignature = noticeKind
+    ? `${noticeKind}:${sync.pending}:${sync.conflicts}:${sync.authRequired}`
+    : null;
+  const showSnackbar =
+    noticeKind !== null &&
+    noticeSignature !== null &&
+    noticeSignature !== dismissedNotice &&
+    pathname !== "/more" &&
+    pathname !== "/receive";
+  const showFab = can("record_movements") && FAB_ROUTES.has(pathname);
+  const backHref = mobileBackHref(pathname);
+
   return (
-    <div className="min-h-dvh bg-paper text-ink">
+    <div className="m3-shell min-h-dvh bg-paper text-ink">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col overflow-y-auto bg-leaf-deep text-on-dark lg:flex">
         <div className="px-5 pb-4 pt-6">
           <Wordmark />
@@ -407,18 +355,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="lg:pl-[264px]">
-        <header className="sticky top-0 z-20 border-b border-line bg-paper px-4 lg:hidden">
-          <div className="flex h-14 items-center justify-between gap-2">
-            <Wordmark compact />
-            <div className="flex items-center gap-2">
-              <SyncChip />
-              <ThemeButton />
-              <UserAvatar />
-            </div>
-          </div>
-        </header>
+        <MobileTopBar title={sectionLabel} backHref={backHref} />
 
-        <div className="sticky top-0 z-20 hidden h-12 items-center justify-between gap-6 border-b border-line bg-paper px-10 lg:flex">
+        <div className="m3-desktop-bar sticky top-0 z-20 hidden h-12 items-center justify-between gap-6 border-b border-line bg-paper px-10 lg:flex">
           <div className="flex items-baseline gap-2 text-[14px]">
             <span className="font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft">
               {t("nav.ledger")}
@@ -447,14 +386,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-[1280px] px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-7">
+        <main
+          className={cn(
+            "mx-auto w-full max-w-[1280px] px-4 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-7",
+            "pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]",
+            showFab && "pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))]",
+          )}
+        >
           {children}
         </main>
       </div>
 
       <BottomNav pathname={pathname} />
+      {showFab ? <ReceiveFab raised={showSnackbar} /> : null}
+      {showSnackbar && noticeKind ? (
+        <SyncSnackbar kind={noticeKind} onDismiss={() => setDismissedNotice(noticeSignature)} />
+      ) : null}
       <AssistantActionRunner />
-      <AssistantDock />
+      <AssistantDock hideCompactTrigger={showFab} raiseCompactTrigger={showSnackbar} />
     </div>
   );
 }

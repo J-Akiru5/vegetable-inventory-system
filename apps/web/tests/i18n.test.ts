@@ -12,6 +12,7 @@ describe("i18n dictionaries", () => {
 
   it("do not keep empty translations", () => {
     for (const [locale, dictionary] of [
+      ["en", en],
       ["tl", tl],
       ["hil", hil],
     ] as const) {
@@ -19,6 +20,16 @@ describe("i18n dictionaries", () => {
         .filter(([, value]) => !value?.trim())
         .map(([key]) => `${locale}:${key}`);
       expect(empty).toEqual([]);
+    }
+  });
+
+  it("do not carry overlay keys the English dictionary never declares", () => {
+    for (const [locale, dictionary] of [
+      ["tl", tl],
+      ["hil", hil],
+    ] as const) {
+      const stray = Object.keys(dictionary).filter((key) => !(key in en));
+      expect(stray.map((key) => `${locale}:${key}`)).toEqual([]);
     }
   });
 });

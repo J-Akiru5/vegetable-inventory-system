@@ -92,18 +92,18 @@ export default function LoginPage() {
             </span>
             <div className="font-display text-base">Vegetable Inventory</div>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 lg:gap-2">
             <label className="relative flex items-center">
               <Globe2
-                size={13}
-                className="pointer-events-none absolute left-2 text-ink-soft"
+                size={15}
+                className="pointer-events-none absolute left-3 text-ink-soft lg:left-2 lg:h-[13px] lg:w-[13px]"
                 aria-hidden="true"
               />
               <select
                 value={locale}
                 onChange={(event) => setLocale(event.target.value as typeof locale)}
                 aria-label={t("settings.language")}
-                className="h-8 appearance-none rounded border border-line bg-raised pl-6 pr-6 text-[13px] font-medium text-ink-soft focus:outline-none"
+                className="h-12 appearance-none rounded-full border border-line bg-raised pl-9 pr-8 text-[15px] font-medium text-ink focus:outline-none lg:h-8 lg:rounded lg:pl-6 lg:pr-6 lg:text-[13px] lg:text-ink-soft"
               >
                 {locales.map((entry) => (
                   <option key={entry} value={entry}>
@@ -112,8 +112,8 @@ export default function LoginPage() {
                 ))}
               </select>
               <ChevronsUpDown
-                size={10}
-                className="pointer-events-none absolute right-2 text-muted"
+                size={12}
+                className="pointer-events-none absolute right-3 text-muted lg:right-2 lg:h-[10px] lg:w-[10px]"
                 aria-hidden="true"
               />
             </label>
@@ -121,9 +121,9 @@ export default function LoginPage() {
               type="button"
               onClick={() => setTheme(resolved === "dark" ? "light" : "dark")}
               aria-label={t(resolved === "dark" ? "theme.light" : "theme.dark")}
-              className="flex h-8 w-8 items-center justify-center rounded border border-line bg-raised text-ink-soft hover:text-ink"
+              className="m3-state flex h-12 w-12 items-center justify-center rounded-full border border-line bg-raised text-ink-soft hover:text-ink lg:h-8 lg:w-8 lg:rounded"
             >
-              {resolved === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+              {resolved === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
           </div>
         </div>
@@ -159,7 +159,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                className="h-12 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
                 placeholder={t("login.emailPlaceholder")}
               />
             </div>
@@ -178,7 +178,7 @@ export default function LoginPage() {
                 maxLength={72}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                className="h-12 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
                 placeholder="••••••••"
               />
             </div>

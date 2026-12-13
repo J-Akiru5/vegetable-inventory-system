@@ -35,6 +35,30 @@
   --btn-primary-hover: #1d3b2a;
   --shadow-lift: 0 1px 0 rgba(20, 32, 26, 0.06), 0 8px 24px rgba(20, 32, 26, 0.06);
   --font-display: var(--font-sans);
+
+  /* Material 3 tonal surfaces, tinted from the ledger palette rather than a
+     second design system. Phone chrome uses these; desktop keeps paper/ink. */
+  --m3-surface-1: #f6f4ea;
+  --m3-surface-2: #f1f2e4;
+  --m3-surface-3: #ecf0e0;
+  --m3-surface-4: #e7eedd;
+  --m3-surface-5: #e2ecd9;
+  --m3-primary-container: #d9ecc2;
+  --m3-on-primary-container: #1d3b2a;
+  --m3-nav-indicator: #d9ecc2;
+  --m3-on-nav-indicator: #1d3b2a;
+  --m3-outline-variant: rgba(20, 32, 26, 0.1);
+  --m3-inverse-surface: #14201a;
+  --m3-on-inverse-surface: #f4f1e6;
+  --m3-snackbar-action: #c7e36b;
+  --m3-scrim: rgba(20, 32, 26, 0.45);
+  --m3-shadow-1: 0 1px 2px rgba(20, 32, 26, 0.18), 0 1px 3px 1px rgba(20, 32, 26, 0.08);
+  --m3-shadow-2: 0 1px 2px rgba(20, 32, 26, 0.16), 0 2px 6px 2px rgba(20, 32, 26, 0.1);
+  --m3-shadow-3: 0 4px 8px 3px rgba(20, 32, 26, 0.1), 0 1px 3px rgba(20, 32, 26, 0.18);
+  --m3-radius-sm: 12px;
+  --m3-radius-md: 16px;
+  --m3-radius-lg: 20px;
+  --m3-radius-xl: 24px;
 }
 
 [data-theme="dark"] {
@@ -67,6 +91,23 @@
   --btn-primary-text: #0f1712;
   --btn-primary-hover: #a8e6ad;
   --shadow-lift: 0 1px 0 rgba(0, 0, 0, 0.35), 0 12px 30px rgba(0, 0, 0, 0.3);
+  --m3-surface-1: #121b15;
+  --m3-surface-2: #152119;
+  --m3-surface-3: #18261d;
+  --m3-surface-4: #1b2a20;
+  --m3-surface-5: #1e2e23;
+  --m3-primary-container: #2a4632;
+  --m3-on-primary-container: #c7e36b;
+  --m3-nav-indicator: #2a4632;
+  --m3-on-nav-indicator: #c7e36b;
+  --m3-outline-variant: rgba(231, 239, 232, 0.12);
+  --m3-inverse-surface: #e7efe8;
+  --m3-on-inverse-surface: #14201a;
+  --m3-snackbar-action: #1d3b2a;
+  --m3-scrim: rgba(0, 0, 0, 0.55);
+  --m3-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px 1px rgba(0, 0, 0, 0.3);
+  --m3-shadow-2: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 6px 2px rgba(0, 0, 0, 0.32);
+  --m3-shadow-3: 0 4px 8px 3px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -172,6 +213,188 @@ a {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ── Material 3 mobile shell ─────────────────────────────────────────────
+   The phone is the stall device. These tokens and utilities give the compact
+   shell Material behaviour (tonal surfaces, state layers, 48px targets) while
+   desktop keeps the paper-and-ink ledger unchanged. */
+
+/* Edge-to-edge: chrome owns the insets; content never hides under the bars. */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Touch first: no double-tap zoom delay and no iOS gray flash; the shell draws
+   its own press feedback. */
+button,
+a,
+summary,
+label,
+select,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.m3-state {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms linear,
+    background-image 120ms linear;
+}
+@media (hover: hover) and (pointer: fine) {
+  .m3-state:hover {
+    background-image: linear-gradient(rgba(var(--ink-rgb) / 0.05), rgba(var(--ink-rgb) / 0.05));
+  }
+}
+.m3-state:focus-visible {
+  background-image: linear-gradient(rgba(var(--ink-rgb) / 0.08), rgba(var(--ink-rgb) / 0.08));
+}
+.m3-state:active {
+  background-image: linear-gradient(rgba(var(--ink-rgb) / 0.12), rgba(var(--ink-rgb) / 0.12));
+}
+
+/* Press ripple for the FAB and navigation destinations. */
+.m3-ripple {
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.m3-ripple::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.25);
+  transition:
+    transform 280ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms linear;
+  pointer-events: none;
+}
+.m3-ripple:active::before {
+  opacity: 0.14;
+  transform: translate(-50%, -50%) scale(1);
+  transition-duration: 90ms, 90ms;
+}
+
+.m3-appbar {
+  background-color: var(--paper);
+  transition:
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.m3-appbar[data-scrolled="true"] {
+  background-color: var(--m3-surface-2);
+  box-shadow: var(--m3-shadow-1);
+}
+
+.m3-nav-bar {
+  background-color: var(--m3-surface-2);
+  border-top: 1px solid var(--m3-outline-variant);
+}
+.m3-nav-indicator {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.m3-menu {
+  background-color: var(--m3-surface-3);
+  border: 1px solid var(--m3-outline-variant);
+  border-radius: var(--m3-radius-md);
+  box-shadow: var(--m3-shadow-2);
+}
+
+.m3-sheet {
+  background-color: var(--m3-surface-2);
+  border-color: var(--m3-outline-variant);
+}
+
+.m3-fab {
+  background-color: var(--leaf);
+  color: var(--btn-primary-text);
+  box-shadow: var(--m3-shadow-3);
+}
+.m3-fab:active {
+  box-shadow: var(--m3-shadow-2);
+}
+
+.m3-snackbar {
+  background-color: var(--m3-inverse-surface);
+  color: var(--m3-on-inverse-surface);
+  border-radius: var(--m3-radius-sm);
+  box-shadow: var(--m3-shadow-3);
+}
+.m3-snackbar-action {
+  color: var(--m3-snackbar-action);
+}
+
+.m3-chip {
+  background-color: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.m3-chip[data-selected="true"] {
+  background-color: var(--m3-primary-container);
+  border-color: transparent;
+  color: var(--m3-on-primary-container);
+}
+
+@media (max-width: 1023.98px) {
+  .m3-page-enter {
+    animation: m3-fade-through 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+}
+@keyframes m3-fade-through {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.m3-snackbar-in {
+  animation: m3-snackbar-in 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes m3-snackbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Installed desktop windows may use the window-controls overlay. Keep the
+   chrome clear of the OS titlebar controls when that display mode is active. */
+@media (display-mode: window-controls-overlay) {
+  .m3-shell {
+    padding-top: env(titlebar-area-height, 0px);
+  }
+  .m3-shell > aside {
+    top: env(titlebar-area-height, 0px);
+  }
+  .m3-desktop-bar {
+    top: env(titlebar-area-height, 0px);
+  }
+}
+
+/* Browser surfaces belong to the design too. */
+html {
+  scrollbar-color: var(--line-strong) transparent;
+}
+body {
+  caret-color: var(--leaf);
 }
 
 @media (prefers-reduced-motion: reduce) {

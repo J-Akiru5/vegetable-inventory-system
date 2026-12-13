@@ -132,7 +132,7 @@ export function Sheet({
         ref={backdropRef}
         aria-hidden="true"
         onClick={requestClose}
-        className="absolute inset-0 bg-ink/45"
+        className="absolute inset-0 bg-[color:var(--m3-scrim)]"
       />
       <div
         ref={panelRef}
@@ -141,11 +141,16 @@ export function Sheet({
         aria-labelledby="sheet-title"
         tabIndex={-1}
         className={cn(
-          "relative mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-2xl border border-line bg-raised text-ink outline-none",
-          "lg:mt-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none lg:rounded-l-2xl lg:border-y-0 lg:border-r-0",
+          "relative mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-[24px] border border-[color:var(--m3-outline-variant)] bg-[color:var(--m3-surface-2)] text-ink outline-none",
+          "sm:mx-auto sm:max-w-xl lg:mx-0 lg:max-w-none",
+          "lg:mt-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none lg:rounded-l-2xl lg:border-line lg:border-y-0 lg:border-r-0 lg:bg-raised",
           size === "lg" && "lg:w-[520px]",
         )}
       >
+        <div
+          aria-hidden="true"
+          className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong/60 lg:hidden"
+        />
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <h2 id="sheet-title" className="font-display text-xl leading-tight tracking-[-0.01em]">
@@ -157,14 +162,14 @@ export function Sheet({
             type="button"
             onClick={requestClose}
             aria-label={t("common.close")}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line text-ink-soft transition-colors hover:bg-paper"
+            className="m3-state -mr-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-soft lg:m-0 lg:h-8 lg:w-8 lg:rounded lg:border lg:border-line lg:hover:bg-paper"
           >
             <X size={16} strokeWidth={1.8} />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer ? (
-          <div className="border-t border-line bg-raised px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:pb-3">
+          <div className="border-t border-line bg-[color:var(--m3-surface-2)] px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:bg-raised lg:pb-3">
             {footer}
           </div>
         ) : null}

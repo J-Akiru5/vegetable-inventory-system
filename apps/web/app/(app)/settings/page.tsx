@@ -404,6 +404,7 @@ export default function SettingsPage() {
                   variant={theme === choice ? "primary" : "secondary"}
                   aria-pressed={theme === choice}
                   onClick={() => setTheme(choice)}
+                  className="h-12 lg:h-10"
                 >
                   <Palette size={14} />
                   {t(`theme.${choice}` as "theme.light")}
@@ -424,6 +425,7 @@ export default function SettingsPage() {
                     variant={locale === entry ? "primary" : "secondary"}
                     aria-pressed={locale === entry}
                     onClick={() => setLocale(entry)}
+                    className="h-12 min-w-24 lg:h-9 lg:min-w-0"
                   >
                     {labels[entry]}
                   </Button>

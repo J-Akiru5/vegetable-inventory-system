@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter } from "next/font/google";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AppProviders } from "@/components/providers";
 import type { ThemeChoice } from "@/components/providers/theme-provider";
-import { isLocale, type Locale } from "@/lib/i18n";
+import { resolveInitialLocale } from "@/lib/i18n/locale";
 import "./globals.css";
 
 const sans = Inter({
@@ -42,7 +42,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // The provider and the pre-paint script own the single theme-color meta tag.
   themeColor: "#f4f1e6",
+  colorScheme: "light dark",
 };
 
 function themeCookie(value: string | undefined): ThemeChoice {
@@ -51,8 +53,14 @@ function themeCookie(value: string | undefined): ThemeChoice {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
-  const storedLocale = cookieStore.get("vis_locale")?.value;
-  const locale: Locale = isLocale(storedLocale) ? storedLocale : "en";
+  const headerStore = await headers();
+  // A saved choice wins; otherwise the phone defaults to Hiligaynon and the
+  // desktop to English. The server resolves it so SSR and hydration agree.
+  const locale = resolveInitialLocale({
+    localeCookie: cookieStore.get("vis_locale")?.value,
+    acceptLanguage: headerStore.get("accept-language"),
+    userAgent: headerStore.get("user-agent"),
+  });
   const initialTheme = themeCookie(cookieStore.get("vis_theme")?.value);
   const initialThemeResolved = initialTheme === "system" ? "light" : initialTheme;
 
@@ -74,7 +82,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
-        <AppProviders initialLocale={locale} initialTheme={initialTheme}>
+        <AppProviders
+          initialLocale={locale}
+          initialTheme={initialTheme}
+          hasSavedLocale={Boolean(cookieStore.get("vis_locale")?.value)}
+        >
           {children}
         </AppProviders>
       </body>
