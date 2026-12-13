@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   // Keep the Postgres driver out of the server bundle. Next.js already
   // externalizes `pg` by default; declaring it here keeps the Supabase
   // runtime requirement explicit.
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "exceljs"],
   // The hosted deployment uses Supabase Postgres. Never trace the local
   // SQLite database into a deployment, whether the build starts from the
   // app directory or from the workspace root.
