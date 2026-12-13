@@ -75,9 +75,21 @@ theme switch repaints Recharts without a second chart configuration.
 
 ### Mobile (< 1024px)
 
-- No sidebar. A compact top bar with wordmark, sync chip, and account.
-- **Bottom navigation bar**, fixed, 5 items: Home, Stock, Receive, Assistant, More. Safe-area padding. Active item uses a celery underline/dot and filled icon. Platform-only sessions see Super admin instead of tenant tabs.
-- "Receive" is the visual centre action but still a normal tab, not a floating action button.
+The phone is the primary device. Compact widths use a Material 3-style shell while keeping the
+ledger's paper/ink/leaf palette; desktop keeps the editorial sidebar layout untouched.
+
+- No sidebar. A Material 3 small top app bar shows the screen title, active organization, and 48px
+  language, theme and account actions. It gains tonal elevation on scroll.
+- **Navigation bar**, fixed, 3-5 destinations: Home, Stock, Assistant, More, plus Super admin for
+  platform sessions. Active destination uses a 64x32 tonal indicator pill and a filled icon.
+  Safe-area padding and 48px targets are mandatory.
+- **One extended Receive FAB** on dashboard and inventory for users with `record_movements`; the
+  assistant FAB yields that slot. Never stack FABs.
+- Inventory filters and sort open in a bottom sheet on phones; desktop keeps inline controls.
+- Sync state uses a dismissible Material snackbar, not a permanent banner.
+- Route changes use a short fade-through; `prefers-reduced-motion` makes it instant.
+- Phones/PWA default to **Hiligaynon**; desktop defaults to **English**. A saved `vis_locale`
+  choice wins everywhere. The switcher is always reachable from the app bar or More.
 - Forms are full-screen sheets. Primary action is sticky above the bottom nav.
 - Tables become definition rows; never force horizontal scrolling for core data.
 
@@ -98,7 +110,7 @@ theme switch repaints Recharts without a second chart configuration.
 - Page enter: title and first content block fade/translate 8px, 260ms.
 - List rows: stagger 0.03s, max 12 rows; the rest appear instantly.
 - KPI numbers: count up 500ms, once per mount, with `snap` to integer centavos/units.
-- Bottom nav active: 160ms scale/opacity, not a sliding pill.
+- Bottom nav active indicator: 160ms tonal scale/opacity; the Material indicator pill is static.
 - Sheets: 220ms translate + fade; backdrop 160ms.
 - Respect `prefers-reduced-motion`: skip transforms and counters, keep state changes instant.
 - Animate transforms/opacity only. Never animate width/height/top/left in a list.
