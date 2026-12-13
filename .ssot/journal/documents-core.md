@@ -56,3 +56,12 @@
 
 - Parent integrates into `develop`, adds nav entries and an org document-profile settings surface if desired, and schedules the offline block allocator as a follow-up.
 - No blockers.
+
+## 2026-12-13 23:26 — documents-core (print verification)
+
+- **Check:** rendered the print view in headless Chrome at 1440 px (A4) and 390 px (80 mm) from a temporary unauthenticated preview route, then generated print PDFs with `preferCSSPageSize: true`.
+- **Observed:** A4 PDF 1 page at 595.92 × 842.88 pt; 80 mm PDF 1 page at 227.04 × 426 pt (80 × 150 mm). Both layouts show the internal-only legend, supplier/lot/qty/cost/total, signatures and page numbers. No tax fields.
+- **Fix:** `8c8f300` keeps the sheets' minimum page height in print and makes the 80 mm body a flex column, so the document number/page footer sits at the page edge instead of immediately after the disclaimer.
+- **Cleanup:** the temporary preview route and public-path exception were removed; only the CSS fix was committed.
+- **Re-check:** `pnpm --filter @vis/web typecheck` pass; `pnpm --filter @vis/web test` pass (10 files / 117 tests); `pnpm --filter @vis/web build` pass; Impeccable detector `[]`.
+
