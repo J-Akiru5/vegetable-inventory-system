@@ -85,6 +85,7 @@ require a reason. Corrections are compensating movements, never edits.
 | `pnpm qa:offline`    | Queue an issue offline and verify one sync     |
 | `pnpm qa:pwa`        | Verify the production service worker           |
 | `pnpm release:check` | Verify version files and changelog agree       |
+| `pnpm check:env`     | Validate the Vercel + Supabase deployment env  |
 
 ## Repo map
 
@@ -107,9 +108,33 @@ PRODUCT.md          Users, jobs, scope, success signals
 No `staging` branch. Version is `0.2.0`; `package.json`, `VERSION`, and `CHANGELOG.md` must agree.
 Tags and releases are published by the owner, not by agents.
 
-## Local-only
+## Deployment
 
-The ledger, auth, tenant data and offline cache run on this machine: no Vercel, Supabase cloud or analytics.
-The optional AI assistant makes an outbound request only to the provider you configure, through the local server;
-the browser never receives the key. The database is `data/vegetable.db` and is gitignored. Back it up by copying
-the file (or the `data/` folder) while the app is stopped.
+A hosted path using Vercel (app) and Supabase (Postgres + Auth) is prepared but not deployed. The
+application still defaults to SQLite until the Supabase refactor lands. Configuration and the full
+checklist live in [`docs/deployment.md`](docs/deployment.md).
+
+- Only `main` (production) and `develop` (preview) are eligible for automatic Git deployments.
+  `apps/web/vercel.json` disables every other branch and PR preview; there is no CLI or Actions
+  deployment pathway.
+- Required environment variables are documented in `.env.example`. `pnpm check:env` fails on
+  missing, placeholder or unsafe values and never prints a value. It runs at the start of the
+  Vercel build.
+- Vercel builds from the monorepo with `pnpm install --frozen-lockfile` and the app's `pnpm build`
+  after the env check.
+- Production database migrations and `main` promotion are separate owner decisions, not side
+  effects of a `develop` deployment.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm build
+pnpm check:env   # with deployment values loaded; exits non-zero when the contract is unmet
+```
+
+## Local-only by default
+
+Local development runs entirely on this machine: SQLite at `data/vegetable.db`, Dexie cache, no
+analytics and no cloud dependency. The optional AI assistant makes an outbound request only to the
+provider you configure, through the local server; the browser never receives the key. The database
+is `data/vegetable.db` and is gitignored. Back it up by copying the file (or the `data/` folder)
+while the app is stopped.
