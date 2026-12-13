@@ -4,6 +4,7 @@ import {
   type BackupPayload,
   closeDatabase,
   createMovement,
+  createOrganization,
   createProduct,
   createProfile,
   createSupplier,
@@ -48,6 +49,7 @@ let ownerId = "";
 let managerId = "";
 let viewerId = "";
 let staffId = "";
+let otherOrgId = "";
 
 function asUser(userId: string | null, orgId: string | null = ORG): void {
   authState.userId = userId;
@@ -93,6 +95,9 @@ beforeAll(async () => {
   managerId = await memberProfile("dt-manager", "manager");
   viewerId = await memberProfile("dt-viewer", "viewer");
   staffId = await memberProfile("dt-staff", "staff");
+  const otherOrg = await createOrganization({ name: "Tagum Stall", slug: "tagum-stall" });
+  otherOrgId = otherOrg.id;
+  await addMember(otherOrgId, ownerId, "owner");
   asUser(ownerId);
 });
 
@@ -482,5 +487,31 @@ describe("export routes", () => {
       params: Promise.resolve({ entity: "products" }),
     });
     expect(badFormat.status).toBe(400);
+  });
+
+  it("never exposes another organization's rows or jobs", async () => {
+    asUser(ownerId, otherOrgId);
+    const products = await exportGet(request("GET", "/api/exports/products?format=csv"), {
+      params: Promise.resolve({ entity: "products" }),
+    });
+    expect(products.status).toBe(200);
+    expect(await products.text()).not.toContain("IMP-001");
+
+    const backup = await backupGet(request("GET", "/api/exports/backup"));
+    expect(backup.status).toBe(200);
+    const payload = (await backup.json()) as BackupPayload;
+    expect(payload.org.id).toBe(otherOrgId);
+    expect(payload.entities.products).toEqual([]);
+
+    const jobs = await sql<{ id: string }>(
+      "SELECT id FROM import_jobs WHERE org_id = $1 ORDER BY created_at LIMIT 1",
+      [ORG],
+    );
+    expect(jobs[0]?.id).toBeTruthy();
+    const otherJob = await jobGet(request("GET", `/api/imports/${jobs[0]?.id}`), {
+      params: Promise.resolve({ id: jobs[0]?.id ?? "" }),
+    });
+    expect(otherJob.status).toBe(404);
+    asUser(ownerId);
   });
 });
