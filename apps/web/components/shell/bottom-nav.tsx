@@ -56,7 +56,14 @@ const ITEMS: MobileItem[] = [
     key: "nav.more",
     icon: Ellipsis,
     fillOnActive: true,
-    alsoActiveFor: ["/movements", "/reorder", "/suppliers", "/reports", "/settings"],
+    alsoActiveFor: [
+      "/movements",
+      "/documents",
+      "/reorder",
+      "/suppliers",
+      "/reports",
+      "/settings",
+    ],
   },
 ];
 

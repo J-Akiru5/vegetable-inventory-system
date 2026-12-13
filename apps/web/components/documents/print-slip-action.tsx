@@ -4,6 +4,7 @@ import { Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/language-provider";
 import { describeDocumentError, documentsApi } from "@/lib/documents/client";
 import { documentPrintHref } from "@/lib/documents/format";
 
@@ -15,6 +16,7 @@ import { documentPrintHref } from "@/lib/documents/format";
 export function PrintSlipAction({ movementId }: { movementId: string }) {
   const router = useRouter();
   const { can } = useAuth();
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -52,10 +54,10 @@ export function PrintSlipAction({ movementId }: { movementId: string }) {
         type="button"
         onClick={() => void issue()}
         disabled={busy}
-        className="m3-state inline-flex h-8 items-center gap-1 rounded border border-line bg-raised px-2 text-[12px] font-semibold text-ink-soft transition-colors hover:border-ink/30 hover:text-ink disabled:opacity-50"
+        className="m3-state inline-flex h-12 items-center gap-1 rounded border border-line bg-raised px-3 text-[13px] font-semibold text-ink-soft transition-colors hover:border-ink/30 hover:text-ink disabled:opacity-50 lg:h-8 lg:px-2 lg:text-[12px]"
       >
         <Printer size={13} strokeWidth={1.8} aria-hidden="true" />
-        {busy ? "Issuing…" : "Print slip"}
+        {busy ? t("documents.issuing") : t("documents.printSlip")}
       </button>
     </div>
   );

@@ -1,12 +1,14 @@
 "use client";
 
 import { EmptyState } from "@vis/ui";
-import { ArrowLeft, FileText, Printer, ScrollText } from "lucide-react";
+import { FileText, Printer, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { DocumentStatusBadge, DocumentTypeBadge } from "@/components/documents/document-badges";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ErrorPanel, RowsSkeleton } from "@/components/ui/feedback";
+import { PageEnter } from "@/components/ui/motion";
+import { PageHeader } from "@/components/ui/page-header";
 import { PaginationControl } from "@/components/ui/pagination";
 import { formatDateTime, formatMoney, formatQty } from "@/lib/client/format";
 import { describeDocumentError, documentsApi } from "@/lib/documents/client";
@@ -49,26 +51,13 @@ export default function DocumentsPage() {
   const allowed = can("view_movements");
 
   return (
-    <div className="min-h-dvh bg-paper text-ink">
-      <header className="border-b border-line bg-paper-raised">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink-soft">
-              Records
-            </p>
-            <h1 className="font-display text-[24px] leading-tight tracking-[-0.01em]">Documents</h1>
-          </div>
-          <Link
-            href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded border border-line bg-raised px-3 text-[13px] font-semibold text-ink-soft transition-colors hover:border-ink/30 hover:text-ink"
-          >
-            <ArrowLeft size={14} strokeWidth={1.8} aria-hidden="true" />
-            Ledger
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+    <PageEnter>
+      <PageHeader
+        eyebrow="Records"
+        title="Documents"
+        description="Numbered internal slips for receive, issue, waste, adjustment and return movements. Reprints are marked as copies; voided slips keep their number."
+      />
+      <div className="mt-5">
         <p className="border border-line bg-raised px-3 py-2 text-[12.5px] font-semibold leading-relaxed">
           {INTERNAL_DOCUMENT_DISCLAIMER}
         </p>
@@ -191,7 +180,7 @@ export default function DocumentsPage() {
             </p>
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </PageEnter>
   );
 }

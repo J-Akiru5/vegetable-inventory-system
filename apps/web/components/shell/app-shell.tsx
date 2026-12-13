@@ -7,6 +7,7 @@ import {
   ChartColumn,
   Check,
   ChevronsUpDown,
+  FileText,
   LayoutDashboard,
   type LucideIcon,
   Package,
@@ -50,6 +51,7 @@ const LEDGER_NAV: NavItem[] = [
   { href: "/inventory", key: "nav.inventory", icon: Package, permission: "view_inventory" },
   { href: "/receive", key: "nav.receive", icon: ArrowDownToLine, permission: "record_movements" },
   { href: "/movements", key: "nav.movements", icon: ScrollText, permission: "view_movements" },
+  { href: "/documents", key: "nav.documents", icon: FileText, permission: "view_movements" },
 ];
 
 const STALL_NAV: NavItem[] = [
@@ -63,6 +65,7 @@ const SECTION_KEYS: { prefix: string; key: MessageKey }[] = [
   { prefix: "/inventory", key: "nav.inventory" },
   { prefix: "/receive", key: "nav.receive" },
   { prefix: "/movements", key: "nav.movements" },
+  { prefix: "/documents", key: "nav.documents" },
   { prefix: "/reorder", key: "nav.reorder" },
   { prefix: "/suppliers", key: "nav.suppliers" },
   { prefix: "/reports", key: "nav.reports" },
