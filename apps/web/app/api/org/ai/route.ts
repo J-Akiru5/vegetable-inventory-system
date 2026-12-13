@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
   try {
     return Response.json({
-      ...listProvidersForScope(auth.context.orgId as string),
+      ...(await listProvidersForScope(auth.context.orgId as string)),
       catalog: PROVIDER_CATALOG,
     });
   } catch (error) {
@@ -30,8 +30,8 @@ export async function POST(request: Request) {
   const parsed = aiProviderSchema.safeParse(await readJson(request));
   if (!parsed.success) return validationError(parsed.error);
   try {
-    const provider = saveProvider(auth.context.orgId as string, parsed.data);
-    writeAudit({
+    const provider = await saveProvider(auth.context.orgId as string, parsed.data);
+    await writeAudit({
       orgId: auth.context.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -58,8 +58,8 @@ export async function PATCH(request: Request) {
     );
   }
   try {
-    const provider = saveProvider(auth.context.orgId as string, parsed.data);
-    writeAudit({
+    const provider = await saveProvider(auth.context.orgId as string, parsed.data);
+    await writeAudit({
       orgId: auth.context.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -85,8 +85,8 @@ export async function DELETE(request: Request) {
     );
   }
   try {
-    removeProvider(id, auth.context.orgId as string);
-    writeAudit({
+    await removeProvider(id, auth.context.orgId as string);
+    await writeAudit({
       orgId: auth.context.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

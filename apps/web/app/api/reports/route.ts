@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    return Response.json(getReports(auth.context.orgId as string, days));
+    return Response.json(await getReports(auth.context.orgId as string, days));
   } catch (error) {
     return jsonError(error);
   }

@@ -1,110 +1,229 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { afterAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { closeTestDb, resetDb, sql } from "./helpers/test-db";
 
-const tempDir = mkdtempSync(join(tmpdir(), "vis-db-migration-"));
-const path = join(tempDir, "legacy.db");
-const legacy = new DatabaseSync(path);
-const at = new Date().toISOString();
+const { closeDatabase, createMovement, createProduct, DEFAULT_ORG_ID } = await import(
+  "../src/index"
+);
 
-// Minimal v0.1.0 shape: products have no barcode column.
-legacy.exec(`
-  CREATE TABLE products (
-    id TEXT PRIMARY KEY, sku TEXT NOT NULL UNIQUE, name TEXT NOT NULL, category TEXT NOT NULL,
-    unit TEXT NOT NULL, reorder_point_milli INTEGER NOT NULL DEFAULT 0,
-    shelf_life_days INTEGER NOT NULL DEFAULT 7, default_cost_centavos INTEGER NOT NULL DEFAULT 0,
-    is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
-  );
-  CREATE TABLE suppliers (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, contact_name TEXT, phone TEXT, notes TEXT,
-    is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
-  );
-  CREATE TABLE lots (
-    id TEXT PRIMARY KEY, product_id TEXT NOT NULL, supplier_id TEXT, lot_code TEXT NOT NULL,
-    received_at TEXT NOT NULL, expires_at TEXT, unit_cost_centavos INTEGER NOT NULL,
-    created_at TEXT NOT NULL, UNIQUE(product_id, lot_code)
-  );
-  CREATE TABLE movements (
-    id TEXT PRIMARY KEY, lot_id TEXT, product_id TEXT NOT NULL, type TEXT NOT NULL,
-    quantity_milli INTEGER NOT NULL, unit_cost_centavos INTEGER, reason TEXT, note TEXT,
-    reference TEXT, occurred_at TEXT NOT NULL, created_by TEXT NOT NULL DEFAULT 'Admin',
-    idempotency_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL
-  );
-  CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE TABLE idempotency_keys (
-    key TEXT PRIMARY KEY, request_hash TEXT NOT NULL, response_json TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  );
-  CREATE TABLE audit_log (
-    id TEXT PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL,
-    entity_id TEXT, detail_json TEXT, created_at TEXT NOT NULL
-  );
-`);
-legacy
-  .prepare(
-    `INSERT INTO products (id, sku, name, category, unit, reorder_point_milli, shelf_life_days,
-       default_cost_centavos, is_active, created_at, updated_at)
-     VALUES ('p-legacy', 'LEG-1', 'Legacy Kangkong', 'Leafy greens', 'bunch', 2000, 3, 1500, 1, ?, ?)`,
-  )
-  .run(at, at);
-legacy
-  .prepare(
-    `INSERT INTO lots (id, product_id, supplier_id, lot_code, received_at, expires_at,
-       unit_cost_centavos, created_at)
-     VALUES ('lot-legacy', 'p-legacy', NULL, 'LEG-LOT', ?, NULL, 1500, ?)`,
-  )
-  .run(at, at);
-legacy
-  .prepare(
-    `INSERT INTO movements (id, lot_id, product_id, type, quantity_milli, unit_cost_centavos,
-       reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
-     VALUES ('mv-legacy', 'lot-legacy', 'p-legacy', 'receive', 5000, 1500,
-       NULL, NULL, NULL, ?, 'Admin', 'legacy-receive', ?)`,
-  )
-  .run(at, at);
-legacy.prepare("UPDATE settings SET value = 'Legacy Stall' WHERE key = 'storeName'").run();
-legacy.prepare("INSERT INTO settings (key, value) VALUES ('storeName', 'Legacy Stall')").run();
-legacy.close();
+const ORG = DEFAULT_ORG_ID;
 
-process.env.DATABASE_PATH = path;
+// Every relation the applied Supabase migration owns in `public`.
+const TABLES = [
+  "ai_providers",
+  "audit_log",
+  "idempotency_keys",
+  "lots",
+  "membership_permissions",
+  "memberships",
+  "movements",
+  "organizations",
+  "platform_admins",
+  "products",
+  "settings",
+  "suppliers",
+  "users",
+];
+const VIEWS = ["v_lot_stock", "v_product_stock"];
 
-const { closeDatabase, getDb, migrate } = await import("../src/index");
+const now = (): string => new Date().toISOString();
 
-afterAll(() => {
-  closeDatabase();
-  rmSync(tempDir, { recursive: true, force: true });
+beforeEach(async () => {
+  await resetDb();
 });
 
-describe("v0.1.0 migration", () => {
-  it("upgrades a database whose products table has no barcode column", () => {
-    migrate();
-    const db = getDb();
-    const product = db.prepare("SELECT id, org_id, sku, barcode FROM products").get() as {
-      id: string;
-      org_id: string;
-      sku: string;
-      barcode: string | null;
-    };
-    expect(product).toEqual({
-      id: "p-legacy",
-      org_id: "org-jaro",
-      sku: "LEG-1",
-      barcode: null,
+afterAll(async () => {
+  await closeDatabase();
+  await closeTestDb();
+});
+
+describe("Supabase initial migration", () => {
+  it("creates the expected tables and projection views with RLS enabled", async () => {
+    const relations = await sql<{ table_name: string; table_type: string }>(
+      `SELECT table_name, table_type FROM information_schema.tables
+       WHERE table_schema = 'public'`,
+    );
+    const tables = new Set(
+      relations.filter((row) => row.table_type === "BASE TABLE").map((row) => row.table_name),
+    );
+    const views = new Set(
+      relations.filter((row) => row.table_type === "VIEW").map((row) => row.table_name),
+    );
+    for (const table of TABLES) {
+      expect(tables.has(table), `missing table public.${table}`).toBe(true);
+    }
+    for (const view of VIEWS) {
+      expect(views.has(view), `missing view public.${view}`).toBe(true);
+    }
+
+    // RLS is defense in depth for direct Supabase clients, so every public
+    // application table must opt in (the server uses the service role).
+    const rlsRows = await sql<{ relname: string; relrowsecurity: boolean }>(
+      `SELECT c.relname, c.relrowsecurity FROM pg_class c
+       WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'`,
+    );
+    const rls = new Map(rlsRows.map((row) => [row.relname, row.relrowsecurity]));
+    for (const table of TABLES) {
+      expect(rls.get(table), `RLS not enabled on public.${table}`).toBe(true);
+    }
+  });
+
+  it("enforces the ledger invariants at the schema level", async () => {
+    const first = await createProduct(ORG, {
+      sku: "SCHEMA-ONE",
+      name: "Schema one",
+      category: "Test",
+      unit: "kg",
     });
-    const movement = db
-      .prepare("SELECT org_id, quantity_milli FROM movements WHERE id = 'mv-legacy'")
-      .get() as { org_id: string; quantity_milli: number };
-    expect(movement).toEqual({ org_id: "org-jaro", quantity_milli: 5000 });
-    const settings = db
-      .prepare("SELECT org_id, value FROM settings WHERE key = 'storeName'")
-      .get() as { org_id: string; value: string };
-    expect(settings).toEqual({ org_id: "org-jaro", value: "Legacy Stall" });
-    expect(db.prepare("SELECT username FROM users WHERE username = 'admin'").get()).toBeTruthy();
-    expect(db.prepare("SELECT session_version FROM users WHERE username = 'admin'").get()).toEqual({
-      session_version: 0,
+    const second = await createProduct(ORG, {
+      sku: "SCHEMA-TWO",
+      name: "Schema two",
+      category: "Test",
+      unit: "kg",
     });
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    const received = await createMovement(ORG, {
+      type: "receive",
+      productId: first.id,
+      quantityMilli: 1000,
+      unitCostCentavos: 5000,
+      lot: { lotCode: "SCHEMA-LOT" },
+      idempotencyKey: "schema-receive",
+    });
+    const lotId = received.movement.lotId;
+
+    // Append-only: the trigger rejects both mutation paths.
+    await expect(
+      sql("UPDATE movements SET quantity_milli = 1 WHERE id = $1 AND org_id = $2", [
+        received.movement.id,
+        ORG,
+      ]),
+    ).rejects.toThrow(/append-only/i);
+    await expect(
+      sql("DELETE FROM movements WHERE id = $1 AND org_id = $2", [received.movement.id, ORG]),
+    ).rejects.toThrow(/append-only/i);
+
+    // Overdraw: the trigger rejects a negative movement beyond lot stock.
+    await expect(
+      sql(
+        `INSERT INTO movements
+         (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, 'issue', -1001, 5000, NULL, NULL, NULL, $5, 'Admin', $6, $5)`,
+        [randomUUID(), ORG, lotId, first.id, now(), `schema-overdraw-${randomUUID()}`],
+      ),
+    ).rejects.toThrow(/insufficient_stock/);
+
+    // Lot/product integrity: a lot cannot back another product's movement.
+    await expect(
+      sql(
+        `INSERT INTO movements
+         (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, 'issue', -100, 5000, NULL, NULL, NULL, $5, 'Admin', $6, $5)`,
+        [randomUUID(), ORG, lotId, second.id, now(), `schema-mismatch-${randomUUID()}`],
+      ),
+    ).rejects.toThrow(/lot_product_mismatch/);
+
+    // Auth linkage: a profile cannot exist without its Supabase auth user.
+    const at = now();
+    await expect(
+      sql(
+        `INSERT INTO users (id, username, name, created_at, updated_at)
+         VALUES ($1, 'ghost-profile', 'Ghost', $2, $2)`,
+        [randomUUID(), at],
+      ),
+    ).rejects.toThrow(/users_id_fkey/);
+  });
+
+  it("reconciles the stock views with the append-only ledger", async () => {
+    const product = await createProduct(ORG, {
+      sku: "SCHEMA-STOCK",
+      name: "Schema stock",
+      category: "Test",
+      unit: "kg",
+      reorderPointMilli: 1000,
+    });
+    const lotA = await createMovement(ORG, {
+      type: "receive",
+      productId: product.id,
+      quantityMilli: 4000,
+      unitCostCentavos: 2000,
+      lot: { lotCode: "LOT-A" },
+      idempotencyKey: "schema-stock-a",
+    });
+    const lotB = await createMovement(ORG, {
+      type: "receive",
+      productId: product.id,
+      quantityMilli: 2000,
+      unitCostCentavos: 5000,
+      lot: { lotCode: "LOT-B" },
+      idempotencyKey: "schema-stock-b",
+    });
+    await createMovement(ORG, {
+      type: "issue",
+      productId: product.id,
+      lotId: lotA.movement.lotId ?? undefined,
+      quantityMilli: 1500,
+      idempotencyKey: "schema-stock-issue",
+    });
+    await createMovement(ORG, {
+      type: "waste",
+      productId: product.id,
+      lotId: lotB.movement.lotId ?? undefined,
+      quantityMilli: 500,
+      reason: "spoilage",
+      idempotencyKey: "schema-stock-waste",
+    });
+
+    const productRows = await sql<{
+      stock_milli: number;
+      value_centavos: number;
+      lot_count: number;
+      status: string;
+    }>(
+      `SELECT stock_milli::int AS stock_milli, value_centavos, lot_count::int AS lot_count, status
+       FROM v_product_stock WHERE id = $1 AND org_id = $2`,
+      [product.id, ORG],
+    );
+    expect(productRows[0]).toEqual({
+      stock_milli: 4000,
+      value_centavos: 12500,
+      lot_count: 2,
+      status: "ok",
+    });
+
+    const lotRows = await sql<{ lot_code: string; stock_milli: number }>(
+      `SELECT lot_code, stock_milli::int AS stock_milli
+       FROM v_lot_stock WHERE product_id = $1 AND org_id = $2 ORDER BY lot_code`,
+      [product.id, ORG],
+    );
+    expect(lotRows).toEqual([
+      { lot_code: "LOT-A", stock_milli: 2500 },
+      { lot_code: "LOT-B", stock_milli: 1500 },
+    ]);
+
+    // The product view is exactly the per-lot view summed.
+    const lotTotalRows = await sql<{ n: number }>(
+      `SELECT COALESCE(SUM(stock_milli), 0)::int AS n
+       FROM v_lot_stock WHERE product_id = $1 AND org_id = $2`,
+      [product.id, ORG],
+    );
+    expect(lotTotalRows[0]?.n).toBe(productRows[0]?.stock_milli);
+
+    // And the ledger is exactly the view: quantity and centavo value.
+    const ledgerRows = await sql<{ stock_milli: number; value_centavos: number }>(
+      `SELECT COALESCE(SUM(quantity_milli), 0)::int AS stock_milli,
+              floor((COALESCE(SUM(quantity_milli * unit_cost_centavos), 0) + 500) / 1000)::int AS value_centavos
+       FROM movements WHERE product_id = $1 AND org_id = $2`,
+      [product.id, ORG],
+    );
+    expect(ledgerRows[0]).toEqual({
+      stock_milli: productRows[0]?.stock_milli,
+      value_centavos: productRows[0]?.value_centavos,
+    });
+
+    const negative = await sql<{ lot_id: string }>(
+      "SELECT lot_id FROM v_lot_stock WHERE org_id = $1 AND stock_milli < 0",
+      [ORG],
+    );
+    expect(negative).toEqual([]);
   });
 });

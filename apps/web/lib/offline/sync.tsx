@@ -2,6 +2,12 @@
 
 // The single source of client truth for connectivity, the offline outbox and
 // the cached catalog. Pages use this instead of reading navigator/Dexie directly.
+//
+// Auth contract: requests are same-origin and cookie-authenticated by the API
+// client. A 401 means the Supabase session is no longer usable, so flushing
+// pauses and the queue is preserved until a fresh session arrives. The pause is
+// cleared when a new session object is adopted (for example after signing in
+// again in the same organization) and the queue resumes immediately.
 
 import {
   createContext,
@@ -17,6 +23,7 @@ import { ApiError, api, describeError } from "@/lib/client/api";
 import type {
   CatalogSnapshot,
   MovementInput,
+  SessionData,
   SubmitMovementResult,
   SyncResponse,
 } from "@/lib/client/types";
@@ -33,6 +40,12 @@ import {
   newIdempotencyKey,
   removeOutbox,
 } from "./outbox";
+import {
+  classifyTransportFailure,
+  OFFLINE_RETRY_MESSAGE,
+  planSyncResults,
+  selectFlushBatch,
+} from "./queue";
 
 const SYNC_INTERVAL_MS = 30_000;
 const CATALOG_INTERVAL_MS = 5 * 60_000;
@@ -40,6 +53,8 @@ const CATALOG_INTERVAL_MS = 5 * 60_000;
 interface SyncContextValue {
   online: boolean;
   syncing: boolean;
+  /** True when a 401 paused flushing. Queued rows are still on this device. */
+  authRequired: boolean;
   pending: number;
   conflicts: number;
   lastSyncedAt: number | null;
@@ -55,15 +70,23 @@ interface SyncContextValue {
   clearLocalCache: () => Promise<void>;
   submitMovement: (input: MovementInput, productName?: string) => Promise<SubmitMovementResult>;
   notifyDataChanged: () => void;
+  /** Called by any read path that receives a 401, so the shell can ask for a re-login. */
+  reportUnauthorized: () => void;
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null);
 
+function failureOf(error: unknown) {
+  return error instanceof ApiError ? classifyTransportFailure(error.status, error.code) : "server";
+}
+
 export function SyncProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, can } = useAuth();
   const orgId = session?.org?.id ?? null;
+  const canRecordMovements = can("record_movements");
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
   const [pending, setPending] = useState(0);
   const [conflicts, setConflicts] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -72,9 +95,21 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [catalog, setCatalog] = useState<CatalogSnapshot | null>(null);
   const [outbox, setOutbox] = useState<OutboxRow[]>([]);
   const flushingRef = useRef(false);
+  const authRequiredRef = useRef(false);
+  const sessionRef = useRef<SessionData | null>(null);
+  const pausedSessionRef = useRef<SessionData | null>(null);
+  sessionRef.current = session;
 
   const notifyDataChanged = useCallback(() => {
     setDataVersion((version) => version + 1);
+  }, []);
+
+  const reportUnauthorized = useCallback(() => {
+    // Remember which session failed. A different session object (a successful
+    // re-login or token refresh) is the only thing that lifts the pause.
+    pausedSessionRef.current = sessionRef.current;
+    authRequiredRef.current = true;
+    setAuthRequired(true);
   }, []);
 
   const refreshOutbox = useCallback(async () => {
@@ -104,29 +139,23 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       setLastCatalogSync(now);
       await setMeta(`lastCatalogSync:${orgId}`, now);
-    } catch {
+    } catch (error) {
       // Offline or the API is not up yet: the cached catalog stays authoritative.
+      if (failureOf(error) === "unauthorized") reportUnauthorized();
     }
-  }, [orgId]);
+  }, [orgId, reportUnauthorized]);
 
   const applyResults = useCallback(
     async (items: OutboxRow[], results: SyncResponse["results"]) => {
       let anySynced = false;
-      for (const item of items) {
-        const result = results.find((entry) => entry.idempotencyKey === item.idempotencyKey);
-        if (!result) continue;
-        if (result.status === "synced" || result.status === "duplicate") {
-          if (item.id !== undefined) await removeOutbox(item.id);
+      for (const action of planSyncResults(items, results)) {
+        if (action.kind === "remove") {
+          await removeOutbox(action.id);
           anySynced = true;
-        } else if (result.status === "conflict") {
-          if (item.id !== undefined) {
-            await markConflict(item.id, result.message ?? "The server rejected this movement.");
-          }
-        } else if (item.id !== undefined) {
-          await markAttempt(
-            item.id,
-            result.message ?? "The server could not record this movement.",
-          );
+        } else if (action.kind === "conflict") {
+          await markConflict(action.id, action.message);
+        } else {
+          await markAttempt(action.id, action.message);
         }
       }
       if (anySynced) {
@@ -141,15 +170,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const flush = useCallback(async () => {
     if (!orgId) return;
+    // An expired session pauses the queue. Do not mark attempts, do not drop
+    // rows: the idempotency keys are still valid after the user signs in again.
+    if (authRequiredRef.current) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     if (flushingRef.current) return;
     flushingRef.current = true;
     let started = false;
     try {
-      const all = await listOutbox(orgId);
-      const batch = all
-        .filter((item) => item.status === "queued" || item.status === "error")
-        .slice(0, 50);
+      const batch = selectFlushBatch(await listOutbox(orgId));
       if (batch.length === 0) return;
       started = true;
       setSyncing(true);
@@ -159,43 +188,52 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         const response = await api.sync(batch.map((item) => item.payload));
         results = response.results;
       } catch (error) {
-        if (error instanceof ApiError && error.isNetworkError) {
+        const failure = failureOf(error);
+        if (failure === "offline") {
           for (const item of batch) {
-            if (item.id !== undefined) await markAttempt(item.id, "No connection. Will retry.");
+            if (item.id !== undefined) await markAttempt(item.id, OFFLINE_RETRY_MESSAGE);
           }
           return;
         }
-        if (error instanceof ApiError && error.isUnauthorized) {
-          return; // keep the queue; the user must log in again
+        if (failure === "unauthorized") {
+          reportUnauthorized();
+          return;
         }
         if (error instanceof ApiError && error.status === 404) {
           // The batch endpoint is missing (older backend): fall back to one by one.
-          results = [];
-          for (const item of batch) {
+          const fallbackResults: SyncResponse["results"] = [];
+          results = fallbackResults;
+          for (let index = 0; index < batch.length; index += 1) {
+            const item = batch[index];
             try {
               const response = await api.createMovement(item.payload);
-              results.push({
+              fallbackResults.push({
                 idempotencyKey: item.idempotencyKey,
                 status: response.duplicate ? "duplicate" : "synced",
                 movement: response.movement,
               });
             } catch (singleError) {
-              if (singleError instanceof ApiError && singleError.isNetworkError) {
-                for (const rest of batch.slice(batch.indexOf(item))) {
-                  if (rest.id !== undefined) {
-                    await markAttempt(rest.id, "No connection. Will retry.");
-                  }
+              const singleFailure = failureOf(singleError);
+              if (singleFailure === "unauthorized") {
+                // Items already accepted above stay accepted; everything else
+                // keeps its queue row and syncs after the next sign-in.
+                reportUnauthorized();
+                break;
+              }
+              if (singleFailure === "offline") {
+                for (const rest of batch.slice(index)) {
+                  if (rest.id !== undefined) await markAttempt(rest.id, OFFLINE_RETRY_MESSAGE);
                 }
                 break;
               }
               if (singleError instanceof ApiError && singleError.status === 409) {
-                results.push({
+                fallbackResults.push({
                   idempotencyKey: item.idempotencyKey,
                   status: "conflict",
                   message: singleError.message,
                 });
               } else {
-                results.push({
+                fallbackResults.push({
                   idempotencyKey: item.idempotencyKey,
                   status: "error",
                   message: describeError(singleError),
@@ -217,14 +255,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (started) setSyncing(false);
       await refreshOutbox();
     }
-  }, [applyResults, orgId, refreshOutbox]);
+  }, [applyResults, orgId, refreshOutbox, reportUnauthorized]);
 
   const submitMovement = useCallback(
     async (input: MovementInput, productName?: string): Promise<SubmitMovementResult> => {
+      // The API re-checks this, but the cache/outbox must not let a viewer or
+      // signed-out account queue a write that the server would refuse.
+      if (session && !canRecordMovements) {
+        throw new ApiError(403, "forbidden", "Your role does not allow recording movements.");
+      }
       const idempotencyKey = input.idempotencyKey || newIdempotencyKey();
       if (!orgId) throw new Error("Choose an organization first");
       const payload: MovementInput = { ...input, idempotencyKey };
       const offlineNow = typeof navigator !== "undefined" && !navigator.onLine;
+      if (!offlineNow && authRequiredRef.current) {
+        throw new ApiError(
+          401,
+          "unauthorized",
+          "Your session expired. Sign in again to record movements.",
+        );
+      }
       if (offlineNow) {
         await enqueueMovement(orgId, payload, productName);
         await refreshOutbox();
@@ -240,15 +290,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           idempotencyKey,
         };
       } catch (error) {
-        if (error instanceof ApiError && error.isNetworkError) {
+        if (failureOf(error) === "offline") {
           await enqueueMovement(orgId, payload, productName);
           await refreshOutbox();
           return { status: "queued", idempotencyKey };
         }
+        if (failureOf(error) === "unauthorized") reportUnauthorized();
         throw error;
       }
     },
-    [orgId, refreshCatalog, refreshOutbox],
+    [canRecordMovements, orgId, refreshCatalog, refreshOutbox, reportUnauthorized, session],
   );
 
   const dismissConflict = useCallback(
@@ -270,6 +321,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const clearLocalCache = useCallback(async () => {
     if (!orgId) return;
+    // Cached reads only. Queued movements survive "Clear offline cache" and logout.
     await clearCaches(orgId);
     setCatalog(null);
     setLastCatalogSync(null);
@@ -280,6 +332,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     setOnline(typeof navigator === "undefined" ? true : navigator.onLine);
+    authRequiredRef.current = false;
+    setAuthRequired(false);
     setCatalog(null);
     setOutbox([]);
     setPending(0);
@@ -328,6 +382,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, [flush, orgId, refreshCatalog, refreshOutbox]);
 
+  // A different authenticated session (re-login, token refresh, or an org
+  // switch that did not remount the provider) proves the 401 is resolved.
+  useEffect(() => {
+    if (!authRequired) return;
+    if (!session || session === pausedSessionRef.current) return;
+    authRequiredRef.current = false;
+    setAuthRequired(false);
+    void flush();
+  }, [authRequired, flush, session]);
+
   // Service worker is registered in production only: in dev it would serve
   // stale hashed chunks and break hot reloading.
   useEffect(() => {
@@ -344,6 +408,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const value: SyncContextValue = {
     online,
     syncing,
+    authRequired,
     pending,
     conflicts,
     lastSyncedAt,
@@ -359,6 +424,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     clearLocalCache,
     submitMovement,
     notifyDataChanged,
+    reportUnauthorized,
   };
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

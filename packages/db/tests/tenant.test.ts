@@ -1,11 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-
-const tempDir = mkdtempSync(join(tmpdir(), "vis-db-tenant-"));
-process.env.DATABASE_PATH = join(tempDir, "tenant.db");
-process.env.APP_SECRET = "tenant-test-secret";
+import { closeTestDb, insertAuthUser, resetDb } from "./helpers/test-db";
 
 const {
   addMember,
@@ -14,8 +8,7 @@ const {
   createMovement,
   createOrganization,
   createProduct,
-  createUser,
-  DEFAULT_ADMIN_USER_ID,
+  createProfile,
   DEFAULT_ORG_ID,
   effectivePermissions,
   getSessionContext,
@@ -29,7 +22,6 @@ const {
   listOrganizations,
   listProducts,
   listUsersPage,
-  resetDatabase,
   revokeMember,
   saveAiProviderConfig,
   setPlatformAdmin,
@@ -39,39 +31,44 @@ const {
 
 const ORG = DEFAULT_ORG_ID;
 
-beforeEach(() => {
-  resetDatabase();
+async function makeProfile(username: string, name: string) {
+  const auth = await insertAuthUser();
+  return createProfile({ id: auth.id, username, name, email: auth.email });
+}
+
+beforeEach(async () => {
+  await resetDb();
 });
 
-afterAll(() => {
-  closeDatabase();
-  rmSync(tempDir, { recursive: true, force: true });
+afterAll(async () => {
+  await closeDatabase();
+  await closeTestDb();
 });
 
 describe("tenancy", () => {
-  it("keeps products and movements inside their organization", () => {
-    const second = createOrganization({ name: "Second Stall", slug: "second-stall" });
-    const productA = createProduct(ORG, {
+  it("keeps products and movements inside their organization", async () => {
+    const second = await createOrganization({ name: "Second Stall", slug: "second-stall" });
+    const productA = await createProduct(ORG, {
       sku: "SHARED-SKU",
       name: "A",
       category: "Test",
       unit: "kg",
     });
-    const productB = createProduct(second.id, {
+    const productB = await createProduct(second.id, {
       sku: "SHARED-SKU",
       name: "B",
       category: "Test",
       unit: "kg",
     });
     expect(productA.id).not.toBe(productB.id);
-    expect(listProducts(ORG, { status: "all" }).map((product) => product.id)).toEqual([
+    expect((await listProducts(ORG, { status: "all" })).map((product) => product.id)).toEqual([
       productA.id,
     ]);
-    expect(listProducts(second.id, { status: "all" }).map((product) => product.id)).toEqual([
-      productB.id,
-    ]);
+    expect((await listProducts(second.id, { status: "all" })).map((product) => product.id)).toEqual(
+      [productB.id],
+    );
 
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "receive",
       productId: productA.id,
       lot: { lotCode: "LOT-A" },
@@ -79,7 +76,7 @@ describe("tenancy", () => {
       unitCostCentavos: 1000,
       idempotencyKey: "shared-key",
     });
-    createMovement(second.id, {
+    await createMovement(second.id, {
       type: "receive",
       productId: productB.id,
       lot: { lotCode: "LOT-B" },
@@ -88,8 +85,10 @@ describe("tenancy", () => {
       idempotencyKey: "shared-key",
     });
 
-    expect(listMovements(ORG).map((movement) => movement.productId)).toEqual([productA.id]);
-    expect(listMovements(second.id).map((movement) => movement.productId)).toEqual([productB.id]);
+    expect((await listMovements(ORG)).map((movement) => movement.productId)).toEqual([productA.id]);
+    expect((await listMovements(second.id)).map((movement) => movement.productId)).toEqual([
+      productB.id,
+    ]);
   });
 
   it("resolves role defaults and overrides fail-closed", () => {
@@ -110,122 +109,127 @@ describe("tenancy", () => {
     ).toBe(effectivePermissions("viewer").size);
   });
 
-  it("returns a tenant context only for an active membership and organization", () => {
-    const viewer = createUser({ username: "tenant-viewer", name: "Viewer", pin: "8642" });
-    addMember(ORG, viewer.id, "viewer");
-    const context = getSessionContext(viewer.id, ORG);
+  it("returns a tenant context only for an active membership and organization", async () => {
+    const viewer = await makeProfile("tenant-viewer", "Viewer");
+    await addMember(ORG, viewer.id, "viewer");
+    const context = await getSessionContext(viewer.id, ORG);
     expect(context?.org?.id).toBe(ORG);
     expect(context?.permissions).toContain("view_inventory");
     expect(context?.permissions).not.toContain("manage_catalog");
 
-    const second = createOrganization({ name: "Suspended Stall", slug: "suspended-stall" });
-    addMember(second.id, viewer.id, "viewer");
-    expect(getSessionContext(viewer.id, second.id)?.org?.id).toBe(second.id);
+    const second = await createOrganization({ name: "Suspended Stall", slug: "suspended-stall" });
+    await addMember(second.id, viewer.id, "viewer");
+    expect((await getSessionContext(viewer.id, second.id))?.org?.id).toBe(second.id);
 
-    revokeMember(second.id, viewer.id);
-    const revoked = getSessionContext(viewer.id, second.id);
+    await revokeMember(second.id, viewer.id);
+    const revoked = await getSessionContext(viewer.id, second.id);
     expect(revoked?.org).toBeNull();
     expect(revoked?.permissions).toEqual([]);
   });
 
-  it("does not attach a global account to a different organization by username", () => {
-    const second = createOrganization({ name: "Invite Target", slug: "invite-target" });
-    const existing = createUser({ username: "cross-tenant", name: "Existing", pin: "4321" });
-    addMember(ORG, existing.id, "staff");
-    expect(() =>
-      createMember(second.id, {
-        username: "cross-tenant",
-        name: "Hijack",
-        pin: "9999",
-        role: "owner",
-      }),
-    ).toThrow(/already belongs to another account/i);
+  it("attaches an existing auth profile to another organization", async () => {
+    const second = await createOrganization({ name: "Invite Target", slug: "invite-target" });
+    const existing = await makeProfile("cross-tenant", "Existing");
+    await addMember(ORG, existing.id, "staff");
 
-    // Restoring a revoked member of the same organization is allowed and rotates the PIN.
-    revokeMember(ORG, existing.id);
-    const restored = createMember(ORG, {
-      username: "cross-tenant",
-      name: "Restored",
-      pin: "6789",
-      role: "staff",
+    const attached = await createMember(second.id, {
+      userId: existing.id,
+      role: "owner",
     });
+    expect(attached.userId).toBe(existing.id);
+    expect((await listMembers(second.id)).map((member) => member.userId)).toEqual([existing.id]);
+
+    await revokeMember(ORG, existing.id);
+    const restored = await createMember(ORG, { userId: existing.id, role: "staff" });
     expect(restored.userId).toBe(existing.id);
   });
 
-  it("protects the last owner and lists members", () => {
-    const second = createOrganization({ name: "Owner Test", slug: "owner-test" });
-    addMember(second.id, DEFAULT_ADMIN_USER_ID, "owner");
-    const manager = createMember(second.id, {
-      username: "owner-test-manager",
-      name: "Manager",
-      pin: "7531",
+  it("creates a profile for a new auth user when username and name are supplied", async () => {
+    const auth = await insertAuthUser("new-member@example.test");
+    const member = await createMember(ORG, {
+      userId: auth.id,
+      username: "new-member",
+      name: "New Member",
+      email: auth.email,
       role: "manager",
     });
-    expect(() => updateMemberRole(second.id, DEFAULT_ADMIN_USER_ID, "admin")).toThrow(
+    expect(member.userId).toBe(auth.id);
+    expect((await listMembers(ORG)).map((row) => row.role)).toEqual(["manager"]);
+  });
+
+  it("protects the last owner and lists members", async () => {
+    const owner = await makeProfile("owner-test-owner", "Owner");
+    const second = await createOrganization({ name: "Owner Test", slug: "owner-test" });
+    await addMember(second.id, owner.id, "owner");
+    const manager = await createMember(second.id, {
+      userId: (await makeProfile("owner-test-manager", "Manager")).id,
+      role: "manager",
+    });
+    await expect(updateMemberRole(second.id, owner.id, "admin")).rejects.toThrow(
       /at least one owner/i,
     );
-    updateMemberRole(second.id, manager.userId, "owner");
-    expect(() => revokeMember(second.id, manager.userId)).not.toThrow();
-    expect(listMembers(second.id)).toHaveLength(1);
-    expect(listOrganizations().map((org) => org.id)).toContain(second.id);
+    await updateMemberRole(second.id, manager.userId, "owner");
+    await expect(revokeMember(second.id, manager.userId)).resolves.toBeUndefined();
+    expect(await listMembers(second.id)).toHaveLength(1);
+    expect((await listOrganizations()).map((org) => org.id)).toContain(second.id);
   });
 });
 
 describe("platform authority", () => {
-  it("grants and revokes platform admin separately from tenant roles", () => {
-    expect(isPlatformAdmin(DEFAULT_ADMIN_USER_ID)).toBe(false);
-    setPlatformAdmin(DEFAULT_ADMIN_USER_ID, true);
-    expect(isPlatformAdmin(DEFAULT_ADMIN_USER_ID)).toBe(true);
-    setPlatformAdmin(DEFAULT_ADMIN_USER_ID, false);
-    expect(isPlatformAdmin(DEFAULT_ADMIN_USER_ID)).toBe(false);
+  it("grants and revokes platform admin separately from tenant roles", async () => {
+    const user = await makeProfile("platform-steward", "Steward");
+    expect(await isPlatformAdmin(user.id)).toBe(false);
+    await setPlatformAdmin(user.id, true);
+    expect(await isPlatformAdmin(user.id)).toBe(true);
+    await setPlatformAdmin(user.id, false);
+    expect(await isPlatformAdmin(user.id)).toBe(false);
   });
 
-  it("scopes audit entries to an organization", () => {
-    const second = createOrganization({ name: "Audit Stall", slug: "audit-stall" });
-    writeAudit({
+  it("scopes audit entries to an organization", async () => {
+    const second = await createOrganization({ name: "Audit Stall", slug: "audit-stall" });
+    await writeAudit({
       orgId: ORG,
       actor: "Owner",
       action: "test.one",
       entity: "test",
     });
-    writeAudit({
+    await writeAudit({
       orgId: second.id,
       actor: "Owner",
       action: "test.two",
       entity: "test",
     });
-    expect(listAudit(ORG).map((entry) => entry.action)).toEqual(["test.one"]);
-    expect(listAudit(second.id).map((entry) => entry.action)).toEqual(["test.two"]);
-    expect(
-      listAudit(null)
-        .map((entry) => entry.action)
-        .sort(),
-    ).toEqual(["test.one", "test.two"]);
+    expect((await listAudit(ORG)).map((entry) => entry.action)).toEqual(["test.one"]);
+    expect((await listAudit(second.id)).map((entry) => entry.action)).toEqual(["test.two"]);
+    expect((await listAudit(null)).map((entry) => entry.action).sort()).toEqual([
+      "test.one",
+      "test.two",
+    ]);
   });
 });
 
 describe("audit and user pagination", () => {
-  it("pages audit entries with a stable order and an empty page beyond the end", () => {
-    const second = createOrganization({ name: "Audit Page Stall", slug: "audit-page-stall" });
+  it("pages audit entries with a stable order and an empty page beyond the end", async () => {
+    const second = await createOrganization({ name: "Audit Page Stall", slug: "audit-page-stall" });
     for (let index = 0; index < 5; index += 1) {
-      writeAudit({
+      await writeAudit({
         orgId: ORG,
         actor: "Owner",
         action: `page.${index}`,
         entity: "test",
       });
     }
-    writeAudit({
+    await writeAudit({
       orgId: second.id,
       actor: "Owner",
       action: "page.other",
       entity: "test",
     });
 
-    const expected = listAudit(ORG, 10).map((entry) => entry.id);
-    const first = listAuditPage(ORG, { page: 1, pageSize: 2 });
-    const secondPage = listAuditPage(ORG, { page: 2, pageSize: 2 });
-    const third = listAuditPage(ORG, { page: 3, pageSize: 2 });
+    const expected = (await listAudit(ORG, 10)).map((entry) => entry.id);
+    const first = await listAuditPage(ORG, { page: 1, pageSize: 2 });
+    const secondPage = await listAuditPage(ORG, { page: 2, pageSize: 2 });
+    const third = await listAuditPage(ORG, { page: 3, pageSize: 2 });
     expect(first.total).toBe(5);
     expect([...first.items, ...secondPage.items, ...third.items].map((entry) => entry.id)).toEqual(
       expected,
@@ -233,29 +237,33 @@ describe("audit and user pagination", () => {
     expect(third.items).toHaveLength(1);
     expect(secondPage.total).toBe(5);
 
-    const beyond = listAuditPage(ORG, { page: 9, pageSize: 2 });
+    const beyond = await listAuditPage(ORG, { page: 9, pageSize: 2 });
     expect(beyond.items).toEqual([]);
     expect(beyond.total).toBe(5);
-    expect(listAuditPage(second.id, { page: 1, pageSize: 2 }).total).toBe(1);
+    expect((await listAuditPage(second.id, { page: 1, pageSize: 2 })).total).toBe(1);
   });
 
-  it("pages platform users by name with a stable tiebreaker", () => {
-    const first = listUsersPage({ page: 1, pageSize: 1 });
-    const second = listUsersPage({ page: 2, pageSize: 1 });
-    expect(first.total).toBeGreaterThanOrEqual(2);
-    expect(first.items).toHaveLength(1);
+  it("pages platform users by name with a stable tiebreaker", async () => {
+    await makeProfile("page-user-a", "Alpha");
+    await makeProfile("page-user-b", "Bravo");
+    await makeProfile("page-user-c", "Charlie");
+
+    const first = await listUsersPage({ page: 1, pageSize: 2 });
+    const second = await listUsersPage({ page: 2, pageSize: 2 });
+    expect(first.total).toBe(3);
+    expect(first.items).toHaveLength(2);
     expect(second.items).toHaveLength(1);
     expect(first.items[0]?.id).not.toBe(second.items[0]?.id);
 
-    const beyond = listUsersPage({ page: 99, pageSize: 1 });
+    const beyond = await listUsersPage({ page: 99, pageSize: 2 });
     expect(beyond.items).toEqual([]);
-    expect(beyond.total).toBe(first.total);
+    expect(beyond.total).toBe(3);
   });
 });
 
 describe("AI provider storage", () => {
-  it("stores key material for the runtime but never exposes it in the public config", () => {
-    const created = saveAiProviderConfig(ORG, {
+  it("stores key material for the runtime but never exposes it in the public config", async () => {
+    const created = await saveAiProviderConfig(ORG, {
       provider: "openai",
       label: "Tenant OpenAI",
       model: "gpt-4o-mini",
@@ -267,21 +275,21 @@ describe("AI provider storage", () => {
         last4: "1234",
       },
     });
+
     expect(created.hasKey).toBe(true);
     expect(created.keyLast4).toBe("1234");
-    expect((created as unknown as { apiKeyCiphertext?: string }).apiKeyCiphertext).toBeUndefined();
+    expect("apiKeyCiphertext" in created).toBe(false);
 
-    const publicRows = listAiProviderConfigs(ORG);
+    const publicRows = await listAiProviderConfigs(ORG);
     expect(publicRows).toHaveLength(1);
-    expect(publicRows[0].hasKey).toBe(true);
-    expect((publicRows[0] as unknown as { apiKeyCiphertext?: string }).apiKeyCiphertext).toBe(
-      undefined,
-    );
+    expect("apiKeyCiphertext" in publicRows[0]).toBe(false);
 
-    const runtimeRows = listAiRuntimeConfigs(ORG);
+    const runtimeRows = await listAiRuntimeConfigs(ORG);
     expect(runtimeRows).toHaveLength(1);
-    expect(runtimeRows[0].apiKeyCiphertext).toBe("aa");
-    expect(runtimeRows[0].apiKeyIv).toBe("bb");
-    expect(runtimeRows[0].apiKeyTag).toBe("cc");
+    expect(runtimeRows[0]?.apiKeyCiphertext).toBe("aa");
+    expect(runtimeRows[0]?.apiKeyVersion).toBe(1);
+
+    const platformRows = await listAiProviderConfigs(null);
+    expect(platformRows).toEqual([]);
   });
 });

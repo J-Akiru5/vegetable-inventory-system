@@ -54,7 +54,7 @@ export async function GET(request: Request) {
       ? parsePageQuery(url.searchParams)
       : { page: 1, pageSize: parseLegacyLimit(legacyLimit ?? null, 25, 500) };
 
-    const result = listMovementsPage(
+    const result = await listMovementsPage(
       auth.context.orgId as string,
       filter,
       pageQuery,
@@ -77,11 +77,11 @@ export async function POST(request: Request) {
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const result = createMovement(auth.context.orgId as string, {
+    const result = await createMovement(auth.context.orgId as string, {
       ...parsed.data,
       createdBy: auth.context.userName,
     });
-    writeAudit({
+    await writeAudit({
       orgId: auth.context.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

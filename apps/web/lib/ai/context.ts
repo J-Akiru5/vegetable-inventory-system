@@ -41,10 +41,13 @@ export interface StallContext {
   products: Array<{ name: string; sku: string; stockMilli: number; unit: string; status: string }>;
 }
 
-export function loadStallContext(orgId: string): StallContext {
-  const settings = getSettings(orgId);
-  const dashboard = getDashboard(orgId);
-  const report = getReports(orgId, 7);
+export async function loadStallContext(orgId: string): Promise<StallContext> {
+  const [settings, dashboard, report, products] = await Promise.all([
+    getSettings(orgId),
+    getDashboard(orgId),
+    getReports(orgId, 7),
+    listProducts(orgId, { status: "all" }),
+  ]);
   return {
     storeName: settings.storeName ?? "Vegetable stall",
     currency: settings.currency ?? "PHP",
@@ -75,7 +78,7 @@ export function loadStallContext(orgId: string): StallContext {
     wasteByReason: report.wasteByReason,
     topWasteProducts: report.topWasteProducts,
     categories: dashboard.categoryBreakdown,
-    products: listProducts(orgId, { status: "all" }).map((product) => ({
+    products: products.map((product) => ({
       name: product.name,
       sku: product.sku,
       stockMilli: product.stockMilli,

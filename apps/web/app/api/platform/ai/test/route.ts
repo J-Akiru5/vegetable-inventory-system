@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const orgId = url.searchParams.get("orgId")?.trim() || null;
   if (!id) return errorResponse("invalid_input", "id is required", 400);
   try {
-    if (orgId) getOrganization(orgId);
+    if (orgId) await getOrganization(orgId);
     const result = await testProvider(id, orgId);
     return Response.json(result);
   } catch (error) {

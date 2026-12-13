@@ -3,34 +3,22 @@
 import { ArrowLeft, ChevronsUpDown, Globe2, Leaf, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { ApiError, api } from "@/lib/client/api";
 import { isSafeNextPath } from "@/lib/public-paths";
 
-const DEMO_ACCOUNTS = [
-  { labelKey: "login.demoOwner", username: "admin", pin: "2468" },
-  { labelKey: "login.demoSuper", username: "superadmin", pin: "9999" },
-  { labelKey: "login.demoOther", username: "manager", pin: "7531" },
-] as const;
-
 export default function LoginPage() {
-  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
   const router = useRouter();
   const { adoptSession } = useAuth();
   const { t, locale, setLocale, labels, locales } = useI18n();
   const { resolved, setTheme } = useTheme();
-  const pinRef = useRef<HTMLInputElement>(null);
-  const [username, setUsername] = useState("");
-  const [pin, setPin] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    pinRef.current?.focus();
-  }, []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -38,8 +26,8 @@ export default function LoginPage() {
     setError("");
     try {
       const response = await api.login({
-        username: username.trim() || undefined,
-        pin,
+        email: email.trim(),
+        password,
       });
       adoptSession(response.session);
       const next = new URLSearchParams(window.location.search).get("next");
@@ -49,20 +37,14 @@ export default function LoginPage() {
     } catch (caught) {
       if (caught instanceof ApiError) {
         if (caught.status === 0) setError(t("login.serverError"));
-        else if (caught.code === "ambiguous_login") setError(t("login.ambiguous"));
+        else if (caught.code === "too_many_attempts") setError(t("login.tooMany"));
+        else if (caught.status === 403) setError(caught.message);
         else setError(t("login.error"));
       } else {
         setError(t("login.serverError"));
       }
       setBusy(false);
     }
-  }
-
-  function fillDemo(account: (typeof DEMO_ACCOUNTS)[number]) {
-    setUsername(account.username);
-    setPin(account.pin);
-    setError("");
-    pinRef.current?.focus();
   }
 
   return (
@@ -110,18 +92,18 @@ export default function LoginPage() {
             </span>
             <div className="font-display text-base">Vegetable Inventory</div>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 lg:gap-2">
             <label className="relative flex items-center">
               <Globe2
-                size={13}
-                className="pointer-events-none absolute left-2 text-ink-soft"
+                size={15}
+                className="pointer-events-none absolute left-3 text-ink-soft lg:left-2 lg:h-[13px] lg:w-[13px]"
                 aria-hidden="true"
               />
               <select
                 value={locale}
                 onChange={(event) => setLocale(event.target.value as typeof locale)}
                 aria-label={t("settings.language")}
-                className="h-8 appearance-none rounded border border-line bg-raised pl-6 pr-6 text-[13px] font-medium text-ink-soft focus:outline-none"
+                className="h-12 appearance-none rounded-full border border-line bg-raised pl-9 pr-8 text-[15px] font-medium text-ink focus:outline-none lg:h-8 lg:rounded lg:pl-6 lg:pr-6 lg:text-[13px] lg:text-ink-soft"
               >
                 {locales.map((entry) => (
                   <option key={entry} value={entry}>
@@ -130,8 +112,8 @@ export default function LoginPage() {
                 ))}
               </select>
               <ChevronsUpDown
-                size={10}
-                className="pointer-events-none absolute right-2 text-muted"
+                size={12}
+                className="pointer-events-none absolute right-3 text-muted lg:right-2 lg:h-[10px] lg:w-[10px]"
                 aria-hidden="true"
               />
             </label>
@@ -139,9 +121,9 @@ export default function LoginPage() {
               type="button"
               onClick={() => setTheme(resolved === "dark" ? "light" : "dark")}
               aria-label={t(resolved === "dark" ? "theme.light" : "theme.dark")}
-              className="flex h-8 w-8 items-center justify-center rounded border border-line bg-raised text-ink-soft hover:text-ink"
+              className="m3-state flex h-12 w-12 items-center justify-center rounded-full border border-line bg-raised text-ink-soft hover:text-ink lg:h-8 lg:w-8 lg:rounded"
             >
-              {resolved === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+              {resolved === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
           </div>
         </div>
@@ -165,39 +147,39 @@ export default function LoginPage() {
           <form onSubmit={submit} className="mt-7 space-y-4">
             <div>
               <label
-                htmlFor="username"
+                htmlFor="email"
                 className="mb-1.5 block font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft"
               >
-                {t("login.username")}
+                {t("login.email")}
               </label>
               <input
-                id="username"
-                name="username"
-                autoComplete="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
-                placeholder={t("login.usernamePlaceholder")}
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="h-12 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                placeholder={t("login.emailPlaceholder")}
               />
             </div>
             <div>
               <label
-                htmlFor="pin"
+                htmlFor="password"
                 className="mb-1.5 block font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft"
               >
-                {t("login.pin")}
+                {t("login.password")}
               </label>
               <input
-                ref={pinRef}
-                id="pin"
-                name="pin"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={8}
-                value={pin}
-                onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
-                className="h-14 w-full rounded border border-line-strong bg-raised px-4 font-mono text-2xl tracking-[0.35em] text-ink shadow-sm outline-none transition focus:border-leaf"
-                placeholder="••••"
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                maxLength={72}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="h-12 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                placeholder="••••••••"
               />
             </div>
             {error ? (
@@ -207,7 +189,7 @@ export default function LoginPage() {
             ) : null}
             <button
               type="submit"
-              disabled={busy || pin.length < 4}
+              disabled={busy || !email.trim() || !password}
               className="flex h-12 w-full items-center justify-center rounded bg-leaf px-4 text-sm font-semibold text-[color:var(--btn-primary-text)] transition hover:bg-[color:var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? t("login.busy") : t("login.submit")}
@@ -215,33 +197,9 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-7 border-t border-line pt-4">
-            {demoMode ? (
-              <>
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                  {t("login.demo")}
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-1.5">
-                  {DEMO_ACCOUNTS.map((account) => (
-                    <button
-                      key={account.username}
-                      type="button"
-                      onClick={() => fillDemo(account)}
-                      className="rounded border border-line bg-raised px-2 py-2 text-left text-[12.5px] leading-tight text-ink-soft transition hover:border-leaf/40 hover:text-ink"
-                    >
-                      <span className="block font-semibold text-ink">{t(account.labelKey)}</span>
-                      <span className="mt-0.5 block font-mono text-[11.5px] text-muted">
-                        {account.username} · {account.pin}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <p className="border border-line bg-raised px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
-                Demo credentials are disabled. Use the account and PIN configured for this
-                installation.
-              </p>
-            )}
+            <p className="border border-line bg-raised px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
+              {t("login.passwordNote")}
+            </p>
             <p className="mt-3 font-mono text-[11.5px] leading-relaxed text-muted">
               {t("login.offlineNote")}
             </p>

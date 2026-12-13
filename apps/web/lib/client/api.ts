@@ -1,6 +1,7 @@
 // Typed fetch layer over the frozen API contract. Same-origin only.
 
 import { type Locale, translate } from "../i18n";
+import { clearStoredSessionSnapshot, saveSessionSnapshot } from "./session-cache";
 import type {
   AiProviderConfig,
   AiProvidersResponse,
@@ -134,22 +135,37 @@ export interface AiProviderDraft {
 
 export const api = {
   session: () => request<SessionResponse>("/api/auth/session"),
-  login: (input: { username?: string; pin: string; orgSlug?: string }) =>
+  login: (input: { email: string; password: string; orgSlug?: string }) =>
     request<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(input),
     }),
-  logout: () => request<{ ok: true }>("/api/auth/logout", { method: "POST" }),
+  logout: async () => {
+    try {
+      return await request<{ ok: true }>("/api/auth/logout", { method: "POST" });
+    } finally {
+      // The user asked this device to sign out, so a later offline reload must
+      // not resurrect the snapshot even when the network call itself failed.
+      clearStoredSessionSnapshot();
+    }
+  },
   switchOrg: (orgId: string) =>
     request<{ ok: true; session: SessionData }>("/api/auth/org", {
       method: "POST",
       body: JSON.stringify({ orgId }),
     }),
-  changePin: (currentPin: string, newPin: string) =>
-    request<{ ok: true; session: SessionData }>("/api/auth/profile", {
+  changePassword: async (input: { currentPassword: string; newPassword: string }) => {
+    const response = await request<{ ok: true; session: SessionData }>("/api/auth/profile", {
       method: "PATCH",
-      body: JSON.stringify({ currentPin, newPin }),
-    }),
+      body: JSON.stringify(input),
+    });
+    // A profile update can change the display identity and permissions. The
+    // settings page does not adopt the returned session, so refresh the
+    // offline snapshot here; a wrong current password throws and leaves the
+    // valid snapshot untouched.
+    saveSessionSnapshot(response.session);
+    return response;
+  },
 
   assistant: (messages: Array<{ role: "user" | "assistant"; content: string }>, locale: string) =>
     request<AssistantReply>("/api/ai/chat", {
@@ -161,8 +177,8 @@ export const api = {
   createMember: (input: {
     username: string;
     name: string;
-    email?: string;
-    pin: string;
+    email: string;
+    password: string;
     role: MemberRole;
   }) =>
     request<{ member: Member }>("/api/org/members", {
@@ -191,10 +207,10 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ userId, permission, state }),
     }),
-  resetMemberPin: (userId: string, pin: string) =>
-    request<{ ok: true }>("/api/org/members/pin", {
+  resetMemberPassword: (userId: string, password: string) =>
+    request<{ ok: true }>("/api/org/members/password", {
       method: "POST",
-      body: JSON.stringify({ userId, pin }),
+      body: JSON.stringify({ userId, password }),
     }),
 
   aiProviders: () => request<AiProvidersResponse>("/api/org/ai"),
@@ -237,8 +253,8 @@ export const api = {
   createPlatformUser: (input: {
     username: string;
     name: string;
-    email?: string;
-    pin: string;
+    email: string;
+    password: string;
     orgId?: string;
     role?: MemberRole;
     platformAdmin?: boolean;
@@ -251,7 +267,7 @@ export const api = {
     id: string;
     name?: string;
     email?: string | null;
-    pin?: string;
+    password?: string;
     isActive?: boolean;
     platformAdmin?: boolean;
   }) =>

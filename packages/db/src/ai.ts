@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { bool, getDb, int, nowIso, text, trimmed } from "./core";
+import { bool, int, nowIso, text, trimmed } from "./core";
+import { isUniqueViolation, type ParameterList, paramList, query } from "./pg";
 import { AppError } from "./types";
 
 /**
@@ -123,48 +124,57 @@ function mapSecret(row: AiProviderRow): AiProviderSecretRow {
   };
 }
 
-function scopeClause(orgId: string | null): { sql: string; params: string[] } {
-  return orgId ? { sql: "org_id = ?", params: [orgId] } : { sql: "org_id IS NULL", params: [] };
+function scopeClause(params: ParameterList, orgId: string | null): string {
+  return orgId ? `org_id = ${params.add(orgId)}` : "org_id IS NULL";
 }
 
-export function listAiProviderConfigs(orgId: string | null): AiProviderConfig[] {
-  const scope = scopeClause(orgId);
-  const rows = getDb()
-    .prepare(`SELECT * FROM ai_providers WHERE ${scope.sql} ORDER BY priority, created_at`)
-    .all(...scope.params) as unknown as AiProviderRow[];
+export async function listAiProviderConfigs(orgId: string | null): Promise<AiProviderConfig[]> {
+  const params = paramList();
+  const scope = scopeClause(params, orgId);
+  const rows = await query<AiProviderRow>(
+    `SELECT * FROM ai_providers WHERE ${scope} ORDER BY priority, created_at`,
+    params.values,
+  );
   return rows.map(mapConfig);
 }
 
-export function listAiRuntimeConfigs(orgId: string): AiProviderSecretRow[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT * FROM ai_providers
-       WHERE enabled = 1 AND (org_id = ? OR org_id IS NULL)
-       ORDER BY (org_id IS NULL), priority, created_at`,
-    )
-    .all(orgId) as unknown as AiProviderRow[];
+export async function listAiRuntimeConfigs(orgId: string): Promise<AiProviderSecretRow[]> {
+  const rows = await query<AiProviderRow>(
+    `SELECT * FROM ai_providers
+     WHERE enabled = 1 AND (org_id = $1 OR org_id IS NULL)
+     ORDER BY (org_id IS NULL), priority, created_at`,
+    [orgId],
+  );
   return rows.map(mapSecret);
 }
 
-export function getAiProviderConfig(
+export async function getAiProviderConfig(
   id: string,
   orgId: string | null,
-): AiProviderConfig | undefined {
-  const scope = scopeClause(orgId);
-  const row = getDb()
-    .prepare(`SELECT * FROM ai_providers WHERE id = ? AND ${scope.sql}`)
-    .get(id, ...scope.params) as AiProviderRow | undefined;
+): Promise<AiProviderConfig | undefined> {
+  const params = paramList();
+  const scope = scopeClause(params, orgId);
+  const idPlaceholder = params.add(id);
+  const rows = await query<AiProviderRow>(
+    `SELECT * FROM ai_providers WHERE id = ${idPlaceholder} AND ${scope}`,
+    params.values,
+  );
+  const row = rows[0];
   return row ? mapConfig(row) : undefined;
 }
 
-export function getAiProviderSecretRow(
+export async function getAiProviderSecretRow(
   id: string,
   orgId: string | null,
-): AiProviderSecretRow | undefined {
-  const scope = scopeClause(orgId);
-  const row = getDb()
-    .prepare(`SELECT * FROM ai_providers WHERE id = ? AND ${scope.sql}`)
-    .get(id, ...scope.params) as AiProviderRow | undefined;
+): Promise<AiProviderSecretRow | undefined> {
+  const params = paramList();
+  const scope = scopeClause(params, orgId);
+  const idPlaceholder = params.add(id);
+  const rows = await query<AiProviderRow>(
+    `SELECT * FROM ai_providers WHERE id = ${idPlaceholder} AND ${scope}`,
+    params.values,
+  );
+  const row = rows[0];
   return row ? mapSecret(row) : undefined;
 }
 
@@ -200,10 +210,17 @@ function validateBaseUrl(
   }
 }
 
-export function saveAiProviderConfig(
+function providerConflict(error: unknown): never {
+  if (isUniqueViolation(error, "ux_ai_provider_scope") || isUniqueViolation(error)) {
+    throw new AppError("conflict", "A provider with that label already exists in this scope", 409);
+  }
+  throw error;
+}
+
+export async function saveAiProviderConfig(
   orgId: string | null,
   input: AiProviderInput & { id?: string },
-): AiProviderConfig {
+): Promise<AiProviderConfig> {
   const provider = validateProvider(input.provider);
   const label = (input.label ?? provider).trim();
   if (!label) throw new AppError("invalid_input", "A label is required");
@@ -217,115 +234,101 @@ export function saveAiProviderConfig(
     input.priority === undefined ? 100 : Math.min(9999, Math.max(0, Math.round(input.priority)));
   const paramsJson =
     input.params && Object.keys(input.params).length > 0 ? JSON.stringify(input.params) : null;
-  const scope = scopeClause(orgId);
 
   if (input.id) {
-    const existing = getDb()
-      .prepare(`SELECT * FROM ai_providers WHERE id = ? AND ${scope.sql}`)
-      .get(input.id, ...scope.params) as AiProviderRow | undefined;
+    const existing = await getAiProviderConfig(input.id, orgId);
     if (!existing) throw new AppError("not_found", "AI provider not found", 404);
-    const keyColumns =
-      input.key === undefined
-        ? ""
-        : input.key === null
-          ? ", api_key_ciphertext = NULL, api_key_iv = NULL, api_key_tag = NULL, api_key_version = NULL, api_key_last4 = NULL"
-          : ", api_key_ciphertext = ?, api_key_iv = ?, api_key_tag = ?, api_key_version = ?, api_key_last4 = ?";
-    const keyValues =
-      input.key && input.key !== undefined
-        ? [
-            input.key.ciphertext,
-            input.key.iv,
-            input.key.tag,
-            String(input.key.version),
-            input.key.last4,
-          ]
-        : [];
-    try {
-      getDb()
-        .prepare(
-          `UPDATE ai_providers SET provider = ?, label = ?, base_url = ?, model = ?,
-             api_key_env = ?, enabled = ?, priority = ?, params_json = ?, updated_at = ?
-             ${keyColumns}
-           WHERE id = ? AND ${scope.sql}`,
-        )
-        .run(
-          provider,
-          label,
-          baseUrl,
-          model,
-          apiKeyEnv,
-          enabled,
-          priority,
-          paramsJson,
-          nowIso(),
-          ...keyValues,
-          input.id,
-          ...scope.params,
-        );
-    } catch (error) {
-      if (String(error).includes("ux_ai_provider_scope") || String(error).includes("UNIQUE")) {
-        throw new AppError(
-          "conflict",
-          "A provider with that label already exists in this scope",
-          409,
-        );
-      }
-      throw error;
+
+    const params = paramList();
+    const fields = [
+      `provider = ${params.add(provider)}`,
+      `label = ${params.add(label)}`,
+      `base_url = ${params.add(baseUrl)}`,
+      `model = ${params.add(model)}`,
+      `api_key_env = ${params.add(apiKeyEnv)}`,
+      `enabled = ${params.add(enabled)}`,
+      `priority = ${params.add(priority)}`,
+      `params_json = ${params.add(paramsJson)}`,
+      `updated_at = ${params.add(nowIso())}`,
+    ];
+    if (input.key === null) {
+      fields.push(
+        "api_key_ciphertext = NULL",
+        "api_key_iv = NULL",
+        "api_key_tag = NULL",
+        "api_key_version = NULL",
+        "api_key_last4 = NULL",
+      );
+    } else if (input.key) {
+      fields.push(
+        `api_key_ciphertext = ${params.add(input.key.ciphertext)}`,
+        `api_key_iv = ${params.add(input.key.iv)}`,
+        `api_key_tag = ${params.add(input.key.tag)}`,
+        `api_key_version = ${params.add(input.key.version)}`,
+        `api_key_last4 = ${params.add(input.key.last4)}`,
+      );
     }
-    return getAiProviderConfig(input.id, orgId) as AiProviderConfig;
+    const scope = scopeClause(params, orgId);
+    const idPlaceholder = params.add(input.id);
+    try {
+      await query(
+        `UPDATE ai_providers SET ${fields.join(", ")} WHERE id = ${idPlaceholder} AND ${scope}`,
+        params.values,
+      );
+    } catch (error) {
+      providerConflict(error);
+    }
+    return (await getAiProviderConfig(input.id, orgId)) as AiProviderConfig;
   }
 
   const id = randomUUID();
   const at = nowIso();
   const key = input.key ?? null;
+  const params = paramList();
+  const values = [
+    params.add(id),
+    params.add(orgId),
+    params.add(provider),
+    params.add(label),
+    params.add(baseUrl),
+    params.add(model),
+    params.add(apiKeyEnv),
+    params.add(key?.ciphertext ?? null),
+    params.add(key?.iv ?? null),
+    params.add(key?.tag ?? null),
+    params.add(key?.version ?? null),
+    params.add(key?.last4 ?? null),
+    params.add(enabled),
+    params.add(priority),
+    params.add(paramsJson),
+    params.add(null),
+    params.add(at),
+    params.add(at),
+  ];
   try {
-    getDb()
-      .prepare(
-        `INSERT INTO ai_providers
-         (id, org_id, provider, label, base_url, model, api_key_env,
-          api_key_ciphertext, api_key_iv, api_key_tag, api_key_version, api_key_last4,
-          enabled, priority, params_json, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        id,
-        orgId,
-        provider,
-        label,
-        baseUrl,
-        model,
-        apiKeyEnv,
-        key?.ciphertext ?? null,
-        key?.iv ?? null,
-        key?.tag ?? null,
-        key?.version ?? null,
-        key?.last4 ?? null,
-        enabled,
-        priority,
-        paramsJson,
-        null,
-        at,
-        at,
-      );
+    await query(
+      `INSERT INTO ai_providers
+       (id, org_id, provider, label, base_url, model, api_key_env,
+        api_key_ciphertext, api_key_iv, api_key_tag, api_key_version, api_key_last4,
+        enabled, priority, params_json, created_by, created_at, updated_at)
+       VALUES (${values.join(", ")})`,
+      params.values,
+    );
   } catch (error) {
-    if (String(error).includes("ux_ai_provider_scope") || String(error).includes("UNIQUE")) {
-      throw new AppError(
-        "conflict",
-        "A provider with that label already exists in this scope",
-        409,
-      );
-    }
-    throw error;
+    providerConflict(error);
   }
-  return getAiProviderConfig(id, orgId) as AiProviderConfig;
+  return (await getAiProviderConfig(id, orgId)) as AiProviderConfig;
 }
 
-export function deleteAiProviderConfig(id: string, orgId: string | null): void {
-  const scope = scopeClause(orgId);
-  const result = getDb()
-    .prepare(`DELETE FROM ai_providers WHERE id = ? AND ${scope.sql}`)
-    .run(id, ...scope.params);
-  if (Number(result.changes) === 0) {
+export async function deleteAiProviderConfig(id: string, orgId: string | null): Promise<void> {
+  const params = paramList();
+  const scope = scopeClause(params, orgId);
+  const idPlaceholder = params.add(id);
+  const rows = await query(
+    `DELETE FROM ai_providers WHERE id = ${idPlaceholder} AND ${scope} RETURNING id`,
+    params.values,
+  );
+  if (rows.length === 0) {
     throw new AppError("not_found", "AI provider not found", 404);
   }
 }

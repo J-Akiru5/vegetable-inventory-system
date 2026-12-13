@@ -41,7 +41,7 @@ export default function MembersPage() {
     name: "",
     username: "",
     email: "",
-    pin: "",
+    password: "",
     role: "staff" as MemberRole,
   });
   const [formError, setFormError] = useState("");
@@ -100,7 +100,12 @@ export default function MembersPage() {
   async function addMember(event: React.FormEvent) {
     event.preventDefault();
     setFormError("");
-    if (!form.name.trim() || !form.username.trim() || !/^\d{4,8}$/.test(form.pin)) {
+    if (
+      !form.name.trim() ||
+      !form.username.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ||
+      form.password.length < 8
+    ) {
       setFormError(t("members.formRequired"));
       return;
     }
@@ -109,11 +114,11 @@ export default function MembersPage() {
       await api.createMember({
         name: form.name.trim(),
         username: form.username.trim().toLowerCase(),
-        email: form.email.trim() || undefined,
-        pin: form.pin,
+        email: form.email.trim(),
+        password: form.password,
         role: form.role,
       });
-      setForm({ name: "", username: "", email: "", pin: "", role: "staff" });
+      setForm({ name: "", username: "", email: "", password: "", role: "staff" });
       setAddOpen(false);
       setNotice(t("members.saved"));
       await load();
@@ -124,19 +129,19 @@ export default function MembersPage() {
     }
   }
 
-  async function resetPin(member: Member) {
-    const pin = window.prompt(t("members.pinPrompt"));
-    if (!pin) return;
-    if (!/^\d{4,8}$/.test(pin)) {
-      setError(t("members.pinPrompt"));
+  async function resetPassword(member: Member) {
+    const password = window.prompt(t("members.passwordPrompt"));
+    if (!password) return;
+    if (password.length < 8) {
+      setError(t("members.passwordPrompt"));
       return;
     }
     setBusyUser(member.userId);
     setError("");
     setNotice("");
     try {
-      await api.resetMemberPin(member.userId, pin);
-      setNotice(t("members.pinReset"));
+      await api.resetMemberPassword(member.userId, password);
+      setNotice(t("members.passwordReset"));
     } catch (caught) {
       setError(describeError(caught));
     } finally {
@@ -249,30 +254,29 @@ export default function MembersPage() {
               />
             </div>
             <div>
-              <Label htmlFor="member-email" hint={t("common.optional")}>
+              <Label htmlFor="member-email" hint={t("common.required")}>
                 {t("members.email")}
               </Label>
               <Input
                 id="member-email"
                 type="email"
+                autoComplete="off"
                 value={form.email}
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
                 placeholder="maria@stall.local"
               />
             </div>
             <div>
-              <Label htmlFor="member-pin" hint="4–8 digits">
-                {t("members.pin")}
+              <Label htmlFor="member-password" hint="8+ characters">
+                {t("members.password")}
               </Label>
               <Input
-                id="member-pin"
-                inputMode="numeric"
-                value={form.pin}
-                onChange={(event) =>
-                  setForm({ ...form, pin: event.target.value.replace(/\D/g, "").slice(0, 8) })
-                }
-                placeholder="••••"
-                className="num"
+                id="member-password"
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
+                placeholder="••••••••"
               />
             </div>
             <div>
@@ -384,9 +388,9 @@ export default function MembersPage() {
                     variant="ghost"
                     size="sm"
                     disabled={busyUser === member.userId}
-                    onClick={() => void resetPin(member)}
+                    onClick={() => void resetPassword(member)}
                   >
-                    {t("members.resetPin")}
+                    {t("members.resetPassword")}
                   </Button>
                   <Button
                     variant="ghost"

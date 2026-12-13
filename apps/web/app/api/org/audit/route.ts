@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const pageQuery = usesPagination
       ? parsePageQuery(params)
       : { page: 1, pageSize: parseLegacyLimit(params.get("limit"), 25, 200) };
-    const result = listAuditPage(auth.context.orgId as string, pageQuery);
+    const result = await listAuditPage(auth.context.orgId as string, pageQuery);
     return Response.json({
       entries: result.items,
       pagination: paginationMeta(result.total, result.page, result.pageSize),

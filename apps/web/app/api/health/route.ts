@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    return Response.json(getHealth());
+    return Response.json(await getHealth());
   } catch (error) {
     return jsonError(error);
   }

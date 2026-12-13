@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const auth = await requirePlatformAdmin(request);
   if (!auth.ok) return auth.response;
   try {
-    return Response.json(getPlatformOverview());
+    return Response.json(await getPlatformOverview());
   } catch (error) {
     return jsonError(error);
   }

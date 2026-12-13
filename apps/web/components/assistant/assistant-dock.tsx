@@ -20,7 +20,15 @@ function useIsDesktop(): boolean {
   return desktop;
 }
 
-export function AssistantDock() {
+export function AssistantDock({
+  hideCompactTrigger = false,
+  raiseCompactTrigger = false,
+}: {
+  /** Another FAB owns the compact bottom-right slot on this screen. */
+  hideCompactTrigger?: boolean;
+  /** The sync snackbar is showing, so lift the compact trigger above it. */
+  raiseCompactTrigger?: boolean;
+} = {}) {
   const { can } = useAuth();
   const { t } = useI18n();
   const pathname = usePathname() || "/";
@@ -132,10 +140,11 @@ export function AssistantDock() {
         tabIndex={open ? -1 : undefined}
         className={cn(
           "fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-leaf text-[color:var(--btn-primary-text)] shadow-lift transition-transform hover:scale-[1.04] motion-reduce:transition-none motion-reduce:hover:scale-100",
-          pathname === "/receive"
-            ? "bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))]"
-            : "bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]",
+          raiseCompactTrigger
+            ? "bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))]"
+            : "bottom-[calc(6rem+env(safe-area-inset-bottom,0px))]",
           "lg:bottom-6 lg:right-6",
+          (hideCompactTrigger || pathname === "/receive") && "max-lg:hidden",
           open && "lg:opacity-0 lg:pointer-events-none",
         )}
       >
@@ -151,7 +160,7 @@ export function AssistantDock() {
           aria-modal={desktop ? undefined : true}
           aria-labelledby="assistant-dock-title"
           className={cn(
-            "fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-50 flex h-[72dvh] flex-col overflow-hidden rounded-t-2xl border border-line bg-raised text-ink shadow-lift",
+            "fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-0 right-0 z-50 flex h-[72dvh] flex-col overflow-hidden rounded-t-2xl border border-line bg-raised text-ink shadow-lift",
             "lg:inset-y-0 lg:bottom-0 lg:left-auto lg:h-dvh lg:w-[380px] lg:rounded-none lg:rounded-l-2xl lg:border-y-0 lg:border-r-0",
           )}
         >

@@ -24,9 +24,9 @@ export async function GET(request: Request) {
   try {
     const orgId = scopeFrom(request);
     if (orgId) {
-      const organization = getOrganization(orgId);
+      const organization = await getOrganization(orgId);
       return Response.json({
-        ...listProvidersForScope(orgId),
+        ...(await listProvidersForScope(orgId)),
         organization,
         catalog: PROVIDER_CATALOG,
         scope: { type: "organization", orgId, name: organization.name },
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     }
     return Response.json({
       organization: [],
-      platform: listAiProviderConfigs(null),
+      platform: await listAiProviderConfigs(null),
       secretStorage: secretStorageKind(),
       catalog: PROVIDER_CATALOG,
       scope: { type: "platform" },
@@ -51,9 +51,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return validationError(parsed.error);
   const orgId = parsed.data.orgId?.trim() || null;
   try {
-    if (orgId) getOrganization(orgId);
-    const provider = saveProvider(orgId, parsed.data);
-    writeAudit({
+    if (orgId) await getOrganization(orgId);
+    const provider = await saveProvider(orgId, parsed.data);
+    await writeAudit({
       orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -78,9 +78,9 @@ export async function PATCH(request: Request) {
   }
   const orgId = parsed.data.orgId?.trim() || null;
   try {
-    if (orgId) getOrganization(orgId);
-    const provider = saveProvider(orgId, parsed.data);
-    writeAudit({
+    if (orgId) await getOrganization(orgId);
+    const provider = await saveProvider(orgId, parsed.data);
+    await writeAudit({
       orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -103,8 +103,8 @@ export async function DELETE(request: Request) {
   const orgId = url.searchParams.get("orgId")?.trim() || null;
   if (!id) return errorResponse("invalid_input", "id is required", 400);
   try {
-    removeProvider(id, orgId);
-    writeAudit({
+    await removeProvider(id, orgId);
+    await writeAudit({
       orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

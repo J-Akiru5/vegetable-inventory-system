@@ -56,10 +56,12 @@ export function ThemeProvider({
   children: ReactNode;
 }) {
   const [theme, setThemeState] = useState<ThemeChoice>(initialTheme);
-  const [resolved, setResolved] = useState<"light" | "dark">(() => {
-    if (typeof document === "undefined") return initialTheme === "dark" ? "dark" : "light";
-    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  });
+  // The server cannot know the OS preference, so the first client render must
+  // match the server's cookie-derived value. The effect below applies the real
+  // system preference after hydration without a mismatch.
+  const [resolved, setResolved] = useState<"light" | "dark">(
+    initialTheme === "dark" ? "dark" : "light",
+  );
 
   useEffect(() => {
     let stored: string | null = null;
