@@ -149,8 +149,8 @@ export default function InventoryPage() {
     resource.data?.categories ??
     Array.from(new Set(catalogProducts.map((product) => product.category))).sort();
 
-  const filtersActive =
-    search.trim() !== "" || category !== "all" || status !== "all" || sort !== "default";
+  const filtersActive = search.trim() !== "" || category !== "all" || status !== "all";
+  const controlsActive = filtersActive || sort !== "default";
   const activeFilterCount =
     (search.trim() !== "" ? 1 : 0) +
     (category !== "all" ? 1 : 0) +
@@ -354,7 +354,7 @@ export default function InventoryPage() {
           </button>
         </div>
 
-        {filtersActive ? (
+        {controlsActive ? (
           <div className="no-scrollbar mt-1.5 flex min-h-12 items-center gap-1.5 overflow-x-auto">
             <span className="sr-only">{t("mobile.activeFilters")}</span>
             {search.trim() ? (
@@ -472,7 +472,7 @@ export default function InventoryPage() {
             ))}
           </fieldset>
 
-          {filtersActive ? (
+          {controlsActive ? (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
               {t("inventory.clear")}
             </Button>

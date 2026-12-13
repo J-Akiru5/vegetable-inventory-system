@@ -643,6 +643,7 @@ export const tl: Partial<Record<MessageKey, string>> = {
   "mobile.offline": "Offline — nananatili sa device na ito ang mga bagong galaw.",
   "mobile.syncing": "Nagsi-sync ng mga galaw…",
   "mobile.conflicts": "{count} conflict ang kailangang tingnan",
+  "mobile.conflictOne": "1 conflict ang kailangang tingnan",
   "mobile.session": "Nag-expire ang session — mag-sign in para maka-sync.",
   "mobile.review": "Tingnan",
   "mobile.signIn": "Mag-sign in",

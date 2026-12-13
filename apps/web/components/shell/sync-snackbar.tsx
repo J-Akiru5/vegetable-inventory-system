@@ -2,6 +2,7 @@
 
 import { LogIn, RefreshCw, TriangleAlert, WifiOff, X } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/providers/language-provider";
 import { useSync } from "@/lib/offline/sync";
 
@@ -39,6 +40,7 @@ export function SyncSnackbar({
 }) {
   const { t } = useI18n();
   const { pending, conflicts, syncing, flush } = useSync();
+  const pathname = usePathname() || "/";
 
   const Icon =
     kind === "session"
@@ -53,7 +55,9 @@ export function SyncSnackbar({
     kind === "session"
       ? t("mobile.session")
       : kind === "conflicts"
-        ? t("mobile.conflicts", { count: Math.max(conflicts, 1) })
+        ? conflicts === 1
+          ? t("mobile.conflictOne")
+          : t("mobile.conflicts", { count: conflicts })
         : kind === "offline"
           ? t("mobile.offline")
           : kind === "queued"
@@ -63,7 +67,7 @@ export function SyncSnackbar({
   const action =
     kind === "session" ? (
       <Link
-        href="/login?next=%2F"
+        href={`/login?next=${encodeURIComponent(pathname)}`}
         className="m3-snackbar-action flex min-h-12 shrink-0 items-center px-2 text-[13px] font-bold uppercase tracking-[0.06em]"
       >
         {t("mobile.signIn")}

@@ -54,7 +54,7 @@ export function MobileTopBar({ title, backHref }: { title: string; backHref: str
           <p className="truncate text-[19px] font-semibold leading-tight tracking-[-0.01em]">
             {title}
           </p>
-          <p className="truncate text-[11.5px] leading-tight text-ink-soft">
+          <p className="truncate text-[12px] leading-tight text-ink-soft">
             {session?.org?.name ?? t("app.tagline")}
           </p>
         </div>

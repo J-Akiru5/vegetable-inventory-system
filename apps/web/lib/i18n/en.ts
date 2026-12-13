@@ -634,6 +634,7 @@ export const en = {
   "mobile.offline": "Offline — new movements stay on this device.",
   "mobile.syncing": "Syncing movements…",
   "mobile.conflicts": "{count} conflicts need a look",
+  "mobile.conflictOne": "1 conflict needs a look",
   "mobile.session": "Session expired — sign in to sync.",
   "mobile.review": "Review",
   "mobile.signIn": "Sign in",

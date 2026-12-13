@@ -632,7 +632,7 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "mobile.sortNote": "Ginahanay sini ang {count} ka produkto sa sini nga pahina.",
   "mobile.activeFilters": "Aktibo nga mga filter",
   "mobile.showResults": "Ipakita ang {count}",
-  "mobile.clearAll": "Limpyuhan tanan",
+  "mobile.clearAll": "Limpyuhi tanan",
   "mobile.back": "Magbalik",
   "mobile.languageTitle": "Lenguahe sang app",
   "mobile.languageBody":
@@ -643,6 +643,7 @@ export const hil: Partial<Record<MessageKey, string>> = {
   "mobile.offline": "Offline — nagapabilin sa sini nga device ang mga bag-o nga hulag.",
   "mobile.syncing": "Naga-sync sang mga hulag…",
   "mobile.conflicts": "{count} ka conflict ang kinahanglan tan-awon",
+  "mobile.conflictOne": "1 ka conflict ang kinahanglan tan-awon",
   "mobile.session": "Nag-expire ang session — mag-sign in para maka-sync.",
   "mobile.review": "Tan-awa",
   "mobile.signIn": "Mag-sign in",

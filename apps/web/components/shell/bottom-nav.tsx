@@ -116,7 +116,7 @@ function MobileTab({ item, active }: { item: MobileItem; active: boolean }) {
       </span>
       <span
         className={cn(
-          "max-w-[78px] truncate text-[11.5px] leading-none tracking-[0.01em]",
+          "max-w-[78px] truncate text-[12px] leading-none tracking-[0.01em]",
           active ? "font-semibold text-ink" : "font-medium text-ink-soft",
         )}
       >

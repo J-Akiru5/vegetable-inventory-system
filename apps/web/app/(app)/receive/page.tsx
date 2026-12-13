@@ -410,7 +410,7 @@ export default function ReceivePage() {
 
             <div className="hidden items-center gap-2 pt-1 lg:flex">
               <Button type="submit" size="lg" disabled={busy} data-assistant-target="receive-stock">
-                {busy ? "Recording…" : "Receive stock"}
+                {busy ? t("receive.busy") : t("receive.submit")}
               </Button>
               <Button
                 type="button"
@@ -490,7 +490,7 @@ export default function ReceivePage() {
               disabled={busy}
               data-assistant-target="receive-stock"
             >
-              {busy ? "Recording…" : "Receive stock"}
+              {busy ? t("receive.busy") : t("receive.submit")}
             </Button>
           </div>
         </>

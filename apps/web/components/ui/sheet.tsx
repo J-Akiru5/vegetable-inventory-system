@@ -161,7 +161,7 @@ export function Sheet({
             type="button"
             onClick={requestClose}
             aria-label={t("common.close")}
-            className="m3-state -mr-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-soft lg:m-0 lg:h-8 lg:w-8 lg:rounded lg:border lg:border-line"
+            className="m3-state -mr-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-soft lg:m-0 lg:h-8 lg:w-8 lg:rounded lg:border lg:border-line lg:hover:bg-paper"
           >
             <X size={16} strokeWidth={1.8} />
           </button>

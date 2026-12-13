@@ -386,7 +386,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-[1280px] px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-7">
+        <main
+          className={cn(
+            "mx-auto w-full max-w-[1280px] px-4 pt-5 sm:px-6 lg:px-10 lg:pb-14 lg:pt-7",
+            "pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]",
+            showFab && "pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))]",
+          )}
+        >
           {children}
         </main>
       </div>
