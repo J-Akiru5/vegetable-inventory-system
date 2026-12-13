@@ -1,188 +1,180 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { closeTestDb, resetDb, sql } from "./helpers/test-db";
 
-const tempDir = mkdtempSync(join(tmpdir(), "vis-db-seed-"));
-process.env.DATABASE_PATH = join(tempDir, "seed.db");
-
+/**
+ * The deterministic demo seed was retired with the Postgres cutover (it needed
+ * Supabase Auth users the package must not create). Its coverage is replaced
+ * here by a small fixture built from the repository API: two organizations with
+ * independent ledgers, checked through the dashboard, report and catalog
+ * projections.
+ */
 const {
   closeDatabase,
+  createMovement,
+  createOrganization,
+  createProduct,
+  createSupplier,
   DEFAULT_ORG_ID,
   getCatalog,
   getDashboard,
-  getDb,
   getReports,
-  listProducts,
-  resetDatabase,
 } = await import("../src/index");
+
 const ORG = DEFAULT_ORG_ID;
-const { seedDatabase } = await import("../src/seed");
 
-function count(table: string): number {
-  return Number((getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);
-}
-
-function productSnapshot(): Array<Record<string, unknown>> {
-  const rows = getDb()
-    .prepare(
-      "SELECT id, stock_milli, value_centavos, lot_count, status FROM v_product_stock ORDER BY id",
-    )
-    .all() as Array<Record<string, unknown>>;
-  return rows.map((row) => ({ ...row }));
-}
-
-function lotSnapshot(): Array<Record<string, unknown>> {
-  const rows = getDb()
-    .prepare(
-      "SELECT lot_code, supplier_id, stock_milli, unit_cost_centavos FROM v_lot_stock ORDER BY lot_code",
-    )
-    .all() as Array<Record<string, unknown>>;
-  return rows.map((row) => ({ ...row }));
-}
-
-beforeEach(() => {
-  resetDatabase();
+beforeEach(async () => {
+  await resetDb();
 });
 
-afterAll(() => {
-  closeDatabase();
-  rmSync(tempDir, { recursive: true, force: true });
+afterAll(async () => {
+  await closeDatabase();
+  await closeTestDb();
 });
 
-describe("demo seed", () => {
-  it("builds two organizations and two weeks of ledger activity", () => {
-    expect(count("products")).toBe(0);
-    const summary = seedDatabase();
-    expect(summary).toEqual({ products: 16, suppliers: 4, lots: 18, movements: 48 });
+describe("two-organization fixture", () => {
+  it("projects each organization's dashboard, reports and catalog from its own ledger", async () => {
+    const second = await createOrganization({ name: "Second Stall", slug: "second-stall" });
 
-    expect(count("products")).toBe(16);
-    expect(count("suppliers")).toBe(4);
-    expect(count("lots")).toBe(18);
-    expect(count("movements")).toBe(48);
+    const jaroSupplier = await createSupplier(ORG, { name: "Jaro Farms" });
+    const secondSupplier = await createSupplier(second.id, { name: "Second Farms" });
 
-    const db = getDb();
-
-    // The projection is the ledger, everywhere.
-    const mismatches = db
-      .prepare(
-        `SELECT p.id FROM v_product_stock p
-         WHERE p.stock_milli <> (
-           SELECT COALESCE(SUM(m.quantity_milli), 0) FROM movements m WHERE m.product_id = p.id
-         )`,
-      )
-      .all();
-    expect(mismatches).toEqual([]);
-
-    const negativeLots = db
-      .prepare("SELECT lot_id, stock_milli FROM v_lot_stock WHERE stock_milli < 0")
-      .all();
-    expect(negativeLots).toEqual([]);
-
-    const missingCosts = db
-      .prepare("SELECT COUNT(*) AS n FROM movements WHERE unit_cost_centavos IS NULL")
-      .get() as { n: number };
-    expect(missingCosts.n).toBe(0);
-
-    const missingLots = db
-      .prepare(
-        "SELECT COUNT(*) AS n FROM movements WHERE type IN ('receive','issue','waste','return') AND lot_id IS NULL",
-      )
-      .get() as { n: number };
-    expect(missingLots.n).toBe(0);
-
-    const integrity = db.prepare("PRAGMA integrity_check").get() as {
-      integrity_check: string;
-    };
-    expect(integrity.integrity_check).toBe("ok");
-    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-
-    // Two weeks of movements, ending recently.
-    const span = db
-      .prepare("SELECT MIN(occurred_at) AS first, MAX(occurred_at) AS last FROM movements")
-      .get() as { first: string; last: string };
-    const firstDaysAgo = (Date.now() - Date.parse(span.first)) / 86_400_000;
-    const lastDaysAgo = (Date.now() - Date.parse(span.last)) / 86_400_000;
-    expect(firstDaysAgo).toBeGreaterThanOrEqual(12);
-    expect(lastDaysAgo).toBeLessThan(2);
-
-    const typeCounts = db
-      .prepare("SELECT type, COUNT(*) AS n FROM movements GROUP BY type")
-      .all() as Array<{ type: string; n: number }>;
-    const byType = Object.fromEntries(typeCounts.map((row) => [row.type, Number(row.n)]));
-    expect(byType).toMatchObject({
-      receive: 17,
-      issue: 17,
-      waste: 10,
-      adjust: 3,
-      return: 1,
+    const kangkong = await createProduct(ORG, {
+      sku: "FIX-KANGKONG",
+      name: "Kangkong",
+      category: "Leafy greens",
+      unit: "bunch",
+      reorderPointMilli: 3000,
+      defaultCostCentavos: 1500,
+    });
+    const okra = await createProduct(second.id, {
+      sku: "FIX-OKRA",
+      name: "Okra",
+      category: "Fruit vegetables",
+      unit: "kg",
+      reorderPointMilli: 1000,
+      defaultCostCentavos: 3000,
     });
 
-    // Low and expiring stock is present for the dashboard.
-    const low = listProducts(ORG, { status: "low" });
-    expect(low.map((product) => product.name)).toEqual(
-      expect.arrayContaining(["Kangkong", "Okra"]),
+    const jaroReceive = await createMovement(ORG, {
+      type: "receive",
+      productId: kangkong.id,
+      quantityMilli: 5000,
+      unitCostCentavos: 2000,
+      lot: { lotCode: "JARO-K1", supplierId: jaroSupplier.id },
+      idempotencyKey: "fixture-jaro-receive",
+    });
+    await createMovement(ORG, {
+      type: "issue",
+      productId: kangkong.id,
+      lotId: jaroReceive.movement.lotId ?? undefined,
+      quantityMilli: 2000,
+      idempotencyKey: "fixture-jaro-issue",
+    });
+    await createMovement(ORG, {
+      type: "waste",
+      productId: kangkong.id,
+      lotId: jaroReceive.movement.lotId ?? undefined,
+      quantityMilli: 500,
+      reason: "spoilage",
+      idempotencyKey: "fixture-jaro-waste",
+    });
+
+    const secondReceive = await createMovement(second.id, {
+      type: "receive",
+      productId: okra.id,
+      quantityMilli: 3000,
+      unitCostCentavos: 4000,
+      lot: { lotCode: "SECOND-O1", supplierId: secondSupplier.id },
+      idempotencyKey: "fixture-second-receive",
+    });
+    await createMovement(second.id, {
+      type: "issue",
+      productId: okra.id,
+      lotId: secondReceive.movement.lotId ?? undefined,
+      quantityMilli: 500,
+      idempotencyKey: "fixture-second-issue",
+    });
+
+    // Every product projection is its own ledger, for both organizations.
+    const mismatches = await sql<{ id: string }>(
+      `SELECT p.id FROM v_product_stock p
+       WHERE p.stock_milli <> (
+         SELECT COALESCE(SUM(m.quantity_milli), 0) FROM movements m
+         WHERE m.product_id = p.id AND m.org_id = p.org_id
+       )`,
     );
+    expect(mismatches).toEqual([]);
 
-    const expiring = db
-      .prepare(
-        `SELECT lot_id FROM v_lot_stock
-         WHERE org_id = ? AND stock_milli > 0 AND expires_at IS NOT NULL AND expires_at <= ?`,
-      )
-      .all(ORG, new Date(Date.now() + 3 * 86_400_000).toISOString()) as Array<{ lot_id: string }>;
-    expect(expiring.length).toBeGreaterThanOrEqual(3);
+    const jaroDashboard = await getDashboard(ORG);
+    expect(jaroDashboard.kpis.inventoryValueCentavos).toBe(5000);
+    expect(jaroDashboard.kpis.lowStockCount).toBe(1);
+    expect(jaroDashboard.kpis.waste7dCentavos).toBe(1000);
+    expect(jaroDashboard.kpis.movementCount7d).toBe(3);
+    expect(jaroDashboard.categoryBreakdown).toEqual([
+      { category: "Leafy greens", valueCentavos: 5000 },
+    ]);
+    expect(jaroDashboard.lowStock.map((product) => product.id)).toEqual([kangkong.id]);
 
-    const dashboard = getDashboard(ORG);
-    expect(dashboard.kpis.lowStockCount).toBe(2);
-    expect(dashboard.kpis.expiringCount).toBe(expiring.length);
-    expect(dashboard.kpis.inventoryValueCentavos).toBeGreaterThan(0);
-    expect(dashboard.kpis.waste7dCentavos).toBeGreaterThan(0);
-    expect(dashboard.kpis.movementCount7d).toBeGreaterThan(0);
-    expect(dashboard.categoryBreakdown.reduce((sum, row) => sum + row.valueCentavos, 0)).toBe(
-      dashboard.kpis.inventoryValueCentavos,
+    const secondDashboard = await getDashboard(second.id);
+    expect(secondDashboard.kpis.inventoryValueCentavos).toBe(10000);
+    expect(secondDashboard.kpis.lowStockCount).toBe(0);
+    expect(secondDashboard.kpis.waste7dCentavos).toBe(0);
+    expect(secondDashboard.kpis.movementCount7d).toBe(2);
+    expect(secondDashboard.categoryBreakdown).toEqual([
+      { category: "Fruit vegetables", valueCentavos: 10000 },
+    ]);
+    expect(secondDashboard.lowStock).toEqual([]);
+
+    const jaroReport = await getReports(ORG, 7);
+    expect(jaroReport.totals).toEqual({
+      receivedCentavos: 10000,
+      wastedCentavos: 1000,
+      issuedCentavos: 4000,
+    });
+    expect(jaroReport.wasteByReason).toEqual([
+      { reason: "spoilage", quantityMilli: 500, valueCentavos: 1000 },
+    ]);
+    expect(jaroReport.valueByCategory).toEqual([
+      { category: "Leafy greens", valueCentavos: 5000 },
+    ]);
+    expect(jaroReport.topWasteProducts).toEqual([
+      { productId: kangkong.id, name: "Kangkong", quantityMilli: 500, valueCentavos: 1000 },
+    ]);
+
+    const secondReport = await getReports(second.id, 7);
+    expect(secondReport.totals).toEqual({
+      receivedCentavos: 12000,
+      wastedCentavos: 0,
+      issuedCentavos: 2000,
+    });
+    expect(secondReport.wasteByReason).toEqual([]);
+    expect(secondReport.topWasteProducts).toEqual([]);
+    expect(secondReport.valueByCategory).toEqual([
+      { category: "Fruit vegetables", valueCentavos: 10000 },
+    ]);
+
+    const jaroCatalog = await getCatalog(ORG);
+    expect(jaroCatalog.products.map((product) => product.sku)).toEqual(["FIX-KANGKONG"]);
+    expect(jaroCatalog.lots.map((lot) => lot.lotCode)).toEqual(["JARO-K1"]);
+    expect(jaroCatalog.lots[0]?.supplierName).toBe("Jaro Farms");
+    expect(jaroCatalog.suppliers.map((supplier) => supplier.name)).toEqual(["Jaro Farms"]);
+    expect(jaroCatalog.version.length).toBeGreaterThan(0);
+
+    const secondCatalog = await getCatalog(second.id);
+    expect(secondCatalog.products.map((product) => product.sku)).toEqual(["FIX-OKRA"]);
+    expect(secondCatalog.lots.map((lot) => lot.lotCode)).toEqual(["SECOND-O1"]);
+    expect(secondCatalog.lots[0]?.supplierName).toBe("Second Farms");
+    expect(secondCatalog.suppliers.map((supplier) => supplier.name)).toEqual(["Second Farms"]);
+    expect(secondCatalog.version.length).toBeGreaterThan(0);
+
+    const counts = await sql<{ org_id: string; products: number; movements: number }>(
+      `SELECT o.id AS org_id,
+              (SELECT COUNT(*)::int FROM products p WHERE p.org_id = o.id) AS products,
+              (SELECT COUNT(*)::int FROM movements m WHERE m.org_id = o.id) AS movements
+       FROM organizations o`,
     );
-    expect(dashboard.expiring.map((lot) => lot.stockMilli).every((stock) => stock > 0)).toBe(true);
-
-    const report = getReports(ORG, 7);
-    expect(report.totals.receivedCentavos).toBeGreaterThan(0);
-    expect(report.totals.issuedCentavos).toBeGreaterThan(0);
-    expect(report.totals.wastedCentavos).toBeGreaterThan(0);
-    expect(report.wasteByReason.length).toBeGreaterThan(0);
-    expect(report.topWasteProducts.length).toBeGreaterThan(0);
-
-    // Seeded waste is valued, not zero: every reason and top-product row has
-    // a positive centavo value, and the reason groups add up to the total.
-    expect(report.wasteByReason.every((row) => row.valueCentavos > 0)).toBe(true);
-    expect(report.topWasteProducts.every((row) => row.valueCentavos > 0)).toBe(true);
-    expect(report.wasteByReason.reduce((sum, row) => sum + row.valueCentavos, 0)).toBe(
-      report.totals.wastedCentavos,
-    );
-    expect(report.totals.wastedCentavos).toBe(dashboard.kpis.waste7dCentavos);
-
-    const catalog = getCatalog(ORG);
-    expect(catalog.products).toHaveLength(12);
-    expect(catalog.suppliers).toHaveLength(3);
-    expect(catalog.lots.length).toBeGreaterThan(0);
-    expect(catalog.version.length).toBeGreaterThan(0);
-  });
-
-  it("refuses to overwrite a non-empty database", () => {
-    seedDatabase();
-    expect(() => seedDatabase()).toThrow(/not empty/i);
-    expect(count("products")).toBe(16);
-    expect(count("movements")).toBe(48);
-  });
-
-  it("produces the same stock and lots every time it runs from empty", () => {
-    const firstSummary = seedDatabase();
-    const firstProducts = productSnapshot();
-    const firstLots = lotSnapshot();
-
-    resetDatabase();
-    const secondSummary = seedDatabase();
-
-    expect(secondSummary).toEqual(firstSummary);
-    expect(productSnapshot()).toEqual(firstProducts);
-    expect(lotSnapshot()).toEqual(firstLots);
+    const byOrg = new Map(counts.map((row) => [row.org_id, row]));
+    expect(byOrg.get(ORG)).toEqual({ org_id: ORG, products: 1, movements: 3 });
+    expect(byOrg.get(second.id)).toEqual({ org_id: second.id, products: 1, movements: 2 });
   });
 });

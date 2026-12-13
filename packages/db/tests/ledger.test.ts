@@ -1,11 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-
-const tempDir = mkdtempSync(join(tmpdir(), "vis-db-ledger-"));
-process.env.DATABASE_PATH = join(tempDir, "ledger.db");
+import { closeTestDb, resetDb, sql } from "./helpers/test-db";
 
 const {
   AppError,
@@ -14,28 +9,26 @@ const {
   createMovement,
   createProduct,
   getDashboard,
-  getDb,
   getProduct,
   getReports,
   listMovementsPage,
   listProducts,
   listProductsPage,
   paginationMeta,
-  resetDatabase,
   syncMovements,
   updateProduct,
   updateSettings,
 } = await import("../src/index");
 
 type Product = Awaited<ReturnType<typeof createProduct>>;
-type MovementResult = ReturnType<typeof createMovement>;
+type MovementResult = Awaited<ReturnType<typeof createMovement>>;
 type AppErrorInstance = InstanceType<typeof AppError>;
 
 const ORG = DEFAULT_ORG_ID;
 
 let productSeq = 0;
 
-function makeProduct(): Product {
+async function makeProduct(): Promise<Product> {
   productSeq += 1;
   return createProduct(ORG, {
     sku: `TEST-${productSeq}`,
@@ -56,11 +49,11 @@ interface ReceiveOptions {
   key?: string;
 }
 
-function receive(
+async function receive(
   productId: string,
   quantityMilli: number,
   options: ReceiveOptions = {},
-): MovementResult {
+): Promise<MovementResult> {
   return createMovement(ORG, {
     type: "receive",
     productId,
@@ -75,9 +68,9 @@ function receive(
   });
 }
 
-function captureError(fn: () => unknown): AppErrorInstance {
+async function captureError(fn: () => Promise<unknown>): Promise<AppErrorInstance> {
   try {
-    fn();
+    await fn();
   } catch (error) {
     if (error instanceof AppError) return error;
     throw error;
@@ -85,31 +78,41 @@ function captureError(fn: () => unknown): AppErrorInstance {
   throw new Error("Expected an AppError");
 }
 
-function stockOf(productId: string): {
-  stockMilli: number;
-  valueCentavos: number;
-  status: string;
-} {
-  return getDb()
-    .prepare(
-      "SELECT stock_milli AS stockMilli, value_centavos AS valueCentavos, status FROM v_product_stock WHERE id = ?",
-    )
-    .get(productId) as { stockMilli: number; valueCentavos: number; status: string };
+async function stockOf(
+  productId: string,
+): Promise<{ stockMilli: number; valueCentavos: number; status: string }> {
+  const rows = await sql<{ stock_milli: number; value_centavos: number; status: string }>(
+    `SELECT stock_milli::int AS stock_milli, value_centavos, status
+     FROM v_product_stock WHERE id = $1 AND org_id = $2`,
+    [productId, ORG],
+  );
+  const row = rows[0];
+  if (!row) throw new Error(`No stock projection for product ${productId}`);
+  return {
+    stockMilli: row.stock_milli,
+    valueCentavos: row.value_centavos,
+    status: row.status,
+  };
 }
 
-beforeEach(() => {
-  resetDatabase();
+async function countRows(table: "movements" | "lots"): Promise<number> {
+  const rows = await sql<{ n: number }>(`SELECT COUNT(*)::int AS n FROM ${table}`);
+  return rows[0]?.n ?? 0;
+}
+
+beforeEach(async () => {
+  await resetDb();
 });
 
-afterAll(() => {
-  closeDatabase();
-  rmSync(tempDir, { recursive: true, force: true });
+afterAll(async () => {
+  await closeDatabase();
+  await closeTestDb();
 });
 
 describe("ledger projection", () => {
-  it("derives stock from movements and values it at lot cost", () => {
-    const product = makeProduct();
-    const received = receive(product.id, 10000, {
+  it("derives stock from movements and values it at lot cost", async () => {
+    const product = await makeProduct();
+    const received = await receive(product.id, 10000, {
       lotCode: "LOT-MAIN",
       expiresAt: "2027-01-31T00:00:00.000Z",
       key: "stock-receive",
@@ -117,14 +120,14 @@ describe("ledger projection", () => {
     const lotId = received.movement.lotId;
     expect(lotId).toBeTruthy();
 
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       lotId: lotId ?? undefined,
       quantityMilli: 3000,
       idempotencyKey: "stock-issue",
     });
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "waste",
       productId: product.id,
       lotId: lotId ?? undefined,
@@ -132,14 +135,14 @@ describe("ledger projection", () => {
       reason: "trim",
       idempotencyKey: "stock-waste",
     });
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "return",
       productId: product.id,
       lotId: lotId ?? undefined,
       quantityMilli: 1000,
       idempotencyKey: "stock-return",
     });
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "adjust",
       direction: "out",
       productId: product.id,
@@ -148,7 +151,7 @@ describe("ledger projection", () => {
       reason: "count correction",
       idempotencyKey: "stock-adjust-out",
     });
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "adjust",
       direction: "in",
       productId: product.id,
@@ -157,37 +160,41 @@ describe("ledger projection", () => {
       idempotencyKey: "stock-adjust-in",
     });
 
-    const db = getDb();
-    const summary = db
-      .prepare("SELECT stock_milli, value_centavos, lot_count FROM v_product_stock WHERE id = ?")
-      .get(product.id) as {
+    const summaryRows = await sql<{
       stock_milli: number;
       value_centavos: number;
       lot_count: number;
-    };
-    const ledger = db
-      .prepare("SELECT COALESCE(SUM(quantity_milli), 0) AS n FROM movements WHERE product_id = ?")
-      .get(product.id) as { n: number };
+    }>(
+      `SELECT stock_milli::int AS stock_milli, value_centavos, lot_count::int AS lot_count
+       FROM v_product_stock WHERE id = $1 AND org_id = $2`,
+      [product.id, ORG],
+    );
+    const summary = summaryRows[0];
+    const ledgerRows = await sql<{ n: number }>(
+      `SELECT COALESCE(SUM(quantity_milli), 0)::int AS n
+       FROM movements WHERE product_id = $1 AND org_id = $2`,
+      [product.id, ORG],
+    );
+    const ledger = ledgerRows[0];
 
-    expect(summary.stock_milli).toBe(7600);
-    expect(summary.value_centavos).toBe(38000);
-    expect(summary.lot_count).toBe(2);
-    expect(ledger.n).toBe(summary.stock_milli);
+    expect(summary?.stock_milli).toBe(7600);
+    expect(summary?.value_centavos).toBe(38000);
+    expect(summary?.lot_count).toBe(2);
+    expect(ledger?.n).toBe(summary?.stock_milli);
 
-    const lotRows = db
-      .prepare(
-        `SELECT v.lot_id, v.stock_milli,
-                COALESCE((SELECT SUM(m.quantity_milli) FROM movements m WHERE m.lot_id = v.lot_id), 0) AS ledger
-         FROM v_lot_stock v WHERE v.product_id = ?`,
-      )
-      .all(product.id) as Array<{ lot_id: string; stock_milli: number; ledger: number }>;
+    const lotRows = await sql<{ lot_id: string; stock_milli: number; ledger: number }>(
+      `SELECT v.lot_id, v.stock_milli::int AS stock_milli,
+              COALESCE((SELECT SUM(m.quantity_milli) FROM movements m WHERE m.lot_id = v.lot_id), 0)::int AS ledger
+       FROM v_lot_stock v WHERE v.product_id = $1 AND v.org_id = $2`,
+      [product.id, ORG],
+    );
     expect(lotRows).toHaveLength(2);
     for (const row of lotRows) {
       expect(row.stock_milli).toBe(row.ledger);
     }
 
     // The adjustment-in without a lot created its own adjustment lot.
-    const adjustmentLot = getProduct(ORG, product.id).lots.find((lot) =>
+    const adjustmentLot = (await getProduct(ORG, product.id)).lots.find((lot) =>
       lot.lotCode.startsWith("ADJ-"),
     );
     expect(adjustmentLot).toBeDefined();
@@ -195,29 +202,31 @@ describe("ledger projection", () => {
     expect(adjustmentLot?.unitCostCentavos).toBe(5000);
 
     // No table stores a stock column: the only source is the ledger.
-    const productColumns = (
-      db.prepare("SELECT name FROM pragma_table_info('products')").all() as Array<{ name: string }>
-    ).map((row) => row.name);
-    const lotColumns = (
-      db.prepare("SELECT name FROM pragma_table_info('lots')").all() as Array<{ name: string }>
-    ).map((row) => row.name);
-    expect(productColumns).not.toContain("stock_milli");
-    expect(lotColumns).not.toContain("stock_milli");
+    const columnRows = await sql<{ table_name: string; column_name: string }>(
+      `SELECT table_name, column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name IN ('products', 'lots')`,
+    );
+    const columnsOf = (table: string): string[] =>
+      columnRows.filter((row) => row.table_name === table).map((row) => row.column_name);
+    expect(columnsOf("products")).not.toContain("stock_milli");
+    expect(columnsOf("lots")).not.toContain("stock_milli");
 
-    const issueCost = db
-      .prepare("SELECT unit_cost_centavos FROM movements WHERE idempotency_key = 'stock-issue'")
-      .get() as { unit_cost_centavos: number };
-    expect(issueCost.unit_cost_centavos).toBe(5000);
+    const issueCostRows = await sql<{ unit_cost_centavos: number }>(
+      `SELECT unit_cost_centavos FROM movements
+       WHERE idempotency_key = 'stock-issue' AND org_id = $1`,
+      [ORG],
+    );
+    expect(issueCostRows[0]?.unit_cost_centavos).toBe(5000);
   });
 });
 
 describe("overdraw protection", () => {
-  it("rejects a single-lot overdraw and keeps the ledger unchanged", () => {
-    const product = makeProduct();
-    const received = receive(product.id, 1000, { lotCode: "LOT-SMALL", key: "over-receive" });
+  it("rejects a single-lot overdraw and keeps the ledger unchanged", async () => {
+    const product = await makeProduct();
+    const received = await receive(product.id, 1000, { lotCode: "LOT-SMALL", key: "over-receive" });
     const lotId = received.movement.lotId ?? "";
 
-    const explicit = captureError(() =>
+    const explicit = await captureError(() =>
       createMovement(ORG, {
         type: "issue",
         productId: product.id,
@@ -229,7 +238,7 @@ describe("overdraw protection", () => {
     expect(explicit.code).toBe("insufficient_stock");
     expect(explicit.details).toEqual({ availableMilli: 1000 });
 
-    const fefo = captureError(() =>
+    const fefo = await captureError(() =>
       createMovement(ORG, {
         type: "issue",
         productId: product.id,
@@ -244,21 +253,19 @@ describe("overdraw protection", () => {
       availableMilli: 1000,
     });
 
-    const db = getDb();
-    const count = db.prepare("SELECT COUNT(*) AS n FROM movements").get() as { n: number };
-    expect(count.n).toBe(1);
-    expect(stockOf(product.id).stockMilli).toBe(1000);
+    expect(await countRows("movements")).toBe(1);
+    expect((await stockOf(product.id)).stockMilli).toBe(1000);
 
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       lotId,
       quantityMilli: 1000,
       idempotencyKey: "over-exact",
     });
-    expect(stockOf(product.id).stockMilli).toBe(0);
+    expect((await stockOf(product.id)).stockMilli).toBe(0);
 
-    const empty = captureError(() =>
+    const empty = await captureError(() =>
       createMovement(ORG, {
         type: "issue",
         productId: product.id,
@@ -271,29 +278,35 @@ describe("overdraw protection", () => {
     expect(empty.details).toEqual({ availableMilli: 0 });
   });
 
-  it("rejects a direct SQL overdraw at the schema level", () => {
-    const product = makeProduct();
-    const received = receive(product.id, 1000, { lotCode: "LOT-DIRECT", key: "direct-receive" });
-    const db = getDb();
+  it("rejects a direct SQL overdraw at the schema level", async () => {
+    const product = await makeProduct();
+    const received = await receive(product.id, 1000, { lotCode: "LOT-DIRECT", key: "direct-receive" });
     const now = new Date().toISOString();
 
-    expect(() =>
-      db
-        .prepare(
-          `INSERT INTO movements
-           (id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
-           VALUES (?, ?, ?, 'issue', -2000, 5000, NULL, NULL, NULL, ?, 'Admin', ?, ?)`,
-        )
-        .run(randomUUID(), received.movement.lotId, product.id, now, `direct-${randomUUID()}`, now),
-    ).toThrow(/insufficient_stock/);
+    await expect(
+      sql(
+        `INSERT INTO movements
+         (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, 'issue', -2000, 5000, NULL, NULL, NULL, $5, 'Admin', $6, $7)`,
+        [
+          randomUUID(),
+          ORG,
+          received.movement.lotId,
+          product.id,
+          now,
+          `direct-${randomUUID()}`,
+          now,
+        ],
+      ),
+    ).rejects.toThrow(/insufficient_stock/);
 
-    expect(stockOf(product.id).stockMilli).toBe(1000);
+    expect((await stockOf(product.id)).stockMilli).toBe(1000);
   });
 });
 
 describe("idempotent movement creation", () => {
-  it("returns the original movement for a repeated payload and rejects a changed one", () => {
-    const product = makeProduct();
+  it("returns the original movement for a repeated payload and rejects a changed one", async () => {
+    const product = await makeProduct();
     const payload = {
       type: "receive" as const,
       productId: product.id,
@@ -304,33 +317,36 @@ describe("idempotent movement creation", () => {
       idempotencyKey: "duplicate-key",
     };
 
-    const first = createMovement(ORG, payload);
+    const first = await createMovement(ORG, payload);
     expect(first.duplicate).toBeUndefined();
 
-    const second = createMovement(ORG, payload);
+    const second = await createMovement(ORG, payload);
     expect(second.duplicate).toBe(true);
     expect(second.movement.id).toBe(first.movement.id);
     expect(second.movement.quantityMilli).toBe(5000);
 
-    const reuse = captureError(() => createMovement(ORG, { ...payload, quantityMilli: 4000 }));
+    const reuse = await captureError(() =>
+      createMovement(ORG, { ...payload, quantityMilli: 4000 }),
+    );
     expect(reuse.code).toBe("idempotency_reuse");
     expect(reuse.status).toBe(409);
 
     // Reuse is detected before payload validation, so a different payload is
     // reported as a conflict rather than as invalid input.
-    const invalidReuse = captureError(() => createMovement(ORG, { ...payload, quantityMilli: 0 }));
+    const invalidReuse = await captureError(() =>
+      createMovement(ORG, { ...payload, quantityMilli: 0 }),
+    );
     expect(invalidReuse.code).toBe("idempotency_reuse");
 
-    const db = getDb();
-    expect((db.prepare("SELECT COUNT(*) AS n FROM movements").get() as { n: number }).n).toBe(1);
-    expect((db.prepare("SELECT COUNT(*) AS n FROM lots").get() as { n: number }).n).toBe(1);
-    expect(stockOf(product.id).stockMilli).toBe(5000);
+    expect(await countRows("movements")).toBe(1);
+    expect(await countRows("lots")).toBe(1);
+    expect((await stockOf(product.id)).stockMilli).toBe(5000);
   });
 });
 
 describe("offline sync", () => {
-  it("reports duplicates and key reuse without posting twice", () => {
-    const product = makeProduct();
+  it("reports duplicates and key reuse without posting twice", async () => {
+    const product = await makeProduct();
     const input = {
       type: "receive" as const,
       productId: product.id,
@@ -340,8 +356,8 @@ describe("offline sync", () => {
       idempotencyKey: "sync-key",
     };
 
-    const first = createMovement(ORG, input);
-    const results = syncMovements(ORG, [input, { ...input, quantityMilli: 500 }]);
+    const first = await createMovement(ORG, input);
+    const results = await syncMovements(ORG, [input, { ...input, quantityMilli: 500 }]);
 
     expect(results).toHaveLength(2);
     expect(results[0]?.status).toBe("duplicate");
@@ -349,23 +365,22 @@ describe("offline sync", () => {
     expect(results[1]?.status).toBe("conflict");
     expect(results[1]?.message).toMatch(/idempotency/i);
 
-    const db = getDb();
-    expect((db.prepare("SELECT COUNT(*) AS n FROM movements").get() as { n: number }).n).toBe(1);
-    expect(stockOf(product.id).stockMilli).toBe(1000);
+    expect(await countRows("movements")).toBe(1);
+    expect((await stockOf(product.id)).stockMilli).toBe(1000);
   });
 });
 
 describe("FEFO allocation", () => {
-  it("issues from the earliest-expiring lot that can cover the quantity", () => {
-    const product = makeProduct();
-    const late = receive(product.id, 5000, {
+  it("issues from the earliest-expiring lot that can cover the quantity", async () => {
+    const product = await makeProduct();
+    const late = await receive(product.id, 5000, {
       cost: 4000,
       lotCode: "LOT-LATE",
       expiresAt: "2030-01-10T00:00:00.000Z",
       occurredAt: "2026-12-01T08:00:00.000Z",
       key: "fefo-late",
     });
-    const early = receive(product.id, 2000, {
+    const early = await receive(product.id, 2000, {
       cost: 3000,
       lotCode: "LOT-EARLY",
       expiresAt: "2027-01-10T00:00:00.000Z",
@@ -373,7 +388,7 @@ describe("FEFO allocation", () => {
       key: "fefo-early",
     });
 
-    const issued = createMovement(ORG, {
+    const issued = await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 1500,
@@ -386,15 +401,15 @@ describe("FEFO allocation", () => {
     expect(issued.movement.lotId).not.toBe(late.movement.lotId);
   });
 
-  it("allocates one lot at a time and reports the total available when no lot can cover", () => {
-    const product = makeProduct();
-    const early = receive(product.id, 1000, {
+  it("allocates one lot at a time and reports the total available when no lot can cover", async () => {
+    const product = await makeProduct();
+    const early = await receive(product.id, 1000, {
       cost: 5000,
       lotCode: "LOT-TINY",
       expiresAt: "2027-01-10T00:00:00.000Z",
       key: "fefo-tiny",
     });
-    const late = receive(product.id, 5000, {
+    const late = await receive(product.id, 5000, {
       cost: 5000,
       lotCode: "LOT-BULK",
       expiresAt: "2030-01-10T00:00:00.000Z",
@@ -403,7 +418,7 @@ describe("FEFO allocation", () => {
 
     // FEFO order would prefer the tiny lot, but a movement cannot split lots,
     // so the earliest lot that can cover the whole quantity wins.
-    const issued = createMovement(ORG, {
+    const issued = await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 2000,
@@ -411,13 +426,13 @@ describe("FEFO allocation", () => {
     });
     expect(issued.movement.lotId).toBe(late.movement.lotId);
 
-    const earlyStock = getProduct(ORG, product.id).lots.find(
+    const earlyStock = (await getProduct(ORG, product.id)).lots.find(
       (lot) => lot.id === early.movement.lotId,
     );
     expect(earlyStock?.stockMilli).toBe(1000);
-    expect(stockOf(product.id).stockMilli).toBe(4000);
+    expect((await stockOf(product.id)).stockMilli).toBe(4000);
 
-    const error = captureError(() =>
+    const error = await captureError(() =>
       createMovement(ORG, {
         type: "issue",
         productId: product.id,
@@ -431,22 +446,22 @@ describe("FEFO allocation", () => {
       largestLotMilli: 3000,
       availableMilli: 4000,
     });
-    expect(stockOf(product.id).stockMilli).toBe(4000);
+    expect((await stockOf(product.id)).stockMilli).toBe(4000);
   });
 
-  it("puts lots with no expiry behind dated lots", () => {
-    const product = makeProduct();
-    const undated = receive(product.id, 5000, {
+  it("puts lots with no expiry behind dated lots", async () => {
+    const product = await makeProduct();
+    const undated = await receive(product.id, 5000, {
       lotCode: "LOT-UNDATED",
       key: "fefo-undated",
     });
-    const dated = receive(product.id, 5000, {
+    const dated = await receive(product.id, 5000, {
       lotCode: "LOT-DATED",
       expiresAt: "2030-01-10T00:00:00.000Z",
       key: "fefo-dated",
     });
 
-    const issued = createMovement(ORG, {
+    const issued = await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 1000,
@@ -458,9 +473,9 @@ describe("FEFO allocation", () => {
 });
 
 describe("movement validation", () => {
-  it("requires reasons, lots and costs before writing anything", () => {
-    const product = makeProduct();
-    const received = receive(product.id, 5000, { lotCode: "LOT-VALID", key: "valid-receive" });
+  it("requires reasons, lots and costs before writing anything", async () => {
+    const product = await makeProduct();
+    const received = await receive(product.id, 5000, { lotCode: "LOT-VALID", key: "valid-receive" });
     const lotId = received.movement.lotId ?? "";
 
     const cases: Array<{ name: string; input: Parameters<typeof createMovement>[1] }> = [
@@ -570,15 +585,14 @@ describe("movement validation", () => {
     ];
 
     for (const testCase of cases) {
-      const error = captureError(() => createMovement(ORG, testCase.input));
+      const error = await captureError(() => createMovement(ORG, testCase.input));
       expect(error.code, testCase.name).toBe("invalid_input");
     }
 
-    const db = getDb();
-    expect((db.prepare("SELECT COUNT(*) AS n FROM movements").get() as { n: number }).n).toBe(1);
-    expect(stockOf(product.id).stockMilli).toBe(5000);
+    expect(await countRows("movements")).toBe(1);
+    expect((await stockOf(product.id)).stockMilli).toBe(5000);
 
-    const validAdjust = createMovement(ORG, {
+    const validAdjust = await createMovement(ORG, {
       type: "adjust",
       direction: "out",
       productId: product.id,
@@ -589,23 +603,20 @@ describe("movement validation", () => {
     });
     expect(validAdjust.movement.quantityMilli).toBe(-100);
     expect(validAdjust.movement.reason).toBe("trim loss");
-    expect(stockOf(product.id).stockMilli).toBe(4900);
+    expect((await stockOf(product.id)).stockMilli).toBe(4900);
   });
 
-  it("keeps the movements table append-only and reason-checked", () => {
-    const product = makeProduct();
-    const received = receive(product.id, 5000, { lotCode: "LOT-IMMUTABLE", key: "immutable" });
-    const db = getDb();
+  it("keeps the movements table append-only and reason-checked", async () => {
+    const product = await makeProduct();
+    const received = await receive(product.id, 5000, { lotCode: "LOT-IMMUTABLE", key: "immutable" });
     const now = new Date().toISOString();
 
-    expect(() =>
-      db
-        .prepare(
-          `INSERT INTO movements
-           (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
-           VALUES (?, ?, ?, ?, 'waste', -100, 5000, NULL, NULL, NULL, ?, 'Admin', ?, ?)`,
-        )
-        .run(
+    await expect(
+      sql(
+        `INSERT INTO movements
+         (id, org_id, lot_id, product_id, type, quantity_milli, unit_cost_centavos, reason, note, reference, occurred_at, created_by, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, 'waste', -100, 5000, NULL, NULL, NULL, $5, 'Admin', $6, $7)`,
+        [
           randomUUID(),
           ORG,
           received.movement.lotId,
@@ -613,39 +624,43 @@ describe("movement validation", () => {
           now,
           `no-reason-${randomUUID()}`,
           now,
-        ),
-    ).toThrow(/constraint/i);
+        ],
+      ),
+    ).rejects.toThrow(/constraint/i);
 
-    expect(() =>
-      db.prepare("UPDATE movements SET quantity_milli = 1 WHERE id = ?").run(received.movement.id),
-    ).toThrow(/append-only/i);
+    await expect(
+      sql("UPDATE movements SET quantity_milli = 1 WHERE id = $1 AND org_id = $2", [
+        received.movement.id,
+        ORG,
+      ]),
+    ).rejects.toThrow(/append-only/i);
 
-    expect(() =>
-      db.prepare("DELETE FROM movements WHERE id = ?").run(received.movement.id),
-    ).toThrow(/append-only/i);
+    await expect(
+      sql("DELETE FROM movements WHERE id = $1 AND org_id = $2", [received.movement.id, ORG]),
+    ).rejects.toThrow(/append-only/i);
 
-    expect(stockOf(product.id).stockMilli).toBe(5000);
+    expect((await stockOf(product.id)).stockMilli).toBe(5000);
   });
 });
 
 describe("dashboard and report money", () => {
-  it("reports centavos consistently without double division or missing lot cost", () => {
-    const product = makeProduct();
-    const received = receive(product.id, 2500, {
+  it("reports centavos consistently without double division or missing lot cost", async () => {
+    const product = await makeProduct();
+    const received = await receive(product.id, 2500, {
       cost: 6500,
       lotCode: "LOT-MONEY",
       key: "money-receive",
     });
     const lotId = received.movement.lotId ?? "";
 
-    const issued = createMovement(ORG, {
+    const issued = await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       lotId,
       quantityMilli: 1000,
       idempotencyKey: "money-issue",
     });
-    const wasted = createMovement(ORG, {
+    const wasted = await createMovement(ORG, {
       type: "waste",
       productId: product.id,
       lotId,
@@ -657,20 +672,20 @@ describe("dashboard and report money", () => {
     expect(issued.movement.unitCostCentavos).toBe(6500);
     expect(wasted.movement.unitCostCentavos).toBe(6500);
 
-    expect(stockOf(product.id).stockMilli).toBe(1000);
-    expect(stockOf(product.id).valueCentavos).toBe(6500);
+    expect((await stockOf(product.id)).stockMilli).toBe(1000);
+    expect((await stockOf(product.id)).valueCentavos).toBe(6500);
 
-    const productDetail = getProduct(ORG, product.id).product;
+    const productDetail = (await getProduct(ORG, product.id)).product;
     expect(productDetail.valueCentavos).toBe(6500);
 
-    const dashboard = getDashboard(ORG);
+    const dashboard = await getDashboard(ORG);
     expect(dashboard.kpis.inventoryValueCentavos).toBe(6500);
     expect(dashboard.kpis.waste7dCentavos).toBe(3250);
     expect(dashboard.categoryBreakdown).toEqual([
       { category: "Test category", valueCentavos: 6500 },
     ]);
 
-    const report = getReports(ORG, 7);
+    const report = await getReports(ORG, 7);
     expect(report.days).toBe(7);
     expect(report.totals.receivedCentavos).toBe(16250);
     expect(report.totals.issuedCentavos).toBe(6500);
@@ -691,11 +706,11 @@ describe("dashboard and report money", () => {
 });
 
 describe("client cost trust", () => {
-  it("ignores a client cost on an outbound movement", () => {
-    const product = makeProduct();
-    receive(product.id, 1000, { cost: 5000, lotCode: "LOT-COST", key: "cost-receive" });
+  it("ignores a client cost on an outbound movement", async () => {
+    const product = await makeProduct();
+    await receive(product.id, 1000, { cost: 5000, lotCode: "LOT-COST", key: "cost-receive" });
 
-    const issued = createMovement(ORG, {
+    const issued = await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 100,
@@ -708,15 +723,15 @@ describe("client cost trust", () => {
 });
 
 describe("settings validation", () => {
-  it("rejects invalid numeric values instead of silently coercing", () => {
-    expect(() => updateSettings(ORG, { expiryWarningDays: "abc" })).toThrow(AppError);
-    expect(() => updateSettings(ORG, { expiryWarningDays: "0" })).toThrow(AppError);
-    expect(() => updateSettings(ORG, { lowStockDefaultMilli: "-1" })).toThrow(AppError);
-    expect(() => updateSettings(ORG, { currency: "peso" })).toThrow(AppError);
+  it("rejects invalid numeric values instead of silently coercing", async () => {
+    await expect(updateSettings(ORG, { expiryWarningDays: "abc" })).rejects.toThrow(AppError);
+    await expect(updateSettings(ORG, { expiryWarningDays: "0" })).rejects.toThrow(AppError);
+    await expect(updateSettings(ORG, { lowStockDefaultMilli: "-1" })).rejects.toThrow(AppError);
+    await expect(updateSettings(ORG, { currency: "peso" })).rejects.toThrow(AppError);
   });
 
-  it("accepts and normalizes valid values", () => {
-    const settings = updateSettings(ORG, {
+  it("accepts and normalizes valid values", async () => {
+    const settings = await updateSettings(ORG, {
       storeName: "  Test Stall  ",
       currency: "php",
       expiryWarningDays: "5",
@@ -728,15 +743,15 @@ describe("settings validation", () => {
 });
 
 describe("pagination", () => {
-  it("pages movements newest-first with stable ordering, totals and filters", () => {
-    const product = makeProduct();
+  it("pages movements newest-first with stable ordering, totals and filters", async () => {
+    const product = await makeProduct();
     for (let day = 1; day <= 7; day += 1) {
-      receive(product.id, 1000, {
+      await receive(product.id, 1000, {
         occurredAt: `2026-12-0${day}T08:00:00.000Z`,
         key: `page-receive-${day}`,
       });
     }
-    createMovement(ORG, {
+    await createMovement(ORG, {
       type: "issue",
       productId: product.id,
       quantityMilli: 1000,
@@ -744,7 +759,7 @@ describe("pagination", () => {
       idempotencyKey: "page-issue",
     });
 
-    const first = listMovementsPage(ORG, {}, { page: 1, pageSize: 2 });
+    const first = await listMovementsPage(ORG, {}, { page: 1, pageSize: 2 });
     expect(first.total).toBe(8);
     expect(first.page).toBe(1);
     expect(first.pageSize).toBe(2);
@@ -754,12 +769,12 @@ describe("pagination", () => {
       "2026-12-06T08:00:00.000Z",
     ]);
 
-    const repeated = listMovementsPage(ORG, {}, { page: 1, pageSize: 2 });
+    const repeated = await listMovementsPage(ORG, {}, { page: 1, pageSize: 2 });
     expect(repeated.items.map((movement) => movement.id)).toEqual(
       first.items.map((movement) => movement.id),
     );
 
-    const second = listMovementsPage(ORG, {}, { page: 2, pageSize: 2 });
+    const second = await listMovementsPage(ORG, {}, { page: 2, pageSize: 2 });
     expect(second.items).toHaveLength(2);
     expect(second.items.some((movement) => first.items.some((row) => row.id === movement.id))).toBe(
       false,
@@ -778,11 +793,11 @@ describe("pagination", () => {
       hasNext: true,
     });
 
-    const last = listMovementsPage(ORG, {}, { page: 4, pageSize: 2 });
+    const last = await listMovementsPage(ORG, {}, { page: 4, pageSize: 2 });
     expect(last.items).toHaveLength(2);
     expect(last.items[1]?.occurredAt).toBe("2026-11-30T08:00:00.000Z");
 
-    const beyond = listMovementsPage(ORG, {}, { page: 9, pageSize: 2 });
+    const beyond = await listMovementsPage(ORG, {}, { page: 9, pageSize: 2 });
     expect(beyond.items).toEqual([]);
     expect(beyond.total).toBe(8);
     expect(paginationMeta(beyond.total, beyond.page, beyond.pageSize)).toMatchObject({
@@ -793,14 +808,18 @@ describe("pagination", () => {
       hasNext: false,
     });
 
-    const receives = listMovementsPage(ORG, { type: "receive" }, { page: 1, pageSize: 3 });
+    const receives = await listMovementsPage(ORG, { type: "receive" }, { page: 1, pageSize: 3 });
     expect(receives.total).toBe(7);
     expect(receives.items).toHaveLength(3);
-    const receivesLast = listMovementsPage(ORG, { type: "receive" }, { page: 3, pageSize: 3 });
+    const receivesLast = await listMovementsPage(
+      ORG,
+      { type: "receive" },
+      { page: 3, pageSize: 3 },
+    );
     expect(receivesLast.total).toBe(7);
     expect(receivesLast.items).toHaveLength(1);
 
-    const empty = listMovementsPage(ORG, { type: "waste" }, { page: 1, pageSize: 25 });
+    const empty = await listMovementsPage(ORG, { type: "waste" }, { page: 1, pageSize: 25 });
     expect(empty.total).toBe(0);
     expect(empty.items).toEqual([]);
     expect(paginationMeta(empty.total, empty.page, empty.pageSize)).toMatchObject({
@@ -811,18 +830,18 @@ describe("pagination", () => {
       hasNext: false,
     });
 
-    expect(captureError(() => listMovementsPage(ORG, {}, { page: 0, pageSize: 25 }))).toMatchObject(
-      { code: "invalid_input" },
-    );
     expect(
-      captureError(() => listMovementsPage(ORG, {}, { page: 1, pageSize: 101 })),
+      await captureError(() => listMovementsPage(ORG, {}, { page: 0, pageSize: 25 })),
+    ).toMatchObject({ code: "invalid_input" });
+    expect(
+      await captureError(() => listMovementsPage(ORG, {}, { page: 1, pageSize: 101 })),
     ).toMatchObject({ code: "invalid_input" });
   });
 
-  it("pages products by name with filtered totals and categories", () => {
+  it("pages products by name with filtered totals and categories", async () => {
     const names = ["PAGE Alpha", "PAGE Bravo", "PAGE Charlie", "PAGE Delta", "PAGE Echo"];
     for (const [index, name] of names.entries()) {
-      createProduct(ORG, {
+      await createProduct(ORG, {
         sku: `PAGE-${index}`,
         name,
         category: "Test category",
@@ -830,42 +849,42 @@ describe("pagination", () => {
       });
     }
 
-    const all = listProducts(ORG, { q: "PAGE" });
+    const all = await listProducts(ORG, { q: "PAGE" });
     expect(all).toHaveLength(5);
 
-    const first = listProductsPage(ORG, { q: "PAGE" }, { page: 1, pageSize: 2 });
+    const first = await listProductsPage(ORG, { q: "PAGE" }, { page: 1, pageSize: 2 });
     expect(first.total).toBe(5);
     expect(first.items).toHaveLength(2);
     expect(first.items[0]?.name).toBe("PAGE Alpha");
     expect(first.categories).toContain("Test category");
     expect(first.filteredValueCentavos).toBe(0);
 
-    const second = listProductsPage(ORG, { q: "PAGE" }, { page: 2, pageSize: 2 });
-    const third = listProductsPage(ORG, { q: "PAGE" }, { page: 3, pageSize: 2 });
+    const second = await listProductsPage(ORG, { q: "PAGE" }, { page: 2, pageSize: 2 });
+    const third = await listProductsPage(ORG, { q: "PAGE" }, { page: 3, pageSize: 2 });
     expect([...first.items, ...second.items, ...third.items].map((product) => product.id)).toEqual(
       all.map((product) => product.id),
     );
     expect(second.items).toHaveLength(2);
     expect(third.items).toHaveLength(1);
 
-    const beyond = listProductsPage(ORG, { q: "PAGE" }, { page: 9, pageSize: 2 });
+    const beyond = await listProductsPage(ORG, { q: "PAGE" }, { page: 9, pageSize: 2 });
     expect(beyond.total).toBe(5);
     expect(beyond.items).toEqual([]);
     expect(beyond.categories).toContain("Test category");
 
-    const none = listProductsPage(ORG, { q: "PAGE nothing" }, { page: 1, pageSize: 2 });
+    const none = await listProductsPage(ORG, { q: "PAGE nothing" }, { page: 1, pageSize: 2 });
     expect(none.total).toBe(0);
     expect(none.items).toEqual([]);
 
-    expect(captureError(() => listProductsPage(ORG, {}, { page: 1, pageSize: 0 }))).toMatchObject({
-      code: "invalid_input",
-    });
+    expect(
+      await captureError(() => listProductsPage(ORG, {}, { page: 1, pageSize: 0 })),
+    ).toMatchObject({ code: "invalid_input" });
   });
 });
 
 describe("catalog barcode", () => {
-  it("creates, finds, updates and protects a unique barcode", () => {
-    const product = createProduct(ORG, {
+  it("creates, finds, updates and protects a unique barcode", async () => {
+    const product = await createProduct(ORG, {
       sku: "VEG-BAR-1",
       barcode: "4800000000901",
       name: "Barcode test",
@@ -874,11 +893,11 @@ describe("catalog barcode", () => {
       reorderPointMilli: 1000,
     });
     expect(product.barcode).toBe("4800000000901");
-    expect(listProducts(ORG, { q: "4800000000901" }).map((entry) => entry.id)).toContain(
+    expect((await listProducts(ORG, { q: "4800000000901" })).map((entry) => entry.id)).toContain(
       product.id,
     );
 
-    expect(() =>
+    await expect(
       createProduct(ORG, {
         sku: "VEG-BAR-2",
         barcode: "4800000000901",
@@ -886,11 +905,11 @@ describe("catalog barcode", () => {
         category: "Test category",
         unit: "kg",
       }),
-    ).toThrow(AppError);
+    ).rejects.toThrow(AppError);
 
-    const updated = updateProduct(ORG, product.id, { barcode: "4800000000902" });
+    const updated = await updateProduct(ORG, product.id, { barcode: "4800000000902" });
     expect(updated.barcode).toBe("4800000000902");
-    expect(listProducts(ORG, { q: "4800000000902" }).map((entry) => entry.id)).toContain(
+    expect((await listProducts(ORG, { q: "4800000000902" })).map((entry) => entry.id)).toContain(
       product.id,
     );
   });
