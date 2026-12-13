@@ -187,9 +187,9 @@ function checkDatabaseUrl(problems, warnings) {
   if (!url.username || !url.password) {
     problems.push("SUPABASE_DB_URL must include the database user and password.");
   }
-  if (!/sslmode=require/i.test(dbUrl)) {
+  if (!/sslmode=(require|no-verify)/i.test(dbUrl)) {
     warnings.push(
-      "SUPABASE_DB_URL does not set sslmode=require; Supabase poolers normally require TLS.",
+      "SUPABASE_DB_URL does not set sslmode=no-verify; Supabase poolers require TLS.",
     );
   }
 }
