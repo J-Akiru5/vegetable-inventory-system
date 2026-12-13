@@ -12,7 +12,7 @@ import type {
 import { useSync } from "@/lib/offline/sync";
 import { ImportIssueList } from "./import-issue-list";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 const KIND_ORDER: ImportKind[] = ["products", "suppliers", "opening_stock", "movements"];
 
@@ -112,7 +112,7 @@ export function ImportPanel() {
     if (next.size > MAX_FILE_BYTES) {
       setFile(null);
       setFileError(
-        `That file is ${formatBytes(next.size)}. The limit is 10 MB; split it into smaller files.`,
+        `That file is ${formatBytes(next.size)}. The limit is 4 MB; split it into smaller files.`,
       );
       return;
     }
@@ -237,7 +237,7 @@ export function ImportPanel() {
       </p>
 
       <div className="mt-4 border-t border-line/70 pt-4">
-        <Label htmlFor={fileId} hint="CSV · 10 MB · 20,000 rows">
+        <Label htmlFor={fileId} hint="CSV · 4 MB · 20,000 rows">
           CSV file
         </Label>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

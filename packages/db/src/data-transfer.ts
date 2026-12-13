@@ -22,7 +22,9 @@ export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export const IMPORT_SCHEMA_VERSION = 1;
 export const MAX_IMPORT_ROWS = 20_000;
-export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+// Vercel Functions cap request bodies at 4.5 MB. Keep the synchronous import
+// inside that limit so the UI never offers a file the hosted route rejects.
+export const MAX_IMPORT_BYTES = 4 * 1024 * 1024;
 export const MAX_STORED_ISSUES = 500;
 export const MAX_PREVIEW_ROWS = 50;
 

@@ -12,7 +12,7 @@ import Papa from "papaparse";
  * CSV transport for imports and exports.
  *
  * Parsing is RFC 4180 through Papa Parse: quoted fields, doubled quotes,
- * embedded newlines and CRLF/LF are handled. The parser is bounded: a 10 MB
+ * embedded newlines and CRLF/LF are handled. The parser is bounded: a 4 MB
  * file and 20,000 data rows for the synchronous preview/apply path. Anything
  * larger is refused before a database job is created.
  *

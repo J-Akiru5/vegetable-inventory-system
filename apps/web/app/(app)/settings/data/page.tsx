@@ -88,7 +88,7 @@ export default function DataSettingsPage() {
               already in that unit; a decimal such as 2.5 or 45.00 is converted exactly.
             </li>
             <li>
-              Imports are synchronous up to 20,000 rows and 10 MB. Larger files need the
+              Imports are synchronous up to 20,000 rows and 4 MB. Larger files need the
               background-chunking slice; they are refused rather than partially applied.
             </li>
             <li>
