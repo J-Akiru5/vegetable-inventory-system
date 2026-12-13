@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@vis/ui";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { LogIn, RefreshCw, TriangleAlert } from "lucide-react";
 import { relativeTime } from "@/lib/client/format";
 import { useSync } from "@/lib/offline/sync";
 
@@ -12,12 +12,16 @@ export function SyncChip({
   variant?: "compact" | "full";
   surface?: "paper" | "dark";
 }) {
-  const { online, syncing, pending, conflicts, lastSyncedAt, flush } = useSync();
+  const { online, syncing, authRequired, pending, conflicts, lastSyncedAt, flush } = useSync();
 
-  const tone = conflicts > 0 ? "bad" : !online ? "warn" : pending > 0 ? "warn" : "good";
+  const tone =
+    authRequired || conflicts > 0 ? "bad" : !online ? "warn" : pending > 0 ? "warn" : "good";
   const dot = tone === "bad" ? "bg-beet" : tone === "warn" ? "bg-carrot" : "bg-celery";
-  const label =
-    conflicts > 0
+  const label = authRequired
+    ? pending > 0
+      ? `Sign in · ${pending} queued`
+      : "Sign in again"
+    : conflicts > 0
       ? `${conflicts} conflict${conflicts === 1 ? "" : "s"}`
       : !online
         ? pending > 0
@@ -32,16 +36,22 @@ export function SyncChip({
                 ? `Synced ${relativeTime(lastSyncedAt)}`
                 : "Up to date"
               : "Synced";
-  const canFlush = online && pending > 0 && !syncing;
-  const title = canFlush
-    ? `${pending} movement${pending === 1 ? "" : "s"} waiting. Sync now.`
-    : conflicts > 0
-      ? "Some queued movements need attention in More → Sync."
-      : !online
-        ? "Offline. New movements are saved on this device."
-        : lastSyncedAt
-          ? `Last sync ${relativeTime(lastSyncedAt)}.`
-          : "No movement sync yet. Recorded movements sync immediately when online.";
+  const canFlush = online && pending > 0 && !syncing && !authRequired;
+  const queuedStayLabel =
+    pending > 0
+      ? `${pending} queued movement${pending === 1 ? "" : "s"} ${pending === 1 ? "stays" : "stay"} on this device until you sign in again.`
+      : "Queued movements stay on this device until you sign in again.";
+  const title = authRequired
+    ? `Your session expired. ${queuedStayLabel}`
+    : canFlush
+      ? `${pending} movement${pending === 1 ? "" : "s"} waiting. Sync now.`
+      : conflicts > 0
+        ? "Some queued movements need attention in More → Sync."
+        : !online
+          ? "Offline. New movements are saved on this device."
+          : lastSyncedAt
+            ? `Last sync ${relativeTime(lastSyncedAt)}.`
+            : "No movement sync yet. Recorded movements sync immediately when online.";
 
   return (
     <button
@@ -68,6 +78,7 @@ export function SyncChip({
           aria-hidden="true"
         />
       ) : null}
+      {!syncing && authRequired ? <LogIn size={11} aria-hidden="true" /> : null}
       {!syncing && canFlush ? <RefreshCw size={11} aria-hidden="true" /> : null}
       {conflicts > 0 ? <TriangleAlert size={11} aria-hidden="true" /> : null}
     </button>

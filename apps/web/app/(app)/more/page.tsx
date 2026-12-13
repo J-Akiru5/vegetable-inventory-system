@@ -12,6 +12,7 @@ import {
   ShoppingBasket,
   Smartphone,
   Sparkles,
+  TriangleAlert,
   Truck,
   Wifi,
   WifiOff,
@@ -110,6 +111,26 @@ export default function MorePage() {
         description={t("more.description")}
       />
 
+      {sync.authRequired ? (
+        <div
+          role="status"
+          className="mt-6 flex items-start gap-3 border border-beet/40 bg-beet/5 px-4 py-4"
+        >
+          <TriangleAlert size={18} className="mt-0.5 shrink-0 text-beet" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-[15.5px] font-semibold">{t("error.session")}</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
+              {sync.pending > 0
+                ? `${sync.pending} queued movement${sync.pending === 1 ? "" : "s"} ${sync.pending === 1 ? "is" : "are"} still on this device. Sign in again to sync ${sync.pending === 1 ? "it" : "them"}.`
+                : "Queued movements stay on this device until you sign in again."}
+            </p>
+            <Link href="/login?next=%2Fmore" className="mt-2 inline-block">
+              <Button size="sm">{t("login.submit")}</Button>
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-6 grid gap-9 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-9">
           {session && session.memberships.length > 1 ? (
@@ -163,7 +184,7 @@ export default function MorePage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => void sync.flush()}
-                  disabled={!sync.online || sync.syncing || sync.pending === 0}
+                  disabled={!sync.online || sync.syncing || sync.authRequired || sync.pending === 0}
                 >
                   <RefreshCw size={13} className={sync.syncing ? "animate-spin" : ""} />
                   {t("common.syncNow")}
@@ -228,7 +249,7 @@ export default function MorePage() {
                         variant="secondary"
                         size="sm"
                         onClick={() => row.id !== undefined && void sync.retryConflict(row.id)}
-                        disabled={!sync.online}
+                        disabled={!sync.online || sync.authRequired}
                       >
                         {t("more.retry")}
                       </Button>

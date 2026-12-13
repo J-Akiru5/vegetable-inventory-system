@@ -3,6 +3,7 @@
 
 import type { CatalogSnapshot } from "@/lib/client/types";
 import { getDb } from "./db";
+import { cacheScopePrefix } from "./tenant";
 
 export interface CachedValue<T> {
   data: T;
@@ -78,10 +79,16 @@ export async function setMeta(key: string, value: string | number): Promise<void
   }
 }
 
+/**
+ * Clear cached reads for one organization. Queued movements live in the
+ * outbox and are deliberately never touched here.
+ */
 export async function clearCaches(orgId: string): Promise<void> {
   try {
+    const prefix = cacheScopePrefix(orgId);
+    if (!prefix) return;
     const db = getDb();
-    const keys = await db.apiCache.filter((row) => row.key.startsWith(`${orgId}:`)).primaryKeys();
+    const keys = await db.apiCache.filter((row) => row.key.startsWith(prefix)).primaryKeys();
     await db.apiCache.bulkDelete(keys);
     await db.catalog.delete(orgId);
     await db.meta.delete(`lastCatalogSync:${orgId}`);
