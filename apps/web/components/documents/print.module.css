@@ -240,6 +240,9 @@
 
 .receiptBody {
   width: 72mm;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .receiptHeader {
@@ -397,7 +400,6 @@
   .a4,
   .receipt {
     width: auto;
-    min-height: 0;
   }
 
   .table thead {
