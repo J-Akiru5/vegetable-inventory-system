@@ -7,9 +7,9 @@ import type { ImportApplyResponse, ImportKind, ImportPreviewResponse } from "./t
 
 export class DataTransferError extends Error {
   readonly status: number;
-  readonly details: ImportPreviewResponse | null;
+  readonly details: unknown;
 
-  constructor(message: string, status: number, details: ImportPreviewResponse | null = null) {
+  constructor(message: string, status: number, details: unknown = null) {
     super(message);
     this.name = "DataTransferError";
     this.status = status;
@@ -21,7 +21,7 @@ interface ErrorEnvelope {
   error?: {
     code?: string;
     message?: string;
-    details?: ImportPreviewResponse;
+    details?: unknown;
   };
 }
 

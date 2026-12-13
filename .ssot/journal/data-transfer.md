@@ -38,6 +38,8 @@
 - Impeccable detector on the new UI (`detect --json --changed` from `apps/web`) — **`[]`**, no findings.
 - Biome on the owned paths — clean. Repo-wide `pnpm lint` still fails on the pre-existing
   `docs/documents-brief.md` formatting error, not on this branch's files.
+- Test harness: both Vitest configs now use `maxWorkers: 1` because Vitest 5 no longer honours
+  `fileParallelism`; the shared disposable database was otherwise truncated by a parallel file mid-test.
 
 ### Deferred / notes
 

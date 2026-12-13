@@ -70,6 +70,13 @@ function actionTone(action: ImportPreviewResponse["preview"][number]["action"]) 
   return "bad" as const;
 }
 
+/** Error details are only a preview payload for a 422, not for a 400 parse error. */
+function previewDetails(value: unknown): ImportPreviewResponse | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as Partial<ImportPreviewResponse>;
+  return candidate.jobId && candidate.counts ? (candidate as ImportPreviewResponse) : null;
+}
+
 export function ImportPanel() {
   const sync = useSync();
   const kindId = useId();
@@ -137,9 +144,8 @@ export function ImportPanel() {
       setPreview(response);
       if (!idempotencyKey) setIdempotencyKey(newIdempotencyKey());
     } catch (caught) {
-      if (caught instanceof DataTransferError && caught.details) {
-        setPreview(caught.details);
-      }
+      const details = caught instanceof DataTransferError ? previewDetails(caught.details) : null;
+      if (details) setPreview(details);
       setError(describeError(caught));
     } finally {
       setBusy(null);
@@ -173,9 +179,8 @@ export function ImportPanel() {
       sync.notifyDataChanged();
       void sync.refreshCatalog();
     } catch (caught) {
-      if (caught instanceof DataTransferError && caught.details) {
-        setPreview(caught.details);
-      }
+      const details = caught instanceof DataTransferError ? previewDetails(caught.details) : null;
+      if (details) setPreview(details);
       setError(describeError(caught));
     } finally {
       setBusy(null);
