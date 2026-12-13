@@ -1,6 +1,7 @@
 // Typed fetch layer over the frozen API contract. Same-origin only.
 
 import { type Locale, translate } from "../i18n";
+import { clearStoredSessionSnapshot, saveSessionSnapshot } from "./session-cache";
 import type {
   AiProviderConfig,
   AiProvidersResponse,
@@ -139,17 +140,32 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
-  logout: () => request<{ ok: true }>("/api/auth/logout", { method: "POST" }),
+  logout: async () => {
+    try {
+      return await request<{ ok: true }>("/api/auth/logout", { method: "POST" });
+    } finally {
+      // The user asked this device to sign out, so a later offline reload must
+      // not resurrect the snapshot even when the network call itself failed.
+      clearStoredSessionSnapshot();
+    }
+  },
   switchOrg: (orgId: string) =>
     request<{ ok: true; session: SessionData }>("/api/auth/org", {
       method: "POST",
       body: JSON.stringify({ orgId }),
     }),
-  changePassword: (input: { currentPassword: string; newPassword: string }) =>
-    request<{ ok: true; session: SessionData }>("/api/auth/profile", {
+  changePassword: async (input: { currentPassword: string; newPassword: string }) => {
+    const response = await request<{ ok: true; session: SessionData }>("/api/auth/profile", {
       method: "PATCH",
       body: JSON.stringify(input),
-    }),
+    });
+    // A profile update can change the display identity and permissions. The
+    // settings page does not adopt the returned session, so refresh the
+    // offline snapshot here; a wrong current password throws and leaves the
+    // valid snapshot untouched.
+    saveSessionSnapshot(response.session);
+    return response;
+  },
 
   assistant: (messages: Array<{ role: "user" | "assistant"; content: string }>, locale: string) =>
     request<AssistantReply>("/api/ai/chat", {
