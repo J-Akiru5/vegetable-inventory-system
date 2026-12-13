@@ -101,6 +101,8 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-046 | Postgres CI and developer workflow | ci subagent | #24 | complete (6d8d7e9, merged) |
 | VIS-048 | Material 3 mobile experience + Hiligaynon phone default | mobile subagent | #24 | complete (merged, QA passed) |
 | VIS-049 | Brand research, naming and logo direction | brand subagent | #24 | complete (502467b, merged; Matuod recommendation) |
+| VIS-050 | Receipt/stock-slip documents with A4 + 80mm PDF | documents subagent | #25 | in progress |
+| VIS-051 | Validated CSV/XLSX import and export | data-transfer subagent | #25 | in progress |
 | VIS-047 | Postgres test suite (33 DB + 17 route tests) | test subagent | #24 | complete (f31e4ee, merged) |
 
 ## 6. API contract
