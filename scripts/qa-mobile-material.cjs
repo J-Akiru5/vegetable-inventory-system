@@ -310,4 +310,3 @@ async function login(page, submitText, account = mary) {
   console.error(error.stack || error.message);
   process.exit(1);
 });
-
