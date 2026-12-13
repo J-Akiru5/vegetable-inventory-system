@@ -54,7 +54,7 @@ The rule: **the ledger is the truth; the document is a frozen snapshot of a mome
 | **Delivery receipt (DR) to a customer** | Customer received goods. | Issue movement can record stock out. | Customer, order, price, delivery address, proof of delivery. | **Later.** Needs sales/customer. |
 | **Statement of account (SOA)** | Running balance owed or due. | Supplier SOA can be derived from receive movements and costs. | Customer SOA needs sales and payments. | **Supplier SOA later; customer SOA after sales.** |
 | **Sales receipt / cash receipt** | Customer paid for goods. | No sale price, payment method, customer or tax on the ledger. | A sales module: price, discount, payment, tender/change, customer optional, tax. | **Later.** Do not fake it with an issue slip. |
-| **BIR Invoice / Official Receipt** | Tax evidence of sale/payment. | Nothing. | BIR registration, ATP or PTU/AC, approved serials, required fields, retention. | **Gated phase 3.** Not a template exercise. |
+| **BIR Invoice (and supplementary Official Receipt)** | Tax evidence of sale/payment; the invoice is primary, the OR is supplementary. | Nothing. | BIR registration, ATP or PTU/AC, approved serials, required fields, retention. | **Gated phase 3.** Not a template exercise. |
 
 **Inferred:** when the owner says "receipt printing", they most likely mean a slip for a stock event (a crate in, a kilo out, a spoiled pile), not a POS sale. The current product records no sale, so a sales receipt would be a new module wearing a print template. Confirm this before building.
 
@@ -107,7 +107,7 @@ documents 1 ── n document_lines ── 0..1 movements
 | --- | --- | --- |
 | **Not BIR-registered** | An internal sales acknowledgement / stock slip, clearly marked **not an official receipt or invoice**, for the stall's own records. It has no BIR validity. | Print `Invoice`, `Official Receipt`, `VAT`, a fake TIN, or an ATP/PTU number. Do not imply tax compliance. |
 | **BIR-registered, non-VAT, manual** | A **Non-VAT Invoice** printed by a BIR-accredited printer under an **ATP**, with the approved serial range and required fields. A separate **Acknowledgement Receipt** may be issued on collection as a supplementary document, stamped `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` | Use an ordinary receipt as the primary invoice; issue a VAT invoice; reset or reuse serials. |
-| **BIR-registered, non-VAT, POS/CAS** | A system-generated **Non-VAT Invoice** from a registered POS/CAS, with the MIN/PTU or ACCN footer, six-digit-plus serial, and `REPRINT` on copies. | Operate the system before the PTU/AC is issued; skip the `EXEMPT` or `SSPT` breakdown. |
+| **BIR-registered, non-VAT, POS/CAS** | A system-generated **Non-VAT Invoice** from a registered POS/CAS, with the POS MIN/PTU footer or the CAS PTU/ACCN footer, six-digit-plus serial, and `REPRINT` on copies. | Operate the system before the PTU/AC is issued; skip the `EXEMPT` or `SSPT` breakdown. |
 | **VAT-registered** | A **VAT Invoice** for every sale, with VAT shown separately, and the VATable/exempt/zero-rated breakdown where mixed. | Issue a non-VAT invoice for a VAT sale; omit VAT. |
 | **Micro, using a registered POS** | The same as the POS/CAS row, but not required to issue **electronic** invoices. | Assume "micro" means "no invoicing at all". |
 
