@@ -99,6 +99,8 @@ Everything runs locally: Next.js monolith, SQLite, IndexedDB cache, no cloud.
 | VIS-044 | Vercel production config and env validation | deploy subagent | #24 | complete (1abdc0e, merged) |
 | VIS-045 | Offline auth-session persistence | offline-auth subagent | #24 | in progress |
 | VIS-046 | Postgres CI and developer workflow | ci subagent | #24 | in progress |
+| VIS-048 | Material 3 mobile experience + Hiligaynon phone default | mobile subagent | #24 | in progress |
+| VIS-049 | Brand research, naming and logo direction | brand subagent | #24 | in progress |
 | VIS-047 | Postgres test suite (33 DB + 17 route tests) | test subagent | #24 | complete (f31e4ee, merged) |
 
 ## 6. API contract
