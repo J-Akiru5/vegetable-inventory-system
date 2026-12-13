@@ -14,3 +14,5 @@ data/*.db-*
 Thumbs.db
 
 *.tsbuildinfo
+
+supabase/.temp/
