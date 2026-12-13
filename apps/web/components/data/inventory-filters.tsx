@@ -44,7 +44,7 @@ function ChoiceRow({
       )}
     >
       <input type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
-      <span className="flex-1">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
       {checked ? <Check size={18} strokeWidth={2.4} aria-hidden="true" /> : null}
     </label>
   );

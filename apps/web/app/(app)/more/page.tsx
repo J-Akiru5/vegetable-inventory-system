@@ -194,7 +194,9 @@ export default function MorePage() {
                 : "Queued movements stay on this device until you sign in again."}
             </p>
             <Link href="/login?next=%2Fmore" className="mt-2 inline-block">
-              <Button size="sm">{t("login.submit")}</Button>
+              <Button size="sm" className="h-12 lg:h-9">
+                {t("login.submit")}
+              </Button>
             </Link>
           </div>
         </div>
@@ -233,7 +235,12 @@ export default function MorePage() {
             </Section>
           ) : null}
 
-          <Section id="sync" eyebrow={t("more.connection")} title={t("more.sync")}>
+          <Section
+            id="sync"
+            eyebrow={t("more.connection")}
+            title={t("more.sync")}
+            className="scroll-mt-20"
+          >
             <div className="border border-line bg-raised px-4 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
@@ -254,6 +261,7 @@ export default function MorePage() {
                   size="sm"
                   onClick={() => void sync.flush()}
                   disabled={!sync.online || sync.syncing || sync.authRequired || sync.pending === 0}
+                  className="h-12 lg:h-9"
                 >
                   <RefreshCw size={13} className={sync.syncing ? "animate-spin" : ""} />
                   {t("common.syncNow")}
@@ -319,6 +327,7 @@ export default function MorePage() {
                         size="sm"
                         onClick={() => row.id !== undefined && void sync.retryConflict(row.id)}
                         disabled={!sync.online || sync.authRequired}
+                        className="h-12 lg:h-9"
                       >
                         {t("more.retry")}
                       </Button>
@@ -326,6 +335,7 @@ export default function MorePage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => row.id !== undefined && void sync.dismissConflict(row.id)}
+                        className="h-12 lg:h-9"
                       >
                         {t("more.dismiss")}
                       </Button>

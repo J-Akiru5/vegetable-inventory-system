@@ -159,7 +159,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                className="h-12 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
                 placeholder={t("login.emailPlaceholder")}
               />
             </div>
@@ -178,7 +178,7 @@ export default function LoginPage() {
                 maxLength={72}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                className="h-12 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
                 placeholder="••••••••"
               />
             </div>

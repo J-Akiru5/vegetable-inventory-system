@@ -19,6 +19,7 @@ export function ReceiveFab({ raised }: { raised: boolean }) {
       <div className="mx-auto flex max-w-lg justify-end">
         <Link
           href="/receive"
+          data-assistant-target="receive-stock"
           className={cn(
             "m3-fab m3-ripple pointer-events-auto flex h-14 items-center gap-2 rounded-2xl px-5 text-[15px] font-semibold",
             "transition-[transform,opacity] duration-200 motion-reduce:transition-none",

@@ -332,7 +332,7 @@ export default function InventoryPage() {
                 type="button"
                 onClick={() => changeSearch("")}
                 aria-label={t("inventory.clear")}
-                className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft"
+                className="absolute right-0 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft"
               >
                 <X size={16} />
               </button>

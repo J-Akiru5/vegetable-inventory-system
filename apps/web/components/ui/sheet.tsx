@@ -142,6 +142,7 @@ export function Sheet({
         tabIndex={-1}
         className={cn(
           "relative mt-auto flex max-h-[92dvh] w-full flex-col rounded-t-[24px] border border-[color:var(--m3-outline-variant)] bg-[color:var(--m3-surface-2)] text-ink outline-none",
+          "sm:mx-auto sm:max-w-xl lg:mx-0 lg:max-w-none",
           "lg:mt-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none lg:rounded-l-2xl lg:border-line lg:border-y-0 lg:border-r-0 lg:bg-raised",
           size === "lg" && "lg:w-[520px]",
         )}
