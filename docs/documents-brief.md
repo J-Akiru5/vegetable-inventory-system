@@ -5,12 +5,12 @@
 - **Scope:** document types, Philippine invoicing compliance, receipt content and printing, offline numbering, import/export, and a staged architecture for this codebase.
 - **Method:** desk research against BIR primary issuances, browser/vendor documentation, and the repository's schema, API contract, offline queue and deployment model. No BIR office, accountant, printer or user was consulted. No code was changed.
 
-| Label         | Meaning                                                                          |
-| ------------- | -------------------------------------------------------------------------------- |
-| **Verified**  | Checked against a named primary source (BIR issuance, vendor manual, MDN, RFC).   |
-| **Inferred**  | A judgement drawn from the evidence; reasonable, but not proven for this stall.   |
-| **Hypothesis**| A belief to test with the owner, an accountant, the RDO or real hardware.         |
-| **Open**      | Cannot be resolved with the sources available here; needs an owner decision.      |
+| Label          | Meaning                                                                         |
+| -------------- | ------------------------------------------------------------------------------- |
+| **Verified**   | Checked against a named primary source (BIR issuance, vendor manual, MDN, RFC). |
+| **Inferred**   | A judgement drawn from the evidence; reasonable, but not proven for this stall. |
+| **Hypothesis** | A belief to test with the owner, an accountant, the RDO or real hardware.       |
+| **Open**       | Cannot be resolved with the sources available here; needs an owner decision.    |
 
 **Contents:** [1 What a document is](#1-what-a-document-is-here) · [2 Philippine compliance](#2-philippine-legal-and-compliance-context) · [3 Content and UX](#3-receipt-content-and-ux) · [4 Offline](#4-offline-behaviour) · [5 Import/export](#5-importexport-industry-grade) · [6 Architecture](#6-recommended-architecture-for-this-codebase) · [7 Acceptance and tests](#7-acceptance-criteria-and-test-plan) · [8 Risks and sources](#8-risks-open-questions-and-sources) · [9 Owner decisions](#9-owner-decisions-and-recommended-defaults)
 
@@ -34,27 +34,27 @@
 
 ### 1.1 Two families, one rule
 
-| Family | Purpose | Legal weight | This product |
-| --- | --- | --- | --- |
-| **Operational document** | Proves an internal stock event: goods arrived, stock left, stock spoiled, stock was corrected. | None by itself. It is a business record, not a BIR invoice. | Fits the current ledger. MVP. |
-| **Tax document** | Proves a sale/payment for BIR purposes: Invoice, Official Receipt (supplementary), Acknowledgement Receipt (supplementary), Credit/Refund document. | Regulated: registration, authority, serials, fields, retention. | Needs a sales model and BIR registration. Later, gated. |
+| Family                   | Purpose                                                                                                                                             | Legal weight                                                    | This product                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+| **Operational document** | Proves an internal stock event: goods arrived, stock left, stock spoiled, stock was corrected.                                                      | None by itself. It is a business record, not a BIR invoice.     | Fits the current ledger. MVP.                           |
+| **Tax document**         | Proves a sale/payment for BIR purposes: Invoice, Official Receipt (supplementary), Acknowledgement Receipt (supplementary), Credit/Refund document. | Regulated: registration, authority, serials, fields, retention. | Needs a sales model and BIR registration. Later, gated. |
 
 The rule: **the ledger is the truth; the document is a frozen snapshot of a moment in the ledger.** A document never becomes a second stock number. If a document is wrong, it is voided and a new one is issued; the movements are corrected by compensating movements, as the existing invariant requires.
 
 ### 1.2 Which document types fit today
 
-| Document | What it proves | Current ledger support | What is missing | Verdict |
-| --- | --- | --- | --- | --- |
-| **Goods received note (GRN) / receiving slip** | Supplier delivered specific lots, quantities and unit costs. | `receive` movements, `lots`, `suppliers`, `unit_cost_centavos`. | A document header, supplier signature block, one document covering several lines. | **MVP.** Best first document. |
-| **Issue slip** | Stock left the stall or moved to another stall/consignment. | `issue` movements, FEFO lot selection, reason/note/reference. | A destination field; no sale price exists on an issue movement. | **MVP** as an internal stock-out slip, **not** a sales receipt. |
-| **Waste / spoilage slip** | Stock was lost, with a reason and lot. | `waste` movements, required reason, lot, estimated cost from lot. | Photo attachment, witness signature, reason taxonomy. | **MVP.** High value: makes loss visible. |
-| **Stock adjustment slip** | A count correction or data correction. | `adjust` movement with direction and required reason. | Before/after stock snapshot; approver. | **MVP.** Pair with an audit event. |
-| **Reorder sheet** | Suggested purchases based on low stock. | `v_reorder_point_milli`, stock projection, supplier. | A non-binding document; no commitment or expected date. | **MVP / phase 2** as a printable sheet, not a purchase order. |
-| **Purchase order (PO)** | A commitment to buy at a price, with delivery terms. | Supplier and product data exist. | PO status, expected date, price agreement, partial receiving, cancellation. | **Later.** Needs its own table and workflow. |
-| **Delivery receipt (DR) to a customer** | Customer received goods. | Issue movement can record stock out. | Customer, order, price, delivery address, proof of delivery. | **Later.** Needs sales/customer. |
-| **Statement of account (SOA)** | Running balance owed or due. | Supplier SOA can be derived from receive movements and costs. | Customer SOA needs sales and payments. | **Supplier SOA later; customer SOA after sales.** |
-| **Sales receipt / cash receipt** | Customer paid for goods. | No sale price, payment method, customer or tax on the ledger. | A sales module: price, discount, payment, tender/change, customer optional, tax. | **Later.** Do not fake it with an issue slip. |
-| **BIR Invoice (and supplementary Official Receipt)** | Tax evidence of sale/payment; the invoice is primary, the OR is supplementary. | Nothing. | BIR registration, ATP or PTU/AC, approved serials, required fields, retention. | **Gated phase 3.** Not a template exercise. |
+| Document                                             | What it proves                                                                 | Current ledger support                                            | What is missing                                                                   | Verdict                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| **Goods received note (GRN) / receiving slip**       | Supplier delivered specific lots, quantities and unit costs.                   | `receive` movements, `lots`, `suppliers`, `unit_cost_centavos`.   | A document header, supplier signature block, one document covering several lines. | **MVP.** Best first document.                                   |
+| **Issue slip**                                       | Stock left the stall or moved to another stall/consignment.                    | `issue` movements, FEFO lot selection, reason/note/reference.     | A destination field; no sale price exists on an issue movement.                   | **MVP** as an internal stock-out slip, **not** a sales receipt. |
+| **Waste / spoilage slip**                            | Stock was lost, with a reason and lot.                                         | `waste` movements, required reason, lot, estimated cost from lot. | Photo attachment, witness signature, reason taxonomy.                             | **MVP.** High value: makes loss visible.                        |
+| **Stock adjustment slip**                            | A count correction or data correction.                                         | `adjust` movement with direction and required reason.             | Before/after stock snapshot; approver.                                            | **MVP.** Pair with an audit event.                              |
+| **Reorder sheet**                                    | Suggested purchases based on low stock.                                        | `v_reorder_point_milli`, stock projection, supplier.              | A non-binding document; no commitment or expected date.                           | **MVP / phase 2** as a printable sheet, not a purchase order.   |
+| **Purchase order (PO)**                              | A commitment to buy at a price, with delivery terms.                           | Supplier and product data exist.                                  | PO status, expected date, price agreement, partial receiving, cancellation.       | **Later.** Needs its own table and workflow.                    |
+| **Delivery receipt (DR) to a customer**              | Customer received goods.                                                       | Issue movement can record stock out.                              | Customer, order, price, delivery address, proof of delivery.                      | **Later.** Needs sales/customer.                                |
+| **Statement of account (SOA)**                       | Running balance owed or due.                                                   | Supplier SOA can be derived from receive movements and costs.     | Customer SOA needs sales and payments.                                            | **Supplier SOA later; customer SOA after sales.**               |
+| **Sales receipt / cash receipt**                     | Customer paid for goods.                                                       | No sale price, payment method, customer or tax on the ledger.     | A sales module: price, discount, payment, tender/change, customer optional, tax.  | **Later.** Do not fake it with an issue slip.                   |
+| **BIR Invoice (and supplementary Official Receipt)** | Tax evidence of sale/payment; the invoice is primary, the OR is supplementary. | Nothing.                                                          | BIR registration, ATP or PTU/AC, approved serials, required fields, retention.    | **Gated phase 3.** Not a template exercise.                     |
 
 **Inferred:** when the owner says "receipt printing", they most likely mean a slip for a stock event (a crate in, a kilo out, a spoiled pile), not a POS sale. The current product records no sale, so a sales receipt would be a new module wearing a print template. Confirm this before building.
 
@@ -79,37 +79,37 @@ documents 1 ── n document_lines ── 0..1 movements
 
 ### 2.1 The 2024–2026 regime in one page
 
-| Date / issuance | What changed | Why it matters here |
-| --- | --- | --- |
-| **RA 11976 (EOPT Act)**, effective 22 Jan 2024 | Rewrote registration, invoicing and retention rules. | The **Invoice** is now the primary document for goods and services; the Official Receipt is supplementary. |
-| **RR 7-2024**, effective 27 Apr 2024 | Implemented the invoicing and registration changes; prescribed invoice contents and the 5-year retention rule. | The field list, the `₱500` threshold, the `EXEMPT` marking, and the supplementary-document legend all come from here. |
-| **RR 11-2024**, June 2024 | Extended/changed the transition for unused Official Receipts and system-generated documents. | Old OR booklets can be used as supplementary documents (stamped) or converted to invoices until consumed; system-generated invoices were renamed and their series continued. |
-| **RR 6-2026**, effective 16 Oct 2026 | Added **creditable withholding tax (CWT)** as a separate invoice item; transition deadlines in 2026–2027. | Only matters for B2B transactions where the buyer withholds. An ordinary B2C wet-market sale is not subject to CWT. A future invoice layout should still carry a `Less: Withholding Tax` line (blank/N/A when not applicable). |
-| **RMC 98-2026**, 22 Sep 2026 | Electronic invoicing rules; covered taxpayers must issue e-invoices by **31 Dec 2026**; **micro taxpayers are exempt** from the mandate. | A stall with gross sales below `₱3,000,000` is a micro taxpayer (RR 8-2024) and is not forced into e-invoicing. It may still use a registered manual invoice, CAS, CRM or POS. |
+| Date / issuance                                | What changed                                                                                                                             | Why it matters here                                                                                                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **RA 11976 (EOPT Act)**, effective 22 Jan 2024 | Rewrote registration, invoicing and retention rules.                                                                                     | The **Invoice** is now the primary document for goods and services; the Official Receipt is supplementary.                                                                                                                     |
+| **RR 7-2024**, effective 27 Apr 2024           | Implemented the invoicing and registration changes; prescribed invoice contents and the 5-year retention rule.                           | The field list, the `₱500` threshold, the `EXEMPT` marking, and the supplementary-document legend all come from here.                                                                                                          |
+| **RR 11-2024**, June 2024                      | Extended/changed the transition for unused Official Receipts and system-generated documents.                                             | Old OR booklets can be used as supplementary documents (stamped) or converted to invoices until consumed; system-generated invoices were renamed and their series continued.                                                   |
+| **RR 6-2026**, effective 16 Oct 2026           | Added **creditable withholding tax (CWT)** as a separate invoice item; transition deadlines in 2026–2027.                                | Only matters for B2B transactions where the buyer withholds. An ordinary B2C wet-market sale is not subject to CWT. A future invoice layout should still carry a `Less: Withholding Tax` line (blank/N/A when not applicable). |
+| **RMC 98-2026**, 22 Sep 2026                   | Electronic invoicing rules; covered taxpayers must issue e-invoices by **31 Dec 2026**; **micro taxpayers are exempt** from the mandate. | A stall with gross sales below `₱3,000,000` is a micro taxpayer (RR 8-2024) and is not forced into e-invoicing. It may still use a registered manual invoice, CAS, CRM or POS.                                                 |
 
 **Verified:** the invoice replaced the official receipt as the primary evidence of sale; an OR/Payment Receipt/Acknowledgement Receipt issued on collection is a supplementary document ([RR 7-2024](https://bir-cdn.bir.gov.ph/BIR/pdf/RR%20No.7-%202024.pdf); [RMC 77-2024](https://bir-cdn.bir.gov.ph/BIR/pdf/RMC%20No.%2077-2024.pdf)). **Verified:** micro means gross sales below `₱3,000,000` ([RR 8-2024](https://bir-cdn.bir.gov.ph/BIR/pdf/RR%208-2024.pdf)); micro taxpayers are exempt from the mandatory e-invoice requirement ([RR 11-2025](https://bir-cdn.bir.gov.ph/BIR/pdf/RR%20No.%2011-2025.pdf); [RMC 98-2026](https://bir-cdn.bir.gov.ph/BIR/pdf/RMC%20No.%2098-2026%20redacted.pdf)).
 
 ### 2.2 Who must issue an invoice
 
-| Seller | When an invoice is required | Source |
-| --- | --- | --- |
-| **VAT-registered** | For **every** sale, barter, exchange or lease of goods/services, regardless of amount. | RR 7-2024 Sec. 3(A)(1); RMC 77-2024 Q1/Q3. |
-| **Non-VAT registered** | When the single sale is `₱500` or more; when the buyer requests one regardless of amount; or when the aggregate of sub-`₱500` sales in a day exceeds `₱500` (one aggregate invoice at day end). | RR 7-2024 Sec. 6(A); RMC 77-2024 Q2/Q3. |
+| Seller                           | When an invoice is required                                                                                                                                                                                                                                                                          | Source                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **VAT-registered**               | For **every** sale, barter, exchange or lease of goods/services, regardless of amount.                                                                                                                                                                                                               | RR 7-2024 Sec. 3(A)(1); RMC 77-2024 Q1/Q3.                              |
+| **Non-VAT registered**           | When the single sale is `₱500` or more; when the buyer requests one regardless of amount; or when the aggregate of sub-`₱500` sales in a day exceeds `₱500` (one aggregate invoice at day end).                                                                                                      | RR 7-2024 Sec. 6(A); RMC 77-2024 Q2/Q3.                                 |
 | **Marginal income earner (MIE)** | Gross sales/receipts not exceeding `₱100,000` in any 12-month period, for subsistence/livelihood. Still registers (BIR Form 1901), still registers books and **still issues registered principal receipts/invoices** per RMC 7-2014; exempt from VAT/percentage tax and the annual registration fee. | [RMC 7-2014](https://bir-cdn.bir.gov.ph/BIR/pdf/82435RMC%207-2014.pdf). |
-| **Micro taxpayer (< `₱3M`)** | Not exempt from invoicing; exempt from the **mandatory e-invoice** requirement. May issue a registered manual invoice, or use a CAS/CRM/POS. | RR 8-2024; RR 11-2025 Sec. 4; RMC 98-2026. |
-| **Unregistered seller** | No legal BIR invoice can be issued. Registration obligations depend on the business and gross sales; the RDO is the authority. | RR 7-2024 Sec. 5; Tax Code Sec. 236/258. |
+| **Micro taxpayer (< `₱3M`)**     | Not exempt from invoicing; exempt from the **mandatory e-invoice** requirement. May issue a registered manual invoice, or use a CAS/CRM/POS.                                                                                                                                                         | RR 8-2024; RR 11-2025 Sec. 4; RMC 98-2026.                              |
+| **Unregistered seller**          | No legal BIR invoice can be issued. Registration obligations depend on the business and gross sales; the RDO is the authority.                                                                                                                                                                       | RR 7-2024 Sec. 5; Tax Code Sec. 236/258.                                |
 
 **Verified:** the `₱500` amount is adjustable every three years using the CPI (RR 7-2024 Sec. 6(A)(1)); the next adjustment could change the threshold. Treat `₱500` as the current figure, not a permanent constant. RR 7-2024 says "`₱500` or more"; RMC 77-2024's enumeration says "more than `₱500`" for a single sale. Treat `₱500` as the operating threshold and confirm the exact edge with the RDO.
 
 ### 2.3 What a small stall can legally issue
 
-| Scenario | What the stall can hand the customer | What it must not do |
-| --- | --- | --- |
-| **Not BIR-registered** | An internal sales acknowledgement / stock slip, clearly marked **not an official receipt or invoice**, for the stall's own records. It has no BIR validity. | Print `Invoice`, `Official Receipt`, `VAT`, a fake TIN, or an ATP/PTU number. Do not imply tax compliance. |
-| **BIR-registered, non-VAT, manual** | A **Non-VAT Invoice** printed by a BIR-accredited printer under an **ATP**, with the approved serial range and required fields. A separate **Acknowledgement Receipt** may be issued on collection as a supplementary document, stamped `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` | Use an ordinary receipt as the primary invoice; issue a VAT invoice; reset or reuse serials. |
-| **BIR-registered, non-VAT, POS/CAS** | A system-generated **Non-VAT Invoice** from a registered POS/CAS, with the POS MIN/PTU footer or the CAS PTU/ACCN footer, six-digit-plus serial, and `REPRINT` on copies. | Operate the system before the PTU/AC is issued; skip the `EXEMPT` or `SSPT` breakdown. |
-| **VAT-registered** | A **VAT Invoice** for every sale, with VAT shown separately, and the VATable/exempt/zero-rated breakdown where mixed. | Issue a non-VAT invoice for a VAT sale; omit VAT. |
-| **Micro, using a registered POS** | The same as the POS/CAS row, but not required to issue **electronic** invoices. | Assume "micro" means "no invoicing at all". |
+| Scenario                             | What the stall can hand the customer                                                                                                                                                                                                                                                         | What it must not do                                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Not BIR-registered**               | An internal sales acknowledgement / stock slip, clearly marked **not an official receipt or invoice**, for the stall's own records. It has no BIR validity.                                                                                                                                  | Print `Invoice`, `Official Receipt`, `VAT`, a fake TIN, or an ATP/PTU number. Do not imply tax compliance. |
+| **BIR-registered, non-VAT, manual**  | A **Non-VAT Invoice** printed by a BIR-accredited printer under an **ATP**, with the approved serial range and required fields. A separate **Acknowledgement Receipt** may be issued on collection as a supplementary document, stamped `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` | Use an ordinary receipt as the primary invoice; issue a VAT invoice; reset or reuse serials.               |
+| **BIR-registered, non-VAT, POS/CAS** | A system-generated **Non-VAT Invoice** from a registered POS/CAS, with the POS MIN/PTU footer or the CAS PTU/ACCN footer, six-digit-plus serial, and `REPRINT` on copies.                                                                                                                    | Operate the system before the PTU/AC is issued; skip the `EXEMPT` or `SSPT` breakdown.                     |
+| **VAT-registered**                   | A **VAT Invoice** for every sale, with VAT shown separately, and the VATable/exempt/zero-rated breakdown where mixed.                                                                                                                                                                        | Issue a non-VAT invoice for a VAT sale; omit VAT.                                                          |
+| **Micro, using a registered POS**    | The same as the POS/CAS row, but not required to issue **electronic** invoices.                                                                                                                                                                                                              | Assume "micro" means "no invoicing at all".                                                                |
 
 **The practical distinction the app must encode:**
 
@@ -123,30 +123,30 @@ documents 1 ── n document_lines ── 0..1 movements
 
 RR 7-2024 Sec. 6(B) lists the contents; RR 6-2026 adds item 22 (CWT). The table is the checklist a future invoice template must satisfy. "B2C" means the buyer is an end consumer.
 
-| # | Field | When required | Notes for this product |
-| --- | --- | --- | --- |
-| 1 | Seller's registered name as shown on the BIR COR | Always | The `storeName` setting is not enough; add a legal name. |
-| 2 | DTI/SEC business name or trade name | Optional | The store name may be shown as a trade name. |
-| 3 | `VAT Reg TIN` or `Non-VAT Reg TIN` + 9-digit TIN + 5-digit branch code | Always | Never print a TIN unless verified. |
-| 4 | Registered business address where the invoice is used | Always | A stall address, not a home address unless registered. |
-| 5 | The word **Invoice** (Sales/Cash/Charge/Credit/Service/Billing Invoice) | Always | `Invoice` must be prominent, larger than the descriptor. |
-| 6 | Date of transaction | Always | Use the business date in Asia/Manila; show the time for a receipt. |
-| 7 | Space for buyer's registered name, address and TIN | Always; details required for a VAT-registered buyer at `₱1,000` or more | For B2C, address/TIN are not required; still leave the space. |
-| 8 | Serial number printed prominently | Always | 6+ digits for system-generated; sequential; never reused. |
-| 9 | Quantity | Always | Integer thousandths in the database; formatted at the edge. |
-| 10 | Unit cost | Always | Integer centavos in the database. |
-| 11 | Description of goods or nature of service | Always | Snapshot the product name; do not rely on a live join. |
-| 12 | Total amount of sale | Always | VAT-inclusive if VAT-registered. |
-| 13 | VAT amount as a separate item | VAT-registered only | Never show VAT on a non-VAT invoice. |
-| 14 | VATable / VAT / zero-rated / VAT-exempt breakdown | VAT-registered with mixed transactions | Separate invoices are allowed if labelled. |
-| 15 | Supplementary-document legend | Supplementary documents | `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` in bold. |
-| 16 | The word `EXEMPT` | Seller not subject to VAT **or** percentage tax | The BIR's own POS example names vegetable/fruit/livestock/poultry sellers. Confirm the stall's exact tax type. |
-| 17 | `SSPT` and exempt-sales breakdown | Non-VAT seller subject to percentage tax, selling exempt goods | A vegetable-only seller may fall here or in #16; this is an RDO question. |
-| 18 | SC/PWD/NAAC/Solo Parent/MOV details | When the buyer claims a statutory discount | ID number, discount breakdown, signature space. |
-| 19 | ATP number/OCN, date, BIR Permit No. (loose leaf), approved serial range | Manual invoices | Footer. |
-| 20 | MIN, machine serial/hard disk/software licence, `REPRINT` on copies, PTU number | CRM/POS-generated invoices | Top/bottom footer. |
-| 21 | `REPRINT` on copies, PTU/ACCN, series range, date issued | CAS/CBA-generated invoices | Top/bottom footer. |
-| 22 | `Less: Withholding Tax` / `Less: CWT` and amount | When CWT applies; layout line for new invoices | B2C normally N/A; show blank/N/A. |
+| #   | Field                                                                           | When required                                                           | Notes for this product                                                                                         |
+| --- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 1   | Seller's registered name as shown on the BIR COR                                | Always                                                                  | The `storeName` setting is not enough; add a legal name.                                                       |
+| 2   | DTI/SEC business name or trade name                                             | Optional                                                                | The store name may be shown as a trade name.                                                                   |
+| 3   | `VAT Reg TIN` or `Non-VAT Reg TIN` + 9-digit TIN + 5-digit branch code          | Always                                                                  | Never print a TIN unless verified.                                                                             |
+| 4   | Registered business address where the invoice is used                           | Always                                                                  | A stall address, not a home address unless registered.                                                         |
+| 5   | The word **Invoice** (Sales/Cash/Charge/Credit/Service/Billing Invoice)         | Always                                                                  | `Invoice` must be prominent, larger than the descriptor.                                                       |
+| 6   | Date of transaction                                                             | Always                                                                  | Use the business date in Asia/Manila; show the time for a receipt.                                             |
+| 7   | Space for buyer's registered name, address and TIN                              | Always; details required for a VAT-registered buyer at `₱1,000` or more | For B2C, address/TIN are not required; still leave the space.                                                  |
+| 8   | Serial number printed prominently                                               | Always                                                                  | 6+ digits for system-generated; sequential; never reused.                                                      |
+| 9   | Quantity                                                                        | Always                                                                  | Integer thousandths in the database; formatted at the edge.                                                    |
+| 10  | Unit cost                                                                       | Always                                                                  | Integer centavos in the database.                                                                              |
+| 11  | Description of goods or nature of service                                       | Always                                                                  | Snapshot the product name; do not rely on a live join.                                                         |
+| 12  | Total amount of sale                                                            | Always                                                                  | VAT-inclusive if VAT-registered.                                                                               |
+| 13  | VAT amount as a separate item                                                   | VAT-registered only                                                     | Never show VAT on a non-VAT invoice.                                                                           |
+| 14  | VATable / VAT / zero-rated / VAT-exempt breakdown                               | VAT-registered with mixed transactions                                  | Separate invoices are allowed if labelled.                                                                     |
+| 15  | Supplementary-document legend                                                   | Supplementary documents                                                 | `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` in bold.                                                  |
+| 16  | The word `EXEMPT`                                                               | Seller not subject to VAT **or** percentage tax                         | The BIR's own POS example names vegetable/fruit/livestock/poultry sellers. Confirm the stall's exact tax type. |
+| 17  | `SSPT` and exempt-sales breakdown                                               | Non-VAT seller subject to percentage tax, selling exempt goods          | A vegetable-only seller may fall here or in #16; this is an RDO question.                                      |
+| 18  | SC/PWD/NAAC/Solo Parent/MOV details                                             | When the buyer claims a statutory discount                              | ID number, discount breakdown, signature space.                                                                |
+| 19  | ATP number/OCN, date, BIR Permit No. (loose leaf), approved serial range        | Manual invoices                                                         | Footer.                                                                                                        |
+| 20  | MIN, machine serial/hard disk/software licence, `REPRINT` on copies, PTU number | CRM/POS-generated invoices                                              | Top/bottom footer.                                                                                             |
+| 21  | `REPRINT` on copies, PTU/ACCN, series range, date issued                        | CAS/CBA-generated invoices                                              | Top/bottom footer.                                                                                             |
+| 22  | `Less: Withholding Tax` / `Less: CWT` and amount                                | When CWT applies; layout line for new invoices                          | B2C normally N/A; show blank/N/A.                                                                              |
 
 **Verified nuance:** the formal text of RR 7-2024 B.15 attaches the "not valid for claim of input tax" phrase to **supplementary documents**. The BIR's own 2026 sample layouts for a **Non-VAT Invoice** also print the phrase ([RMC 112-2026 Annex B-2](https://bir-cdn.bir.gov.ph/BIR/pdf/RMC%20No.%20112-2026%20ANNEX-B2.pdf)). The practical recommendation is to print it on a non-VAT invoice as well, but have the RDO confirm the layout before the first print run. This is exactly the kind of item that should be a configuration flag, not a hard-coded assumption.
 
@@ -154,11 +154,11 @@ RR 7-2024 Sec. 6(B) lists the contents; RR 6-2026 adds item 22 (CWT). The table 
 
 ### 2.5 Authority to print, permit to use, acknowledgement certificate
 
-| Authority | Used for | How it is obtained | What must appear on the document |
-| --- | --- | --- | --- |
-| **ATP** (Authority to Print) | Manual bound or loose-leaf invoices and supplementary documents. | BIR Form 1906, filed with the RDO (or through ORUS where available), before an **accredited printer** prints; approved serial range. | ATP No./OCN and date; BIR Permit No. for loose leaf; approved inclusive serials; printer details per the layout. |
-| **PTU** (Permit to Use) | CRM/POS machines and other sales machines/software that generate invoices. | Supplier/developer accreditation via Enhanced eAccReg; taxpayer-user PTU per machine; MIN. | MIN and machine serial at the top; PTU number at the bottom; `REPRINT` on copies; 6+ digit serial. |
-| **AC** (Acknowledgement Certificate) | CAS/CBA and components. | Registration of the CAS/CBA; ACCN; post-evaluation. | `REPRINT` on copies; PTU/ACCN; series range; date issued. |
+| Authority                            | Used for                                                                   | How it is obtained                                                                                                                   | What must appear on the document                                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| **ATP** (Authority to Print)         | Manual bound or loose-leaf invoices and supplementary documents.           | BIR Form 1906, filed with the RDO (or through ORUS where available), before an **accredited printer** prints; approved serial range. | ATP No./OCN and date; BIR Permit No. for loose leaf; approved inclusive serials; printer details per the layout. |
+| **PTU** (Permit to Use)              | CRM/POS machines and other sales machines/software that generate invoices. | Supplier/developer accreditation via Enhanced eAccReg; taxpayer-user PTU per machine; MIN.                                           | MIN and machine serial at the top; PTU number at the bottom; `REPRINT` on copies; 6+ digit serial.               |
+| **AC** (Acknowledgement Certificate) | CAS/CBA and components.                                                    | Registration of the CAS/CBA; ACCN; post-evaluation.                                                                                  | `REPRINT` on copies; PTU/ACCN; series range; date issued.                                                        |
 
 **Verified:** manual invoices need an ATP before an accredited printer prints them (RR 7-2024 Sec. 7; BIR Form 1906). CRM/POS and CAS invoices need the corresponding registration/authority (RR 7-2024 Sec. 6(B)(20)–(21); RMO 24-2023; RMC 5-2021). **Verified:** the 5-year validity phrase on receipts/invoices was removed (RR 6-2022), so do not print "valid for five years" on the document; the **records** are retained for five years.
 
@@ -191,16 +191,16 @@ RR 7-2024 Sec. 6(B) lists the contents; RR 6-2026 adds item 22 (CWT). The table 
 
 ### 2.9 Guardrails the app should enforce
 
-| Do | Don't |
-| --- | --- |
-| Print `OPERATIONAL DOCUMENT — NOT AN OFFICIAL RECEIPT OR INVOICE` by default. | Print `Invoice` or `Official Receipt` without a verified BIR profile and authority. |
-| Store a legal name, TIN type, TIN, branch code, address, ATP/PTU/ACCN separately from the display name. | Reuse `storeName` as the legal seller name. |
-| Show `EXEMPT` only when the profile says the sale is not subject to VAT or percentage tax. | Guess the tax type from the product category. |
-| Print `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` on supplementary documents. | Put the legend on a document that claims to be a VAT invoice. |
-| Keep issued documents immutable; void and reissue. | Edit a printed document's lines or number. |
-| Keep one series per org/doc type; never reset. | Reuse a voided number or reset numbering each year for BIR invoices. |
-| Log every print, reprint, void, refund and number allocation. | Treat a reprint as a new sale. |
-| Retain for five years; soft-delete only. | Hard-delete an issued document or its attachment. |
+| Do                                                                                                      | Don't                                                                               |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Print `OPERATIONAL DOCUMENT — NOT AN OFFICIAL RECEIPT OR INVOICE` by default.                           | Print `Invoice` or `Official Receipt` without a verified BIR profile and authority. |
+| Store a legal name, TIN type, TIN, branch code, address, ATP/PTU/ACCN separately from the display name. | Reuse `storeName` as the legal seller name.                                         |
+| Show `EXEMPT` only when the profile says the sale is not subject to VAT or percentage tax.              | Guess the tax type from the product category.                                       |
+| Print `THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.` on supplementary documents.                  | Put the legend on a document that claims to be a VAT invoice.                       |
+| Keep issued documents immutable; void and reissue.                                                      | Edit a printed document's lines or number.                                          |
+| Keep one series per org/doc type; never reset.                                                          | Reuse a voided number or reset numbering each year for BIR invoices.                |
+| Log every print, reprint, void, refund and number allocation.                                           | Treat a reprint as a new sale.                                                      |
+| Retain for five years; soft-delete only.                                                                | Hard-delete an issued document or its attachment.                                   |
 
 ---
 
@@ -208,12 +208,12 @@ RR 7-2024 Sec. 6(B) lists the contents; RR 6-2026 adds item 22 (CWT). The table 
 
 ### 3.1 Field tiers
 
-| Tier | Fields | Applies to |
-| --- | --- | --- |
-| **Minimum operational** | Store name, document title, document number, date/time, issued by, line description, quantity + unit, lot code (where relevant), total quantity, reason/reference, signature line if the document changes custody, internal-document legend. | GRN, issue, waste, adjustment. |
-| **Recommended operational** | Supplier/customer name (optional), supplier DR/invoice reference, unit cost and line value (for GRN/waste), before/after stock for an adjustment, photo attachment, witness/checker, page `x of y`, QR to the record. | GRN, waste, adjustment. |
-| **BIR invoice only** | Legal name, `VAT/Non-VAT Reg TIN` + branch, registered address, the word `Invoice`, approved serial, buyer details (B2C exception), VAT/SSPT/exempt breakdown, statutory discount block, ATP/PTU/ACCN footer, CWT line, `REPRINT`. | Phase 3, gated. |
-| **Sales-only** | Unit price, discount, subtotal, payment method, amount tendered, change, customer optional, cashier, OR/receipt reference. | Phase 3 sales module. |
+| Tier                        | Fields                                                                                                                                                                                                                                       | Applies to                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **Minimum operational**     | Store name, document title, document number, date/time, issued by, line description, quantity + unit, lot code (where relevant), total quantity, reason/reference, signature line if the document changes custody, internal-document legend. | GRN, issue, waste, adjustment. |
+| **Recommended operational** | Supplier/customer name (optional), supplier DR/invoice reference, unit cost and line value (for GRN/waste), before/after stock for an adjustment, photo attachment, witness/checker, page `x of y`, QR to the record.                        | GRN, waste, adjustment.        |
+| **BIR invoice only**        | Legal name, `VAT/Non-VAT Reg TIN` + branch, registered address, the word `Invoice`, approved serial, buyer details (B2C exception), VAT/SSPT/exempt breakdown, statutory discount block, ATP/PTU/ACCN footer, CWT line, `REPRINT`.           | Phase 3, gated.                |
+| **Sales-only**              | Unit price, discount, subtotal, payment method, amount tendered, change, customer optional, cashier, OR/receipt reference.                                                                                                                   | Phase 3 sales module.          |
 
 ### 3.2 Sample 80 mm layouts
 
@@ -377,17 +377,17 @@ Received the amount of ₱172.50 in cash.        Cashier: ____________
 
 ### 3.4 Numbering strategy
 
-| Rule | Internal operational document | BIR invoice (phase 3) |
-| --- | --- | --- |
-| Series scope | Per `org_id` + `doc_type` | Per `org_id` + invoice type; per establishment/branch if registered |
-| Format | `GRN-2026-000123` (prefix + year + 6 digits) | Approved serial only, 6+ digits, no unapproved prefix/year |
-| Reset | Never reset; the year is part of the display, not the counter | Never reset; continues until the approved range is exhausted |
-| Reuse | Never | Never |
-| Gaps | Allowed for a documented void/spoiled number; log it | Must be explained by a void/spoiled copy; report as required |
-| Offline | Blocks of numbers per device | Blocks must lie inside the approved ATP/PTU/AC range |
-| Void | Consumes the number; create a void record | Consumes the number; retain the voided copy; replacement gets a new number |
-| Reprint | Mark `COPY`/`REPRINT`, timestamp, copy number | `REPRINT` prominent; no new sale |
-| Immutability | Issued document and snapshot are frozen | Same; the serial and fields are frozen |
+| Rule         | Internal operational document                                 | BIR invoice (phase 3)                                                      |
+| ------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Series scope | Per `org_id` + `doc_type`                                     | Per `org_id` + invoice type; per establishment/branch if registered        |
+| Format       | `GRN-2026-000123` (prefix + year + 6 digits)                  | Approved serial only, 6+ digits, no unapproved prefix/year                 |
+| Reset        | Never reset; the year is part of the display, not the counter | Never reset; continues until the approved range is exhausted               |
+| Reuse        | Never                                                         | Never                                                                      |
+| Gaps         | Allowed for a documented void/spoiled number; log it          | Must be explained by a void/spoiled copy; report as required               |
+| Offline      | Blocks of numbers per device                                  | Blocks must lie inside the approved ATP/PTU/AC range                       |
+| Void         | Consumes the number; create a void record                     | Consumes the number; retain the voided copy; replacement gets a new number |
+| Reprint      | Mark `COPY`/`REPRINT`, timestamp, copy number                 | `REPRINT` prominent; no new sale                                           |
+| Immutability | Issued document and snapshot are frozen                       | Same; the serial and fields are frozen                                     |
 
 **Why "per org, per type" and not one global counter:** a GRN and a waste slip answer different questions; separate series make the paper trail legible and let a BIR invoice series stay clean. The BIR also expects separate series when more than one invoice type is used (RMC 77-2024 Q18).
 
@@ -395,12 +395,12 @@ Received the amount of ₱172.50 in cash.        Cashier: ____________
 
 ### 3.5 Print layouts
 
-| Paper | Physical width | Safe content width | Approx. monospace chars | Typical use |
-| --- | --- | ---: | ---: | --- |
-| 58 mm thermal | 58 mm | 48 mm (some heads 52.5 mm) | 32 | Pocket printer, small slip |
-| 80 mm thermal | 80 mm | 72 mm (some narrow heads 64 mm) | 42–48 | Counter receipt, GRN, waste slip |
-| A5 | 148 × 210 mm | 128 mm with 10 mm margins | — | Short GRN, statement |
-| A4 | 210 × 297 mm | 178 mm with 16 mm margins | — | GRN, invoice, SOA |
+| Paper         | Physical width |              Safe content width | Approx. monospace chars | Typical use                      |
+| ------------- | -------------- | ------------------------------: | ----------------------: | -------------------------------- |
+| 58 mm thermal | 58 mm          |      48 mm (some heads 52.5 mm) |                      32 | Pocket printer, small slip       |
+| 80 mm thermal | 80 mm          | 72 mm (some narrow heads 64 mm) |                   42–48 | Counter receipt, GRN, waste slip |
+| A5            | 148 × 210 mm   |       128 mm with 10 mm margins |                       — | Short GRN, statement             |
+| A4            | 210 × 297 mm   |       178 mm with 16 mm margins |                       — | GRN, invoice, SOA                |
 
 **Verified:** Epson specifies 72.0 mm/576 dots for 80 mm paper and 52.5 mm/420 dots for 58 mm on the TM-T20III/TM-m30III; some 58 mm printers use 48 mm/384 dots. Design to the **narrower** width (48 mm / 72 mm) and test the actual printer.
 
@@ -411,33 +411,82 @@ Received the amount of ₱172.50 in cash.        Cashier: ____________
    in a single document the last matching @page wins. */
 
 /* --- 80 mm route (the only @page rule in this stylesheet) --- */
-@page { size: 80mm 140mm; margin: 0; } /* explicit height is a compromise; test the printer */
+@page {
+  size: 80mm 140mm;
+  margin: 0;
+} /* explicit height is a compromise; test the printer */
 .receipt-80 {
   width: 72mm;
   padding: 2mm 4mm;
-  font: 9pt/1.25 "IBM Plex Mono", ui-monospace, monospace;
+  font:
+    9pt / 1.25 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
   color: #000;
   background: #fff;
 }
-.receipt-80 .row { display: flex; justify-content: space-between; gap: 2mm; }
-.receipt-80 .rule { border-top: 0.3mm solid #000; margin: 1.5mm 0; }
-.receipt-80 .center { text-align: center; }
-.receipt-80 .small { font-size: 7.5pt; }
-.receipt-80 .total { font-weight: 700; font-size: 10pt; }
+.receipt-80 .row {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+}
+.receipt-80 .rule {
+  border-top: 0.3mm solid #000;
+  margin: 1.5mm 0;
+}
+.receipt-80 .center {
+  text-align: center;
+}
+.receipt-80 .small {
+  font-size: 7.5pt;
+}
+.receipt-80 .total {
+  font-weight: 700;
+  font-size: 10pt;
+}
 
 /* --- A4/A5 route (the only @page rule in this stylesheet) --- */
-@page { size: A4; margin: 14mm 16mm; } /* use A5 / 10mm for the A5 variant */
-.doc-a4 { font: 10pt/1.4 Inter, system-ui, sans-serif; color: #000; }
-.doc-a4 table { width: 100%; border-collapse: collapse; }
-.doc-a4 th, .doc-a4 td { border-bottom: 0.2mm solid #000; padding: 2mm 1.5mm; }
-.doc-a4 thead { display: table-header-group; }
-.doc-a4 tr { break-inside: avoid; }
-.doc-a4 .totals { break-inside: avoid; }
+@page {
+  size: A4;
+  margin: 14mm 16mm;
+} /* use A5 / 10mm for the A5 variant */
+.doc-a4 {
+  font:
+    10pt / 1.4 Inter,
+    system-ui,
+    sans-serif;
+  color: #000;
+}
+.doc-a4 table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.doc-a4 th,
+.doc-a4 td {
+  border-bottom: 0.2mm solid #000;
+  padding: 2mm 1.5mm;
+}
+.doc-a4 thead {
+  display: table-header-group;
+}
+.doc-a4 tr {
+  break-inside: avoid;
+}
+.doc-a4 .totals {
+  break-inside: avoid;
+}
 
 @media print {
-  .no-print { display: none !important; }
-  .print-only { display: block !important; }
-  a { color: #000; text-decoration: none; }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  a {
+    color: #000;
+    text-decoration: none;
+  }
 }
 ```
 
@@ -455,16 +504,16 @@ Received the amount of ₱172.50 in cash.        Cashier: ____________
 
 ### 3.6 Printing paths
 
-| Path | Device | Mechanism | Reliability | Caveats |
-| --- | --- | --- | --- | --- |
-| **OS printer driver + browser print** | Desktop/laptop, USB or LAN printer | `window.print()` → print dialog → driver | **High** | The counter's normal path. Works with A4 and thermal if the driver is installed. |
-| **Browser print to PDF** | Any | Print dialog → "Save as PDF" | **High** | Offline-capable; PDF fidelity depends on the browser. Good MVP "PDF" path. |
-| **Web Share API (files)** | Android Chrome (native share sheet), some desktop | `navigator.share({ files: [pdf] })` | Medium | Secure context + user gesture; `navigator.canShare` check; not universal. |
-| **RawBT / Raw Print intent** | Android | `rawbt:base64,<ESC/POS>` or `rawbt:<text>` | Medium–high | Requires the print-service app; free tiers may add a notice; Android intent size limit (~1 MB). |
-| **Web Bluetooth (BLE)** | Chrome/Edge/Opera/Samsung, desktop or Android | GATT write of ESC/POS bytes | Medium | **BLE only**, not Bluetooth Classic SPP; **not iOS Safari**, not Firefox. Many cheap printers are Classic. |
-| **Bluetooth Classic SPP** | Android native / wrapper | Native Bluetooth socket | High (native) | **No browser API.** A PWA cannot do it without a native bridge. |
-| **Network printer :9100** | Server/bridge | Raw TCP to printer | High (server) | A browser cannot open a raw TCP socket; needs a local bridge or server. Not a PWA path. |
-| **AirPrint** | iOS | OS print dialog | High | The printer must support AirPrint; otherwise share a PDF. |
+| Path                                  | Device                                            | Mechanism                                  | Reliability   | Caveats                                                                                                    |
+| ------------------------------------- | ------------------------------------------------- | ------------------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------- |
+| **OS printer driver + browser print** | Desktop/laptop, USB or LAN printer                | `window.print()` → print dialog → driver   | **High**      | The counter's normal path. Works with A4 and thermal if the driver is installed.                           |
+| **Browser print to PDF**              | Any                                               | Print dialog → "Save as PDF"               | **High**      | Offline-capable; PDF fidelity depends on the browser. Good MVP "PDF" path.                                 |
+| **Web Share API (files)**             | Android Chrome (native share sheet), some desktop | `navigator.share({ files: [pdf] })`        | Medium        | Secure context + user gesture; `navigator.canShare` check; not universal.                                  |
+| **RawBT / Raw Print intent**          | Android                                           | `rawbt:base64,<ESC/POS>` or `rawbt:<text>` | Medium–high   | Requires the print-service app; free tiers may add a notice; Android intent size limit (~1 MB).            |
+| **Web Bluetooth (BLE)**               | Chrome/Edge/Opera/Samsung, desktop or Android     | GATT write of ESC/POS bytes                | Medium        | **BLE only**, not Bluetooth Classic SPP; **not iOS Safari**, not Firefox. Many cheap printers are Classic. |
+| **Bluetooth Classic SPP**             | Android native / wrapper                          | Native Bluetooth socket                    | High (native) | **No browser API.** A PWA cannot do it without a native bridge.                                            |
+| **Network printer :9100**             | Server/bridge                                     | Raw TCP to printer                         | High (server) | A browser cannot open a raw TCP socket; needs a local bridge or server. Not a PWA path.                    |
+| **AirPrint**                          | iOS                                               | OS print dialog                            | High          | The printer must support AirPrint; otherwise share a PDF.                                                  |
 
 **Verified:** `window.print()` opens the print dialog and blocks while it is open (MDN). **Verified:** Web Bluetooth is BLE-only and unsupported in iOS Safari and Firefox; Chrome Android supports it (MDN; Can I use). **Verified:** `navigator.share()` can share files but is limited-availability and needs transient activation (MDN). **Verified:** RawBT exposes an intent/`rawbt:` scheme for ESC/POS and text (RawBT; Raw Print's integration guide). **Inferred:** for this stall, the reliable combination is a desktop OS driver at the counter, browser print for A4/80 mm, and an Android print-service app for phone Bluetooth; do not promise iPhone Bluetooth printing.
 
@@ -474,13 +523,13 @@ Received the amount of ₱172.50 in cash.        Cashier: ____________
 
 ### 3.7 QR and barcode options
 
-| Option | Use | Constraint |
-| --- | --- | --- |
-| **QR to a verification URL** | A4 documents; scan to open the record (auth required). | Needs network; do not encode PII; signed/opaque token, not a sequential ID alone. |
-| **QR with a compact payload** | Offline check: document number + hash prefix. | Small capacity; not a legal e-invoice QR; do not claim BIR compliance. |
-| **Code 128 of the document number** | A4/GRN; scan into the app or a spreadsheet. | Test at 203 dpi; keep ≥ 10 mm quiet zone. |
-| **Product barcode (EAN/UPC)** | Packaged goods only. | Produce usually has no barcode; the product already has an optional `barcode` field. |
-| **BIR e-invoice QR** | Only if the app becomes a registered e-invoicing system. | Separate regulatory requirement; out of scope. |
+| Option                              | Use                                                      | Constraint                                                                           |
+| ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **QR to a verification URL**        | A4 documents; scan to open the record (auth required).   | Needs network; do not encode PII; signed/opaque token, not a sequential ID alone.    |
+| **QR with a compact payload**       | Offline check: document number + hash prefix.            | Small capacity; not a legal e-invoice QR; do not claim BIR compliance.               |
+| **Code 128 of the document number** | A4/GRN; scan into the app or a spreadsheet.              | Test at 203 dpi; keep ≥ 10 mm quiet zone.                                            |
+| **Product barcode (EAN/UPC)**       | Packaged goods only.                                     | Produce usually has no barcode; the product already has an optional `barcode` field. |
+| **BIR e-invoice QR**                | Only if the app becomes a registered e-invoicing system. | Separate regulatory requirement; out of scope.                                       |
 
 **Recommendation:** QR on A4 only; Code 128 on A4/GRN if the owner wants scan-to-find. Do not put a QR on 58 mm; it eats the receipt. Do not put a customer name, phone or TIN in a QR payload.
 
@@ -507,12 +556,12 @@ Device A offline: 1001, 1002, 1003 … (never 1201)
 Device B offline: 1201, 1202, 1203 … (never 1001)
 ```
 
-| Block state | Meaning | What the device may do |
-| --- | --- | --- |
-| `open` | Allocated, numbers remaining. | Issue the next number. |
-| `exhausted` | `next_number > end_number`. | Request a new block when online; block issuance offline. |
-| `closed` | Device retired or returned unused numbers. | No further issuance; gaps are recorded. |
-| `revoked` | Device lost/compromised. | Existing issued documents remain valid; no further numbers accepted. |
+| Block state | Meaning                                    | What the device may do                                               |
+| ----------- | ------------------------------------------ | -------------------------------------------------------------------- |
+| `open`      | Allocated, numbers remaining.              | Issue the next number.                                               |
+| `exhausted` | `next_number > end_number`.                | Request a new block when online; block issuance offline.             |
+| `closed`    | Device retired or returned unused numbers. | No further issuance; gaps are recorded.                              |
+| `revoked`   | Device lost/compromised.                   | Existing issued documents remain valid; no further numbers accepted. |
 
 **Rules:**
 
@@ -545,27 +594,27 @@ Device B offline: 1201, 1202, 1203 … (never 1001)
 
 ### 4.4 Sync result and conflict handling
 
-| Result | Meaning | Client action |
-| --- | --- | --- |
-| `synced` | Server stored the document; canonical number/time returned. | Mark local row synced, update canonical fields, remove from outbox. |
-| `duplicate` | Same `clientId`/idempotency key already stored. | Treat as success; do not print again. |
-| `conflict` | Number out of block, number already used, block revoked, movement missing, document already voided. | Keep the local document and printed copy visible; show the conflict reason; require a human decision. |
-| `error` | Validation/transient server error. | Retry with the same key; never mint a new key. |
+| Result      | Meaning                                                                                             | Client action                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `synced`    | Server stored the document; canonical number/time returned.                                         | Mark local row synced, update canonical fields, remove from outbox.                                   |
+| `duplicate` | Same `clientId`/idempotency key already stored.                                                     | Treat as success; do not print again.                                                                 |
+| `conflict`  | Number out of block, number already used, block revoked, movement missing, document already voided. | Keep the local document and printed copy visible; show the conflict reason; require a human decision. |
+| `error`     | Validation/transient server error.                                                                  | Retry with the same key; never mint a new key.                                                        |
 
 **Hard rule: never auto-renumber a printed receipt.** If the server rejects number `1007`, the printed paper still says `1007`. The resolution is a void of `1007` (if it was issued in error) and a new document with a fresh number, with both records linked. A silent renumber creates two different documents with the same number, which is worse than a sync error.
 
 ### 4.5 Edge cases
 
-| Edge case | Handling |
-| --- | --- |
-| Device clock wrong | Store device `issued_at` and server `received_at`; flag skew > 5 minutes; do not rewrite the printed date. Use the movement's `occurred_at` for the business date. |
-| Block exhausted offline | Block official issuance; show "Connect to get more numbers". Provisional mode only if the owner explicitly enables it. |
-| Device lost with an open block | Revoke the block; existing documents stay valid; report the unused range. Do not reuse the numbers. |
-| Same `clientId` retried after a lost response | Server returns `duplicate`; client removes the outbox row. |
-| Document synced but movement later voided | Keep the document as a historical record; create a compensating movement and a void/refund document; do not delete the original. |
-| Two devices somehow use the same number | Unique constraint rejects the second; mark it `conflict`; void/reissue manually. This should be impossible with blocks, but the constraint is the backstop. |
-| Offline photo attachment | Store a compressed blob in Dexie; upload after the document syncs; link by `clientId`. Warn if IndexedDB quota is low. |
-| App reload during print | The outbox row and block counter are already persisted; on reload, show "Issued, not yet synced" and allow reprint with `COPY`. |
+| Edge case                                     | Handling                                                                                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Device clock wrong                            | Store device `issued_at` and server `received_at`; flag skew > 5 minutes; do not rewrite the printed date. Use the movement's `occurred_at` for the business date. |
+| Block exhausted offline                       | Block official issuance; show "Connect to get more numbers". Provisional mode only if the owner explicitly enables it.                                             |
+| Device lost with an open block                | Revoke the block; existing documents stay valid; report the unused range. Do not reuse the numbers.                                                                |
+| Same `clientId` retried after a lost response | Server returns `duplicate`; client removes the outbox row.                                                                                                         |
+| Document synced but movement later voided     | Keep the document as a historical record; create a compensating movement and a void/refund document; do not delete the original.                                   |
+| Two devices somehow use the same number       | Unique constraint rejects the second; mark it `conflict`; void/reissue manually. This should be impossible with blocks, but the constraint is the backstop.        |
+| Offline photo attachment                      | Store a compressed blob in Dexie; upload after the document syncs; link by `clientId`. Warn if IndexedDB quota is low.                                             |
+| App reload during print                       | The outbox row and block counter are already persisted; on reload, show "Issued, not yet synced" and allow reprint with `COPY`.                                    |
 
 ### 4.6 What not to do
 
@@ -582,15 +631,15 @@ Device B offline: 1201, 1202, 1203 … (never 1001)
 
 ### 5.1 What "documents import/export" should mean here
 
-| In scope | Out of scope (for now) |
-| --- | --- |
-| Products, suppliers, opening stock/lots, and movement history via CSV/XLSX. | OCR of supplier delivery receipts. |
-| A dry-run that replays the ledger and reports row-level errors. | Document classification or auto-extraction. |
-| Transactional apply with idempotency and rollback. | E-signature or approval workflows. |
-| Filtered CSV/XLSX exports for the accountant. | A searchable file cabinet for arbitrary files. |
-| PDF exports of issued documents. | Customer portals or public document sharing. |
-| A JSON backup with a manifest and checksums. | A full document management system. |
-| Attachments (photos, supplier DRs, proof of payment) tied to a document. | Version history of arbitrary files, retention holds, legal discovery. |
+| In scope                                                                    | Out of scope (for now)                                                |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Products, suppliers, opening stock/lots, and movement history via CSV/XLSX. | OCR of supplier delivery receipts.                                    |
+| A dry-run that replays the ledger and reports row-level errors.             | Document classification or auto-extraction.                           |
+| Transactional apply with idempotency and rollback.                          | E-signature or approval workflows.                                    |
+| Filtered CSV/XLSX exports for the accountant.                               | A searchable file cabinet for arbitrary files.                        |
+| PDF exports of issued documents.                                            | Customer portals or public document sharing.                          |
+| A JSON backup with a manifest and checksums.                                | A full document management system.                                    |
+| Attachments (photos, supplier DRs, proof of payment) tied to a document.    | Version history of arbitrary files, retention holds, legal discovery. |
 
 **The product bar is integrity, auditability and recoverability, not feature breadth.** A stall does not need a DMS; it needs to get its records into the app without corrupting the ledger, and out of the app when the accountant or the BIR asks.
 
@@ -617,18 +666,18 @@ Browser                         API (Vercel function)              Supabase
 
 ### 5.3 CSV contract
 
-| Rule | Decision |
-| --- | --- |
-| Encoding | UTF-8, with or without BOM. Strip a leading BOM before parsing the header. Reject invalid UTF-8 with a clear "re-save as UTF-8" error; do not silently guess Windows-1252. |
-| Line endings | Accept CRLF and LF; write CRLF per RFC 4180. |
-| Delimiter | Comma by default; accept semicolon/tab only when the user selects it in the preview. Do not auto-guess silently. |
-| Quoting | RFC 4180: quote fields containing comma, quote or newline; double internal quotes. |
-| Header | Required. Exact, case-insensitive names; unknown columns are a warning, not a silent drop. |
-| Schema version | Required `schema_version` column (integer). Reject an unknown major version with the supported versions in the message. |
-| Rows | Max 20,000 for synchronous preview; above that, a background/chunked job. Max 10 MB file. |
-| Blank rows | Ignore a fully blank row; a partially blank row is an error. |
+| Rule              | Decision                                                                                                                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Encoding          | UTF-8, with or without BOM. Strip a leading BOM before parsing the header. Reject invalid UTF-8 with a clear "re-save as UTF-8" error; do not silently guess Windows-1252.                                                                      |
+| Line endings      | Accept CRLF and LF; write CRLF per RFC 4180.                                                                                                                                                                                                    |
+| Delimiter         | Comma by default; accept semicolon/tab only when the user selects it in the preview. Do not auto-guess silently.                                                                                                                                |
+| Quoting           | RFC 4180: quote fields containing comma, quote or newline; double internal quotes.                                                                                                                                                              |
+| Header            | Required. Exact, case-insensitive names; unknown columns are a warning, not a silent drop.                                                                                                                                                      |
+| Schema version    | Required `schema_version` column (integer). Reject an unknown major version with the supported versions in the message.                                                                                                                         |
+| Rows              | Max 20,000 for synchronous preview; above that, a background/chunked job. Max 10 MB file.                                                                                                                                                       |
+| Blank rows        | Ignore a fully blank row; a partially blank row is an error.                                                                                                                                                                                    |
 | Formula injection | Prefix cells beginning with `= + - @`, tab, CR or LF with a tab inside the quoted field on **export**; on **import**, never evaluate formulas (read as text). See [OWASP CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection). |
-| Duplicate rows | Detect by natural key and by idempotency key; warn, do not silently merge. |
+| Duplicate rows    | Detect by natural key and by idempotency key; warn, do not silently merge.                                                                                                                                                                      |
 
 **Verified:** RFC 4180 defines the comma-separated format, CRLF records, quoting and the `text/csv` MIME type. **Verified:** Excel opens a UTF-8 CSV correctly only if it has a BOM, or through its text import flow ([Microsoft Support](https://support.microsoft.com/en-us/excel/opening-csv-utf-8-files-correctly-in-excel)). **Verified:** CSV formula injection is a real spreadsheet risk; OWASP documents both the `=`/`+`/`-`/`@` prefixes and the Excel-resistant tab-prefix mitigation.
 
@@ -671,16 +720,16 @@ schema_version,occurred_at,type,product_sku,lot_code,quantity_milli,unit_cost_ce
 
 The dry-run is not a schema check. It must **replay the rows against the current ledger** so the user sees what would happen.
 
-| Check | Examples |
-| --- | --- |
-| Shape | Required headers, schema version, max columns/rows, UTF-8, no NUL bytes. |
-| Types | Integer `quantity_milli`, integer `unit_cost_centavos`, ISO date, enum `type`/`unit`. |
-| References | Product SKU exists; supplier name/id exists; lot `(product, lot_code)` unique; movement lot matches product. |
-| Business rules | Receive > 0; issue/waste < 0; reason required for waste/adjust; receive requires lot + unit cost; expiry ≥ received; no negative cost. |
+| Check             | Examples                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shape             | Required headers, schema version, max columns/rows, UTF-8, no NUL bytes.                                                                        |
+| Types             | Integer `quantity_milli`, integer `unit_cost_centavos`, ISO date, enum `type`/`unit`.                                                           |
+| References        | Product SKU exists; supplier name/id exists; lot `(product, lot_code)` unique; movement lot matches product.                                    |
+| Business rules    | Receive > 0; issue/waste < 0; reason required for waste/adjust; receive requires lot + unit cost; expiry ≥ received; no negative cost.          |
 | Ledger simulation | Apply rows in `occurred_at` order per lot; reject an issue/waste that would take a lot below zero; show the running balance at the failing row. |
-| Duplicates | Same file SHA-256; same natural key; same idempotency key; same `(lot, occurred_at, type, qty)` heuristic → warning. |
-| Precision | Quantity max 3 decimals; money max 2 decimals; reject `1.2345 kg` or `₱12.345`; reject scientific notation; reject `NaN`/`Infinity`. |
-| Dates | ISO `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm:ss+08:00`; reject `01/02/2026` unless the user picks a locale; treat the business date as Asia/Manila. |
+| Duplicates        | Same file SHA-256; same natural key; same idempotency key; same `(lot, occurred_at, type, qty)` heuristic → warning.                            |
+| Precision         | Quantity max 3 decimals; money max 2 decimals; reject `1.2345 kg` or `₱12.345`; reject scientific notation; reject `NaN`/`Infinity`.            |
+| Dates             | ISO `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm:ss+08:00`; reject `01/02/2026` unless the user picks a locale; treat the business date as Asia/Manila.    |
 
 **Preview response (shape):**
 
@@ -718,13 +767,13 @@ The dry-run is not a schema check. It must **replay the rows against the current
 
 ### 5.7 Export
 
-| Format | Best for | Rules |
-| --- | --- | --- |
-| **CSV** | Accountant, spreadsheet, interoperability. | UTF-8 with BOM for Excel; CRLF; RFC 4180 quoting; formula-injection prefix; stream the response. |
-| **XLSX** | Human-readable workbook with types and filters. | ExcelJS (MIT); frozen header, auto-filter, column widths, numeric cells, `_meta` sheet with schema/version/filters/checksum. |
-| **PDF** | Issued documents (GRN, receipt, invoice, SOA). | Render from the snapshot; embed fonts; page numbers; no live data. |
-| **JSON backup** | Recovery and migration. | One file per entity plus `manifest.json`; schema version; counts; SHA-256 per file; exclusions list. |
-| **ZIP** | A backup with attachments. | Stream or store in Supabase Storage and return a short-lived signed URL; include `SHA256SUMS`. |
+| Format          | Best for                                        | Rules                                                                                                                        |
+| --------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **CSV**         | Accountant, spreadsheet, interoperability.      | UTF-8 with BOM for Excel; CRLF; RFC 4180 quoting; formula-injection prefix; stream the response.                             |
+| **XLSX**        | Human-readable workbook with types and filters. | ExcelJS (MIT); frozen header, auto-filter, column widths, numeric cells, `_meta` sheet with schema/version/filters/checksum. |
+| **PDF**         | Issued documents (GRN, receipt, invoice, SOA).  | Render from the snapshot; embed fonts; page numbers; no live data.                                                           |
+| **JSON backup** | Recovery and migration.                         | One file per entity plus `manifest.json`; schema version; counts; SHA-256 per file; exclusions list.                         |
+| **ZIP**         | A backup with attachments.                      | Stream or store in Supabase Storage and return a short-lived signed URL; include `SHA256SUMS`.                               |
 
 **Export metadata:**
 
@@ -737,18 +786,18 @@ The dry-run is not a schema check. It must **replay the rows against the current
 
 ### 5.8 Attachments
 
-| Decision | Recommendation |
-| --- | --- |
-| Bucket | Private `documents` bucket; never public. |
-| Path | `org/{org_id}/documents/{document_id}/{uuid}.{ext}`; random object name, original filename in the DB. |
-| Types | `image/jpeg`, `image/png`, `image/webp`, `application/pdf`; no SVG/HTML/executables. |
-| Size | 5 MB per file (bucket limit); compress phone photos before upload. |
-| Access | RLS on `storage.objects`; signed URLs (60 s view, 5 min upload); no public URL. |
-| Integrity | Store `sha256`, `mime_type`, `size_bytes`, `uploaded_by`; verify magic bytes server-side. |
-| Serving | Images inline with `nosniff`; PDFs as `Content-Disposition: attachment`; never render untrusted HTML/SVG. |
-| Scanning | **Supabase's security policy says Storage does not sanitize files; no built-in malware scanning is documented** ([Supabase SECURITY.md](https://github.com/supabase/storage/blob/master/SECURITY.md)). For MVP, restrict to authenticated staff uploads of photos/PDFs and do not parse PDFs server-side. Add ClamAV/scanning before accepting outside uploads. |
-| Retention | Follow the document's 5-year retention; soft-delete only; purge the object only after the retention decision. |
-| Privacy | Attachments may contain PII; keep the bucket private, log access, and exclude blobs from staff exports. |
+| Decision  | Recommendation                                                                                                                                                                                                                                                                                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bucket    | Private `documents` bucket; never public.                                                                                                                                                                                                                                                                                                                       |
+| Path      | `org/{org_id}/documents/{document_id}/{uuid}.{ext}`; random object name, original filename in the DB.                                                                                                                                                                                                                                                           |
+| Types     | `image/jpeg`, `image/png`, `image/webp`, `application/pdf`; no SVG/HTML/executables.                                                                                                                                                                                                                                                                            |
+| Size      | 5 MB per file (bucket limit); compress phone photos before upload.                                                                                                                                                                                                                                                                                              |
+| Access    | RLS on `storage.objects`; signed URLs (60 s view, 5 min upload); no public URL.                                                                                                                                                                                                                                                                                 |
+| Integrity | Store `sha256`, `mime_type`, `size_bytes`, `uploaded_by`; verify magic bytes server-side.                                                                                                                                                                                                                                                                       |
+| Serving   | Images inline with `nosniff`; PDFs as `Content-Disposition: attachment`; never render untrusted HTML/SVG.                                                                                                                                                                                                                                                       |
+| Scanning  | **Supabase's security policy says Storage does not sanitize files; no built-in malware scanning is documented** ([Supabase SECURITY.md](https://github.com/supabase/storage/blob/master/SECURITY.md)). For MVP, restrict to authenticated staff uploads of photos/PDFs and do not parse PDFs server-side. Add ClamAV/scanning before accepting outside uploads. |
+| Retention | Follow the document's 5-year retention; soft-delete only; purge the object only after the retention decision.                                                                                                                                                                                                                                                   |
+| Privacy   | Attachments may contain PII; keep the bucket private, log access, and exclude blobs from staff exports.                                                                                                                                                                                                                                                         |
 
 **Storage policy sketch:**
 
@@ -813,91 +862,91 @@ The existing boundaries hold: SQL in `packages/db`, HTTP concerns in `apps/web/a
 
 **`org_document_profiles`** — one row per organisation; the legal seller profile.
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `org_id` | `text` PK → `organizations(id)` | One profile per org. |
-| `legal_name` | `text not null` | As on the BIR COR; separate from `storeName`. |
-| `trade_name` | `text` | Optional display name. |
-| `tin` | `text` | Nullable until verified. |
-| `tin_type` | `text` | `vat`, `non_vat`, `exempt`, `none`. |
-| `branch_code` | `text default '00000'` | 5 digits. |
-| `registered_address` | `text` | The address where the invoice is used. |
-| `contact_phone` / `contact_email` | `text` | Optional. |
-| `logo_path` | `text` | Storage path; private. |
-| `is_bir_registered` | `integer default 0` | Gate for invoice fields. |
-| `atp_number` / `atp_date` | `text` | Manual invoices. |
-| `ptu_number` / `accn` / `permit_valid_until` | `text` | POS/CAS. |
-| `invoice_legend` | `text` | Default the supplementary legend. |
-| `footer_text` | `text` | Optional. |
-| `default_paper` | `text` | `80mm`, `58mm`, `a4`, `a5`. |
-| `show_bir_fields` | `integer default 0` | Only when verified. |
-| `created_at` / `updated_at` | `text` | ISO-8601. |
+| Column                                       | Type                            | Notes                                         |
+| -------------------------------------------- | ------------------------------- | --------------------------------------------- |
+| `org_id`                                     | `text` PK → `organizations(id)` | One profile per org.                          |
+| `legal_name`                                 | `text not null`                 | As on the BIR COR; separate from `storeName`. |
+| `trade_name`                                 | `text`                          | Optional display name.                        |
+| `tin`                                        | `text`                          | Nullable until verified.                      |
+| `tin_type`                                   | `text`                          | `vat`, `non_vat`, `exempt`, `none`.           |
+| `branch_code`                                | `text default '00000'`          | 5 digits.                                     |
+| `registered_address`                         | `text`                          | The address where the invoice is used.        |
+| `contact_phone` / `contact_email`            | `text`                          | Optional.                                     |
+| `logo_path`                                  | `text`                          | Storage path; private.                        |
+| `is_bir_registered`                          | `integer default 0`             | Gate for invoice fields.                      |
+| `atp_number` / `atp_date`                    | `text`                          | Manual invoices.                              |
+| `ptu_number` / `accn` / `permit_valid_until` | `text`                          | POS/CAS.                                      |
+| `invoice_legend`                             | `text`                          | Default the supplementary legend.             |
+| `footer_text`                                | `text`                          | Optional.                                     |
+| `default_paper`                              | `text`                          | `80mm`, `58mm`, `a4`, `a5`.                   |
+| `show_bir_fields`                            | `integer default 0`             | Only when verified.                           |
+| `created_at` / `updated_at`                  | `text`                          | ISO-8601.                                     |
 
 **`document_templates` (phase 3, optional — the MVP uses code-defined templates).** A row is a named layout variant: `id`, `org_id`, `doc_type`, `name`, `paper` (`80mm`/`58mm`/`a4`/`a5`), `version`, `layout_json`, `is_active`, `created_at`. The issued document stores `template_version` plus the full `snapshot_json`, so changing a template never changes an issued document. For the MVP, do **not** build a template editor: the layouts are code, and the organisation profile supplies the legal name, logo, footer and paper default. Add this table only when the owner actually needs more than one layout per document type.
 
 **`document_series`** — the counter per org/doc type.
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `id` | `text` PK | |
-| `org_id` | `text not null` | |
-| `doc_type` | `text not null` | `grn`, `issue`, `waste`, `adjust`, `reorder`, `po`, `soa`, `dr`, `invoice`, `void`, `refund`. |
-| `prefix` | `text not null` | `GRN`, `ISS`, `WST`, `ADJ`, `INV`. |
-| `pad_width` | `integer default 6` | 4–12. |
-| `next_number` | `bigint not null default 1` | Never reset. |
-| `max_number` | `bigint` | BIR approved upper bound; null = internal only. |
-| `is_active` | `integer default 1` | |
-| `created_at` / `updated_at` | `text` | |
+| Column                      | Type                        | Notes                                                                                         |
+| --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------- |
+| `id`                        | `text` PK                   |                                                                                               |
+| `org_id`                    | `text not null`             |                                                                                               |
+| `doc_type`                  | `text not null`             | `grn`, `issue`, `waste`, `adjust`, `reorder`, `po`, `soa`, `dr`, `invoice`, `void`, `refund`. |
+| `prefix`                    | `text not null`             | `GRN`, `ISS`, `WST`, `ADJ`, `INV`.                                                            |
+| `pad_width`                 | `integer default 6`         | 4–12.                                                                                         |
+| `next_number`               | `bigint not null default 1` | Never reset.                                                                                  |
+| `max_number`                | `bigint`                    | BIR approved upper bound; null = internal only.                                               |
+| `is_active`                 | `integer default 1`         |                                                                                               |
+| `created_at` / `updated_at` | `text`                      |                                                                                               |
 
 Indexes/constraints: `unique (org_id, doc_type, prefix)`; `check (next_number > 0)`; `check (max_number is null or next_number <= max_number + 1)`.
 
 **`document_number_blocks`** — offline allocation.
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `id` | `text` PK | |
-| `org_id` | `text not null` | |
-| `series_id` | `text` → `document_series(id)` | |
-| `device_id` | `text not null` | |
-| `start_number` / `end_number` / `next_number` | `bigint not null` | `start <= next <= end + 1`. |
-| `status` | `text` | `open`, `exhausted`, `closed`, `revoked`. |
-| `allocated_at` / `closed_at` | `text` | |
-| `created_by` | `text` | |
+| Column                                        | Type                           | Notes                                     |
+| --------------------------------------------- | ------------------------------ | ----------------------------------------- |
+| `id`                                          | `text` PK                      |                                           |
+| `org_id`                                      | `text not null`                |                                           |
+| `series_id`                                   | `text` → `document_series(id)` |                                           |
+| `device_id`                                   | `text not null`                |                                           |
+| `start_number` / `end_number` / `next_number` | `bigint not null`              | `start <= next <= end + 1`.               |
+| `status`                                      | `text`                         | `open`, `exhausted`, `closed`, `revoked`. |
+| `allocated_at` / `closed_at`                  | `text`                         |                                           |
+| `created_by`                                  | `text`                         |                                           |
 
 Constraints: `unique (series_id, start_number)`; `unique (series_id, end_number)`; optionally an exclusion constraint on the int8range to make overlap impossible (`btree_gist`). The allocator transaction is the primary guard; the exclusion constraint is the backstop.
 
 **`documents`** — the issued/draft record.
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `id` | `text` PK | Server or client UUID. |
-| `org_id` | `text not null` | |
-| `client_id` | `text not null` | Offline idempotency. |
-| `doc_type` | `text not null` | |
-| `series_id` | `text` → `document_series(id)` | |
-| `document_number` | `bigint` | Null for draft. |
-| `number_text` | `text` | Zero-padded display. |
-| `status` | `text` | `draft`, `issued`, `void`, `refunded`. |
-| `issued_at` / `occurred_at` | `text` | Device vs business time. |
-| `device_id` / `block_id` | `text` | |
-| `source_type` / `source_id` | `text` | `movement`, `import`, `manual`, `sale`. |
-| `supplier_id` | `text` → `suppliers(id)` | |
-| `customer_name` / `customer_tin` / `customer_address` | `text` | Optional; no customer table yet. |
-| `currency` | `text default 'PHP'` | |
-| `subtotal_centavos` / `discount_centavos` | `bigint` | Integer centavos. Define `subtotal` as VAT-exclusive for a VAT invoice and gross for non-VAT; the totals check below assumes that definition. |
-| `tax_mode` | `text` | `none`, `non_vat`, `vat`, `mixed`. |
-| `taxable_centavos` / `tax_centavos` / `exempt_centavos` / `zero_rated_centavos` | `bigint` | Zeros for internal docs. |
-| `total_centavos` | `bigint` | |
-| `amount_tendered_centavos` / `change_centavos` | `bigint` | Later sales. |
-| `payment_method` | `text` | `cash`, `gcash`, `bank`, `credit`, `none`. |
-| `reason` / `note` / `reference` | `text` | |
-| `template_version` | `integer default 1` | |
-| `snapshot_json` | `text not null` | Immutable render data. |
-| `content_hash` | `text not null` | SHA-256 of canonical JSON. |
-| `voided_at` / `voided_by` / `void_reason` | `text` | |
-| `original_document_id` | `text` → `documents(id)` | Void/refund link. |
-| `reprint_count` | `integer default 0` | |
-| `created_by` / `created_at` / `updated_at` | `text` | |
+| Column                                                                          | Type                           | Notes                                                                                                                                         |
+| ------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                            | `text` PK                      | Server or client UUID.                                                                                                                        |
+| `org_id`                                                                        | `text not null`                |                                                                                                                                               |
+| `client_id`                                                                     | `text not null`                | Offline idempotency.                                                                                                                          |
+| `doc_type`                                                                      | `text not null`                |                                                                                                                                               |
+| `series_id`                                                                     | `text` → `document_series(id)` |                                                                                                                                               |
+| `document_number`                                                               | `bigint`                       | Null for draft.                                                                                                                               |
+| `number_text`                                                                   | `text`                         | Zero-padded display.                                                                                                                          |
+| `status`                                                                        | `text`                         | `draft`, `issued`, `void`, `refunded`.                                                                                                        |
+| `issued_at` / `occurred_at`                                                     | `text`                         | Device vs business time.                                                                                                                      |
+| `device_id` / `block_id`                                                        | `text`                         |                                                                                                                                               |
+| `source_type` / `source_id`                                                     | `text`                         | `movement`, `import`, `manual`, `sale`.                                                                                                       |
+| `supplier_id`                                                                   | `text` → `suppliers(id)`       |                                                                                                                                               |
+| `customer_name` / `customer_tin` / `customer_address`                           | `text`                         | Optional; no customer table yet.                                                                                                              |
+| `currency`                                                                      | `text default 'PHP'`           |                                                                                                                                               |
+| `subtotal_centavos` / `discount_centavos`                                       | `bigint`                       | Integer centavos. Define `subtotal` as VAT-exclusive for a VAT invoice and gross for non-VAT; the totals check below assumes that definition. |
+| `tax_mode`                                                                      | `text`                         | `none`, `non_vat`, `vat`, `mixed`.                                                                                                            |
+| `taxable_centavos` / `tax_centavos` / `exempt_centavos` / `zero_rated_centavos` | `bigint`                       | Zeros for internal docs.                                                                                                                      |
+| `total_centavos`                                                                | `bigint`                       |                                                                                                                                               |
+| `amount_tendered_centavos` / `change_centavos`                                  | `bigint`                       | Later sales.                                                                                                                                  |
+| `payment_method`                                                                | `text`                         | `cash`, `gcash`, `bank`, `credit`, `none`.                                                                                                    |
+| `reason` / `note` / `reference`                                                 | `text`                         |                                                                                                                                               |
+| `template_version`                                                              | `integer default 1`            |                                                                                                                                               |
+| `snapshot_json`                                                                 | `text not null`                | Immutable render data.                                                                                                                        |
+| `content_hash`                                                                  | `text not null`                | SHA-256 of canonical JSON.                                                                                                                    |
+| `voided_at` / `voided_by` / `void_reason`                                       | `text`                         |                                                                                                                                               |
+| `original_document_id`                                                          | `text` → `documents(id)`       | Void/refund link.                                                                                                                             |
+| `reprint_count`                                                                 | `integer default 0`            |                                                                                                                                               |
+| `created_by` / `created_at` / `updated_at`                                      | `text`                         |                                                                                                                                               |
 
 Constraints/indexes:
 
@@ -911,21 +960,21 @@ Constraints/indexes:
 
 **`document_lines`** — the frozen lines.
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `id` | `text` PK | |
-| `org_id` | `text not null` | Denormalised for RLS. |
-| `document_id` | `text` → `documents(id) on delete cascade` | |
-| `line_no` | `integer not null` | |
-| `movement_id` | `text` → `movements(id) on delete restrict` | Nullable. |
-| `product_id` / `lot_id` | `text` | Nullable; snapshot survives deletion. |
-| `description` | `text not null` | Snapshot, not a live join. |
-| `quantity_milli` | `bigint not null` | Signed; `<> 0`. |
-| `unit` | `text not null` | |
-| `unit_cost_centavos` / `unit_price_centavos` | `bigint` | Cost for internal; price for sales. |
-| `line_total_centavos` | `bigint not null` | Rounded half away from zero. |
-| `tax_code` | `text` | `none`, `vat`, `exempt`, `zero`. |
-| `note` | `text` | |
+| Column                                       | Type                                        | Notes                                 |
+| -------------------------------------------- | ------------------------------------------- | ------------------------------------- |
+| `id`                                         | `text` PK                                   |                                       |
+| `org_id`                                     | `text not null`                             | Denormalised for RLS.                 |
+| `document_id`                                | `text` → `documents(id) on delete cascade`  |                                       |
+| `line_no`                                    | `integer not null`                          |                                       |
+| `movement_id`                                | `text` → `movements(id) on delete restrict` | Nullable.                             |
+| `product_id` / `lot_id`                      | `text`                                      | Nullable; snapshot survives deletion. |
+| `description`                                | `text not null`                             | Snapshot, not a live join.            |
+| `quantity_milli`                             | `bigint not null`                           | Signed; `<> 0`.                       |
+| `unit`                                       | `text not null`                             |                                       |
+| `unit_cost_centavos` / `unit_price_centavos` | `bigint`                                    | Cost for internal; price for sales.   |
+| `line_total_centavos`                        | `bigint not null`                           | Rounded half away from zero.          |
+| `tax_code`                                   | `text`                                      | `none`, `vat`, `exempt`, `zero`.      |
+| `note`                                       | `text`                                      |                                       |
 
 Indexes: `unique (document_id, line_no)`, `(movement_id)`, `(document_id)`.
 
@@ -1015,27 +1064,27 @@ The only allowed updates on an issued document are the void/refund bookkeeping f
 
 ### 6.3 API routes
 
-| Method | Route | Permission | Purpose |
-| --- | --- | --- | --- |
-| GET | `/api/documents` | `view_movements` | Filtered list (type/status/date/supplier), paginated. |
-| POST | `/api/documents` | `record_movements` | Create a draft or issue a document with its movements. |
-| GET | `/api/documents/[id]` | `view_movements` | Document, lines, events, attachments. |
-| POST | `/api/documents/[id]/void` | `record_movements` + owner/admin/manager | Void with a reason; create the void event. |
-| POST | `/api/documents/[id]/reprint` | `record_movements` | Log a reprint; return the print payload. |
-| GET | `/api/documents/[id]/pdf` | `view_movements` | Server PDF (phase 2). |
-| POST | `/api/documents/sync` | `record_movements` | Offline batch, max 50; per-item results. |
-| GET | `/api/document-series` | `manage_settings` | List series and remaining blocks. |
-| POST | `/api/document-series/[type]/allocate` | `record_movements` | Allocate a block to a device. |
-| POST | `/api/imports` | `manage_catalog` | Create an import job and get an upload URL. |
-| POST | `/api/imports/[id]/preview` | `manage_catalog` | Parse, validate, simulate; store errors. |
-| POST | `/api/imports/[id]/apply` | `manage_catalog` | Transactional apply. |
-| GET | `/api/imports/[id]` | `manage_catalog` | Status and counts. |
-| GET | `/api/imports/[id]/errors.csv` | `manage_catalog` | Row-level error report. |
-| GET | `/api/exports/[entity]` | `view_reports` (staff) / `manage_settings` (backup) | Stream CSV/XLSX. |
-| POST | `/api/exports/backup` | `manage_settings` + owner/admin | JSON/ZIP backup via Storage + signed URL. |
-| POST | `/api/documents/[id]/attachments/upload-url` | `record_movements` | Signed upload URL. |
-| POST | `/api/documents/[id]/attachments` | `record_movements` | Confirm metadata after upload. |
-| GET | `/api/documents/[id]/attachments/[attachmentId]/url` | `view_movements` | Short-lived signed view URL. |
+| Method | Route                                                | Permission                                          | Purpose                                                |
+| ------ | ---------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| GET    | `/api/documents`                                     | `view_movements`                                    | Filtered list (type/status/date/supplier), paginated.  |
+| POST   | `/api/documents`                                     | `record_movements`                                  | Create a draft or issue a document with its movements. |
+| GET    | `/api/documents/[id]`                                | `view_movements`                                    | Document, lines, events, attachments.                  |
+| POST   | `/api/documents/[id]/void`                           | `record_movements` + owner/admin/manager            | Void with a reason; create the void event.             |
+| POST   | `/api/documents/[id]/reprint`                        | `record_movements`                                  | Log a reprint; return the print payload.               |
+| GET    | `/api/documents/[id]/pdf`                            | `view_movements`                                    | Server PDF (phase 2).                                  |
+| POST   | `/api/documents/sync`                                | `record_movements`                                  | Offline batch, max 50; per-item results.               |
+| GET    | `/api/document-series`                               | `manage_settings`                                   | List series and remaining blocks.                      |
+| POST   | `/api/document-series/[type]/allocate`               | `record_movements`                                  | Allocate a block to a device.                          |
+| POST   | `/api/imports`                                       | `manage_catalog`                                    | Create an import job and get an upload URL.            |
+| POST   | `/api/imports/[id]/preview`                          | `manage_catalog`                                    | Parse, validate, simulate; store errors.               |
+| POST   | `/api/imports/[id]/apply`                            | `manage_catalog`                                    | Transactional apply.                                   |
+| GET    | `/api/imports/[id]`                                  | `manage_catalog`                                    | Status and counts.                                     |
+| GET    | `/api/imports/[id]/errors.csv`                       | `manage_catalog`                                    | Row-level error report.                                |
+| GET    | `/api/exports/[entity]`                              | `view_reports` (staff) / `manage_settings` (backup) | Stream CSV/XLSX.                                       |
+| POST   | `/api/exports/backup`                                | `manage_settings` + owner/admin                     | JSON/ZIP backup via Storage + signed URL.              |
+| POST   | `/api/documents/[id]/attachments/upload-url`         | `record_movements`                                  | Signed upload URL.                                     |
+| POST   | `/api/documents/[id]/attachments`                    | `record_movements`                                  | Confirm metadata after upload.                         |
+| GET    | `/api/documents/[id]/attachments/[attachmentId]/url` | `view_movements`                                    | Short-lived signed view URL.                           |
 
 **Contract:** these routes are **not** in the frozen v0.1.0 API contract. Adding them needs an SSOT decision and a contract amendment before implementation. The existing permission names are reused to avoid expanding RBAC; a later `manage_documents`/`export_data` permission can be added if the owner wants finer control.
 
@@ -1043,28 +1092,28 @@ The only allowed updates on an issued document are the void/refund bookkeeping f
 
 The browser should not write documents directly. All writes go through the authenticated API route, which uses the service-role connection after `requireAuth` and org scoping. RLS is defense in depth for any direct Supabase client.
 
-| Table | Select | Write |
-| --- | --- | --- |
-| `documents` | `is_org_member(org_id)` or platform admin | No authenticated insert/update/delete; server only. |
-| `document_lines` | via parent document membership | Server only. |
-| `document_events` | via parent document membership | Server only. |
-| `document_attachments` | `is_org_member(org_id)` | Server only (metadata); Storage upload via signed URL + policy. |
-| `document_series` | owner/admin/manager | Server only. |
-| `document_number_blocks` | owner/admin/manager | Server only. |
-| `org_document_profiles` | `is_org_member(org_id)` | Owner/admin (settings); server validates. |
-| `import_jobs` / `import_job_errors` | owner/admin/manager | Server only. |
-| `device_registrations` | owner/admin/manager | Server only (or owner/admin for naming). |
+| Table                               | Select                                    | Write                                                           |
+| ----------------------------------- | ----------------------------------------- | --------------------------------------------------------------- |
+| `documents`                         | `is_org_member(org_id)` or platform admin | No authenticated insert/update/delete; server only.             |
+| `document_lines`                    | via parent document membership            | Server only.                                                    |
+| `document_events`                   | via parent document membership            | Server only.                                                    |
+| `document_attachments`              | `is_org_member(org_id)`                   | Server only (metadata); Storage upload via signed URL + policy. |
+| `document_series`                   | owner/admin/manager                       | Server only.                                                    |
+| `document_number_blocks`            | owner/admin/manager                       | Server only.                                                    |
+| `org_document_profiles`             | `is_org_member(org_id)`                   | Owner/admin (settings); server validates.                       |
+| `import_jobs` / `import_job_errors` | owner/admin/manager                       | Server only.                                                    |
+| `device_registrations`              | owner/admin/manager                       | Server only (or owner/admin for naming).                        |
 
 **Why no authenticated update policy:** an issued document is immutable. Void/reprint/refund are server commands that write the allowed fields and an event; they are not a generic PATCH. The service role bypasses RLS, so the route's permission check is the real gate.
 
 ### 6.5 PDF and print: choose the smallest tool
 
-| Option | License | Weight | Layout control | Offline | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| **HTML/CSS + `window.print()`** | Browser | 0 | Full CSS, print media | Yes | **MVP.** A4, A5, 58/80 mm; "Save as PDF". |
-| **`@react-pdf/renderer`** | MIT | Moderate | React/flexbox, pagination | Client or server | **Phase 2 server PDF.** Good for A4 and 80 mm; embed fonts. |
-| **`pdf-lib`** | MIT | Small | Manual text/lines | Client or server | Alternative for simple 80 mm; more layout code. |
-| **Playwright/Puppeteer** | Open source | Chromium ~280 MB; Vercel 250 MB bundle limit | Exact HTML→PDF | Server only | **Avoid.** Cold start/memory not justified for a receipt. |
+| Option                          | License     | Weight                                       | Layout control            | Offline          | Verdict                                                     |
+| ------------------------------- | ----------- | -------------------------------------------- | ------------------------- | ---------------- | ----------------------------------------------------------- |
+| **HTML/CSS + `window.print()`** | Browser     | 0                                            | Full CSS, print media     | Yes              | **MVP.** A4, A5, 58/80 mm; "Save as PDF".                   |
+| **`@react-pdf/renderer`**       | MIT         | Moderate                                     | React/flexbox, pagination | Client or server | **Phase 2 server PDF.** Good for A4 and 80 mm; embed fonts. |
+| **`pdf-lib`**                   | MIT         | Small                                        | Manual text/lines         | Client or server | Alternative for simple 80 mm; more layout code.             |
+| **Playwright/Puppeteer**        | Open source | Chromium ~280 MB; Vercel 250 MB bundle limit | Exact HTML→PDF            | Server only      | **Avoid.** Cold start/memory not justified for a receipt.   |
 
 **Verified:** Vercel Functions have a 250 MB uncompressed bundle limit, and its docs note that Puppeteer's Chrome download is about 280 MB and recommend `puppeteer-core` + `@sparticuz/chromium` if PDF generation is unavoidable ([Vercel limits](https://vercel.com/docs/functions/limitations)). **Verified:** pdf-lib and React-PDF are MIT. **Inferred:** for this product, a server PDF is a convenience for sharing/archiving, not the primary print path. The primary path is the local HTML print view, which also works offline.
 
@@ -1097,13 +1146,13 @@ this.version(3).stores({
 
 ### 6.7 Staged roadmap
 
-| Slice | Scope | Why this order | Exit criteria |
-| --- | --- | --- | --- |
-| **0. Decisions** | Owner answers the eight decisions; BIR status; printer hardware. | A wrong legal assumption is expensive; a wrong printer assumption is merely annoying. | Signed-off profile fields and hardware choice. |
-| **1. MVP operational documents** | Document profile settings; series + blocks; issue GRN/issue/waste/adjust from movements; A4 + 80 mm HTML print; reprint/void; Dexie outbox; audit events; RLS. | Delivers the visible value (a receipt for a movement) with no BIR claim. | A movement can be printed, reloaded offline, synced once, reprinted as COPY, voided with a reason. |
-| **2. Import/export hardening** | CSV import for products/suppliers/opening stock/movements with dry-run and ledger simulation; CSV/XLSX export; row errors; idempotency; attachments; JSON backup + checksums. | The owner needs to load the catalog and give the accountant a file. | A bad row rolls back; a re-run does not duplicate; Excel opens the export with correct accents. |
-| **3. Sales and BIR (gated)** | Sales module (price, payment, customer optional); BIR invoice profile; ATP/PTU/AC field set; official invoice layout; SOA/DR/PO. | Only after the owner confirms registration and the accountant signs the layout. | A BIR-verified invoice prints with the correct authority, serial, fields and retention. |
-| **4. Optional** | Server PDF, QR verification, virus scanning, PO workflow, email/WhatsApp sharing, printer management. | Convenience, not core. | Each is independently useful and does not weaken the ledger. |
+| Slice                            | Scope                                                                                                                                                                         | Why this order                                                                        | Exit criteria                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **0. Decisions**                 | Owner answers the eight decisions; BIR status; printer hardware.                                                                                                              | A wrong legal assumption is expensive; a wrong printer assumption is merely annoying. | Signed-off profile fields and hardware choice.                                                     |
+| **1. MVP operational documents** | Document profile settings; series + blocks; issue GRN/issue/waste/adjust from movements; A4 + 80 mm HTML print; reprint/void; Dexie outbox; audit events; RLS.                | Delivers the visible value (a receipt for a movement) with no BIR claim.              | A movement can be printed, reloaded offline, synced once, reprinted as COPY, voided with a reason. |
+| **2. Import/export hardening**   | CSV import for products/suppliers/opening stock/movements with dry-run and ledger simulation; CSV/XLSX export; row errors; idempotency; attachments; JSON backup + checksums. | The owner needs to load the catalog and give the accountant a file.                   | A bad row rolls back; a re-run does not duplicate; Excel opens the export with correct accents.    |
+| **3. Sales and BIR (gated)**     | Sales module (price, payment, customer optional); BIR invoice profile; ATP/PTU/AC field set; official invoice layout; SOA/DR/PO.                                              | Only after the owner confirms registration and the accountant signs the layout.       | A BIR-verified invoice prints with the correct authority, serial, fields and retention.            |
+| **4. Optional**                  | Server PDF, QR verification, virus scanning, PO workflow, email/WhatsApp sharing, printer management.                                                                         | Convenience, not core.                                                                | Each is independently useful and does not weaken the ledger.                                       |
 
 **Effort is not estimated here.** Any week count would be a hypothesis; the slices are ordered by dependency and risk, not by calendar.
 
@@ -1124,16 +1173,16 @@ this.version(3).stores({
 
 ### 7.2 Test matrix
 
-| Layer | Tests | Evidence |
-| --- | --- | --- |
-| **Unit** | Number formatting/padding; decimal-string to integer parsing; rounding half away from zero; CSV escaping and formula prefix; snapshot hash stability; document state machine (draft→issued→void/refunded); block arithmetic. | Vitest, pure functions. |
-| **Database** | Unique `(org_id, series_id, document_number)`; unique `(org_id, client_id)`; allocator concurrency (two parallel calls get disjoint blocks); immutability trigger; void fields allowed; import transaction rollback; RLS for each new table; storage policy with two orgs. | Vitest + disposable Postgres (`pnpm db:test:setup`). |
-| **API** | 401/403/404/409/422; idempotent replay; number outside block; block revoked; reprint/void; signed URL expiry; import preview/apply; export content type and filename. | Route-handler tests with the existing harness. |
-| **UI/E2E** | Print media emulation; A4/80 mm snapshots; 390 px and 1440 px; offline via `context.setOffline`; reload during outbox; reprint/void flows; error CSV download. | Playwright (`playwright-core` is already a dev dependency; the repo has `scripts/qa-*.mjs`). |
-| **Golden files** | CSV import fixtures (valid, bad unit, bad precision, negative stock, duplicate); XLSX export opened/parsed; PDF text extraction. | Fixtures in the repo; compare hashes where stable. |
-| **Hardware (manual)** | 80 mm and 58 mm thermal; A4 mono laser; Android RawBT; iOS AirPrint/PDF share; barcode scan at 203 dpi; cutter and paper feed. | A short checklist with photos; not automatable. |
-| **Performance** | 10k-row preview under a stated budget; 5k-row streamed export; PDF under 2 s; memory flat on a 4.5 MB body. | Measure, do not assume; label as measured. |
-| **Accessibility** | Print preview headings/table semantics; contrast in mono; keyboard path to print/void; no color-only status. | Axe + manual. |
+| Layer                 | Tests                                                                                                                                                                                                                                                                      | Evidence                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Unit**              | Number formatting/padding; decimal-string to integer parsing; rounding half away from zero; CSV escaping and formula prefix; snapshot hash stability; document state machine (draft→issued→void/refunded); block arithmetic.                                               | Vitest, pure functions.                                                                      |
+| **Database**          | Unique `(org_id, series_id, document_number)`; unique `(org_id, client_id)`; allocator concurrency (two parallel calls get disjoint blocks); immutability trigger; void fields allowed; import transaction rollback; RLS for each new table; storage policy with two orgs. | Vitest + disposable Postgres (`pnpm db:test:setup`).                                         |
+| **API**               | 401/403/404/409/422; idempotent replay; number outside block; block revoked; reprint/void; signed URL expiry; import preview/apply; export content type and filename.                                                                                                      | Route-handler tests with the existing harness.                                               |
+| **UI/E2E**            | Print media emulation; A4/80 mm snapshots; 390 px and 1440 px; offline via `context.setOffline`; reload during outbox; reprint/void flows; error CSV download.                                                                                                             | Playwright (`playwright-core` is already a dev dependency; the repo has `scripts/qa-*.mjs`). |
+| **Golden files**      | CSV import fixtures (valid, bad unit, bad precision, negative stock, duplicate); XLSX export opened/parsed; PDF text extraction.                                                                                                                                           | Fixtures in the repo; compare hashes where stable.                                           |
+| **Hardware (manual)** | 80 mm and 58 mm thermal; A4 mono laser; Android RawBT; iOS AirPrint/PDF share; barcode scan at 203 dpi; cutter and paper feed.                                                                                                                                             | A short checklist with photos; not automatable.                                              |
+| **Performance**       | 10k-row preview under a stated budget; 5k-row streamed export; PDF under 2 s; memory flat on a 4.5 MB body.                                                                                                                                                                | Measure, do not assume; label as measured.                                                   |
+| **Accessibility**     | Print preview headings/table semantics; contrast in mono; keyboard path to print/void; no color-only status.                                                                                                                                                               | Axe + manual.                                                                                |
 
 ### 7.3 Hardware checklist
 
@@ -1151,18 +1200,18 @@ this.version(3).stores({
 
 ### 8.1 Risks
 
-| Risk | Likelihood | Impact | Mitigation |
-| --- | --- | --- | --- |
-| The app prints "Invoice" for an unregistered/unauthorised seller. | Medium | High (BIR penalty, invalid document) | Gate behind a verified `org_document_profiles`; default operational legend; no free-text title. |
-| A non-VAT seller prints a VAT invoice. | Low–medium | High (VAT + 50% surcharge) | `tin_type` is explicit; `tax_mode` cannot be `vat` unless the profile is VAT; no auto-VAT from prices. |
-| Offline duplicate numbers. | Low with blocks | High (two papers, same number) | Disjoint blocks, unique constraint, no renumbering, conflict UI. |
-| A lost device with an open block. | Low | Medium | Revoke block; existing documents valid; report unused range; new block on a new device. |
-| The owner expects a sales receipt but the ledger has no sale. | High | Medium (scope surprise) | Decision 1; explicitly label issue slips as internal; phase 3 sales. |
-| Thermal print is cut off or illegible. | Medium | Medium | Design to 72/48 mm; test two printers; 9 pt mono floor; no gray fills. |
-| CSV import corrupts stock. | Medium | High | Dry-run with ledger simulation; transaction; idempotency; row errors; backups. |
-| Attachment malware. | Low (authenticated staff) | Medium | Private bucket, type/size limits, magic-byte checks, no PDF parsing; add scanning before external uploads. |
-| BIR rules change again (thresholds, CWT, e-invoicing). | Medium | Medium | Date-stamp the brief; keep legal fields configurable; re-check before phase 3; cite the issuance. |
-| PII in exports/attachments. | Medium | Medium | Exclude by default; role-scoped exports; private bucket; retention. |
+| Risk                                                              | Likelihood                | Impact                               | Mitigation                                                                                                 |
+| ----------------------------------------------------------------- | ------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| The app prints "Invoice" for an unregistered/unauthorised seller. | Medium                    | High (BIR penalty, invalid document) | Gate behind a verified `org_document_profiles`; default operational legend; no free-text title.            |
+| A non-VAT seller prints a VAT invoice.                            | Low–medium                | High (VAT + 50% surcharge)           | `tin_type` is explicit; `tax_mode` cannot be `vat` unless the profile is VAT; no auto-VAT from prices.     |
+| Offline duplicate numbers.                                        | Low with blocks           | High (two papers, same number)       | Disjoint blocks, unique constraint, no renumbering, conflict UI.                                           |
+| A lost device with an open block.                                 | Low                       | Medium                               | Revoke block; existing documents valid; report unused range; new block on a new device.                    |
+| The owner expects a sales receipt but the ledger has no sale.     | High                      | Medium (scope surprise)              | Decision 1; explicitly label issue slips as internal; phase 3 sales.                                       |
+| Thermal print is cut off or illegible.                            | Medium                    | Medium                               | Design to 72/48 mm; test two printers; 9 pt mono floor; no gray fills.                                     |
+| CSV import corrupts stock.                                        | Medium                    | High                                 | Dry-run with ledger simulation; transaction; idempotency; row errors; backups.                             |
+| Attachment malware.                                               | Low (authenticated staff) | Medium                               | Private bucket, type/size limits, magic-byte checks, no PDF parsing; add scanning before external uploads. |
+| BIR rules change again (thresholds, CWT, e-invoicing).            | Medium                    | Medium                               | Date-stamp the brief; keep legal fields configurable; re-check before phase 3; cite the issuance.          |
+| PII in exports/attachments.                                       | Medium                    | Medium                               | Exclude by default; role-scoped exports; private bucket; retention.                                        |
 
 ### 8.2 Open questions (non-owner)
 
@@ -1275,15 +1324,15 @@ this.version(3).stores({
 
 ## 9. Owner decisions and recommended defaults
 
-| # | Decision | Why it matters | Recommended default |
-| --- | --- | --- | --- |
-| **1** | **Sales module now, or stock slips only?** | A sales receipt needs price, payment, discount, customer and tax; the ledger has none of these. Building a fake receipt on an issue movement would corrupt the meaning of the ledger. | **Stock slips only for now.** Ship GRN, issue, waste and adjustment slips; add a sales module only when the owner needs customer sales, credit or a BIR invoice. |
+| #     | Decision                                                                   | Why it matters                                                                                                                                                                            | Recommended default                                                                                                                                                                                                                                     |
+| ----- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1** | **Sales module now, or stock slips only?**                                 | A sales receipt needs price, payment, discount, customer and tax; the ledger has none of these. Building a fake receipt on an issue movement would corrupt the meaning of the ledger.     | **Stock slips only for now.** Ship GRN, issue, waste and adjustment slips; add a sales module only when the owner needs customer sales, credit or a BIR invoice.                                                                                        |
 | **2** | **What is the stall's BIR status, and should the app issue BIR invoices?** | Printing "Invoice" without registration/authority is the biggest legal risk. A micro taxpayer is exempt from mandatory e-invoicing but still needs registered invoices if it issues them. | **Internal documents only until the owner produces the COR/tax type and an ATP or PTU/AC.** If BIR invoicing is wanted, start with ATP-printed manual invoices and let the app print the supplementary acknowledgement, not a system-generated invoice. |
-| **3** | **Which printer and phone?** | The print path decides the UX and the support burden. 80 mm thermal + Android is the realistic combination; iOS Bluetooth is not a browser capability. | **80 mm thermal at the counter via the OS driver + browser print; Android phone via RawBT/Raw Print for Bluetooth; A4 for the accountant.** Do not promise iOS Bluetooth; use AirPrint or PDF share. |
-| **4** | **Numbering and offline blocks.** | Printed numbers cannot be renumbered. Per-org/per-type series and disjoint blocks are the only safe offline model. | **One continuous series per org/doc type, never reset, 6 digits; blocks of 200 per device; block issuance when a device runs out offline; no provisional official numbers.** |
-| **5** | **Customer data.** | Names/phones trigger the Data Privacy Act; they are not needed for a stock slip. | **Off by default.** Optional name/phone only for credit/delivery, with a short privacy notice, role-restricted access and a proposed 12-month retention after the last transaction (or longer for a legal claim). |
-| **6** | **Retention and deletion.** | BIR requires five years; deleting an issued document or its attachment destroys the audit trail. | **Five years minimum; void/soft-delete only; no hard delete of issued documents or attachments; export a backup before any purge.** |
-| **7** | **Import scope.** | Importing the wrong entities or guessing precision corrupts the ledger. | **Products, suppliers, opening stock/lots and movements only.** Opening stock is a `receive` with reason "Opening balance"; movements are imported in `occurred_at` order with a ledger simulation; no customers/sales until phase 3. |
-| **8** | **Attachments and "documents".** | A full DMS is a different product; unscanned uploads are a security cost. | **Photos and PDFs only, 5 MB, private bucket, signed URLs; no OCR/e-signature/workflow; add malware scanning before accepting files from outside the organisation.** |
+| **3** | **Which printer and phone?**                                               | The print path decides the UX and the support burden. 80 mm thermal + Android is the realistic combination; iOS Bluetooth is not a browser capability.                                    | **80 mm thermal at the counter via the OS driver + browser print; Android phone via RawBT/Raw Print for Bluetooth; A4 for the accountant.** Do not promise iOS Bluetooth; use AirPrint or PDF share.                                                    |
+| **4** | **Numbering and offline blocks.**                                          | Printed numbers cannot be renumbered. Per-org/per-type series and disjoint blocks are the only safe offline model.                                                                        | **One continuous series per org/doc type, never reset, 6 digits; blocks of 200 per device; block issuance when a device runs out offline; no provisional official numbers.**                                                                            |
+| **5** | **Customer data.**                                                         | Names/phones trigger the Data Privacy Act; they are not needed for a stock slip.                                                                                                          | **Off by default.** Optional name/phone only for credit/delivery, with a short privacy notice, role-restricted access and a proposed 12-month retention after the last transaction (or longer for a legal claim).                                       |
+| **6** | **Retention and deletion.**                                                | BIR requires five years; deleting an issued document or its attachment destroys the audit trail.                                                                                          | **Five years minimum; void/soft-delete only; no hard delete of issued documents or attachments; export a backup before any purge.**                                                                                                                     |
+| **7** | **Import scope.**                                                          | Importing the wrong entities or guessing precision corrupts the ledger.                                                                                                                   | **Products, suppliers, opening stock/lots and movements only.** Opening stock is a `receive` with reason "Opening balance"; movements are imported in `occurred_at` order with a ledger simulation; no customers/sales until phase 3.                   |
+| **8** | **Attachments and "documents".**                                           | A full DMS is a different product; unscanned uploads are a security cost.                                                                                                                 | **Photos and PDFs only, 5 MB, private bucket, signed URLs; no OCR/e-signature/workflow; add malware scanning before accepting files from outside the organisation.**                                                                                    |
 
 **If the owner answers only one question, answer #2.** The BIR status determines whether the first printed slip is a harmless internal record or an unauthorised tax document. Everything else can be changed later; a bad invoice cannot be un-printed.

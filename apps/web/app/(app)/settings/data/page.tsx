@@ -50,7 +50,7 @@ export default function DataSettingsPage() {
         }
       />
 
-      <div className="mt-6 max-w-3xl space-y-8">
+      <div className="mt-6 max-w-3xl space-y-8 pb-28 lg:pb-0">
         {canImport ? (
           <Section
             eyebrow="Import"

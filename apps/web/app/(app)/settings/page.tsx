@@ -381,6 +381,14 @@ export default function SettingsPage() {
                   </Button>
                 </Link>
               ) : null}
+              {can("manage_catalog") || can("manage_settings") ? (
+                <Link href="/settings/data">
+                  <Button variant="secondary" data-assistant-target="settings-data">
+                    <Database size={15} />
+                    {t("data.title")}
+                  </Button>
+                </Link>
+              ) : null}
               {session?.platformAdmin ? (
                 <Link href="/superadmin">
                   <Button variant="ghost">

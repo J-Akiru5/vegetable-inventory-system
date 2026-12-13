@@ -5,6 +5,8 @@ import {
   ChartColumn,
   ChevronRight,
   CloudOff,
+  Database,
+  FileText,
   RefreshCw,
   ScrollText,
   Settings,
@@ -73,10 +75,24 @@ const LINKS = [
     icon: ScrollText,
   },
   {
+    href: "/documents",
+    labelKey: "nav.documents",
+    descriptionKey: "more.descDocuments",
+    icon: FileText,
+    permission: "view_movements",
+  },
+  {
     href: "/settings",
     labelKey: "nav.settings",
     descriptionKey: "more.descSettings",
     icon: Settings,
+  },
+  {
+    href: "/settings/data",
+    labelKey: "data.title",
+    descriptionKey: "more.descData",
+    icon: Database,
+    permission: "manage_catalog",
   },
   {
     href: "/superadmin",
@@ -90,7 +106,7 @@ const LINKS = [
   labelKey: MessageKey;
   descriptionKey: MessageKey;
   icon: typeof ShoppingBasket;
-  permission?: "use_ai" | "view_inventory" | "view_reports";
+  permission?: "use_ai" | "view_inventory" | "view_reports" | "view_movements" | "manage_catalog";
   platformOnly?: boolean;
 }>;
 

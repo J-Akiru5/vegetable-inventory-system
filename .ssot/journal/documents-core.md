@@ -64,4 +64,3 @@
 - **Fix:** `8c8f300` keeps the sheets' minimum page height in print and makes the 80 mm body a flex column, so the document number/page footer sits at the page edge instead of immediately after the disclaimer.
 - **Cleanup:** the temporary preview route and public-path exception were removed; only the CSS fix was committed.
 - **Re-check:** `pnpm --filter @vis/web typecheck` pass; `pnpm --filter @vis/web test` pass (10 files / 117 tests); `pnpm --filter @vis/web build` pass; Impeccable detector `[]`.
-

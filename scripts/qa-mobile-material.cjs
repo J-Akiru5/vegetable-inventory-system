@@ -14,7 +14,9 @@ if (!chrome) throw new Error("Set CHROME_PATH to a Chrome or Edge executable");
 
 const repoRoot = path.resolve(__dirname, "..");
 const outDir = path.join(repoRoot, "docs", "qa", "mobile-material");
+const recordsDir = path.join(repoRoot, "docs", "qa", "documents");
 fs.mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(recordsDir, { recursive: true });
 
 const creds = JSON.parse(
   fs.readFileSync(
@@ -253,6 +255,66 @@ async function login(page, submitText, account = mary) {
         }).length,
     ),
   );
+
+  const records = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    userAgent: mobileUA,
+    deviceScaleFactor: 3,
+    reducedMotion: "reduce",
+  });
+  const recordsPage = await records.newPage();
+  await recordsPage.addInitScript(() => {
+    const style = document.createElement("style");
+    style.textContent = "nextjs-portal{display:none!important}";
+    document.addEventListener("DOMContentLoaded", () => document.head.appendChild(style), {
+      once: true,
+    });
+  });
+  await login(recordsPage, "Buksa ang ledger", creds.admin);
+  await recordsPage.goto(`${base}/documents`, { waitUntil: "domcontentloaded" });
+  await recordsPage.waitForFunction(
+    () =>
+      document.body.innerText.includes("Jaro Green Stall") &&
+      document.querySelectorAll(".animate-pulse").length === 0 &&
+      /\b(GRN|ISS|WST|ADJ|RET)-/.test(document.body.innerText),
+    null,
+    { timeout: 30000 },
+  );
+  await recordsPage.screenshot({ path: path.join(recordsDir, "mobile-documents.png") });
+  note(
+    "records_mobile_overflow",
+    await recordsPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1),
+  );
+
+  await recordsPage.goto(`${base}/settings/data`, { waitUntil: "domcontentloaded" });
+  await recordsPage.waitForFunction(() => document.body.innerText.includes("Choose CSV"), null, {
+    timeout: 20000,
+  });
+  await recordsPage.screenshot({ path: path.join(recordsDir, "mobile-data.png") });
+  note(
+    "data_mobile_overflow",
+    await recordsPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1),
+  );
+
+  await recordsPage.setViewportSize({ width: 1440, height: 900 });
+  await recordsPage.goto(`${base}/documents`, { waitUntil: "domcontentloaded" });
+  await recordsPage.waitForFunction(
+    () =>
+      document.body.innerText.includes("Jaro Green Stall") &&
+      document.querySelectorAll(".animate-pulse").length === 0 &&
+      /\b(GRN|ISS|WST|ADJ|RET)-/.test(document.body.innerText),
+    null,
+    { timeout: 30000 },
+  );
+  await recordsPage.screenshot({ path: path.join(recordsDir, "desktop-documents.png") });
+
+  await recordsPage.goto(`${base}/settings/data`, { waitUntil: "domcontentloaded" });
+  await recordsPage.waitForFunction(() => document.body.innerText.includes("Choose CSV"), null, {
+    timeout: 20000,
+  });
+  await recordsPage.screenshot({ path: path.join(recordsDir, "desktop-data.png") });
 
   const desktop = await browser.newContext({
     viewport: { width: 1440, height: 900 },
