@@ -280,7 +280,10 @@ describe("overdraw protection", () => {
 
   it("rejects a direct SQL overdraw at the schema level", async () => {
     const product = await makeProduct();
-    const received = await receive(product.id, 1000, { lotCode: "LOT-DIRECT", key: "direct-receive" });
+    const received = await receive(product.id, 1000, {
+      lotCode: "LOT-DIRECT",
+      key: "direct-receive",
+    });
     const now = new Date().toISOString();
 
     await expect(
@@ -475,7 +478,10 @@ describe("FEFO allocation", () => {
 describe("movement validation", () => {
   it("requires reasons, lots and costs before writing anything", async () => {
     const product = await makeProduct();
-    const received = await receive(product.id, 5000, { lotCode: "LOT-VALID", key: "valid-receive" });
+    const received = await receive(product.id, 5000, {
+      lotCode: "LOT-VALID",
+      key: "valid-receive",
+    });
     const lotId = received.movement.lotId ?? "";
 
     const cases: Array<{ name: string; input: Parameters<typeof createMovement>[1] }> = [
@@ -608,7 +614,10 @@ describe("movement validation", () => {
 
   it("keeps the movements table append-only and reason-checked", async () => {
     const product = await makeProduct();
-    const received = await receive(product.id, 5000, { lotCode: "LOT-IMMUTABLE", key: "immutable" });
+    const received = await receive(product.id, 5000, {
+      lotCode: "LOT-IMMUTABLE",
+      key: "immutable",
+    });
     const now = new Date().toISOString();
 
     await expect(

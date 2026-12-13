@@ -67,7 +67,9 @@ const TABLES = [
 
 export async function resetDb(): Promise<void> {
   const now = new Date().toISOString();
-  await sql(`TRUNCATE TABLE ${TABLES.map((table) => `public.${table}`).join(", ")}, auth.users CASCADE`);
+  await sql(
+    `TRUNCATE TABLE ${TABLES.map((table) => `public.${table}`).join(", ")}, auth.users CASCADE`,
+  );
   await sql(
     `INSERT INTO public.organizations (id, name, slug, status, plan, created_at, updated_at)
      VALUES ($1, $2, $3, 'active', 'stall', $4, $4)`,

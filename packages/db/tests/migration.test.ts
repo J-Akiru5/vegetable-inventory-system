@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeTestDb, resetDb, sql } from "./helpers/test-db";
 
-const { closeDatabase, createMovement, createProduct, DEFAULT_ORG_ID } = await import("../src/index");
+const { closeDatabase, createMovement, createProduct, DEFAULT_ORG_ID } = await import(
+  "../src/index"
+);
 
 const ORG = DEFAULT_ORG_ID;
 

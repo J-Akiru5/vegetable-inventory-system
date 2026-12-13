@@ -64,9 +64,9 @@ describe("tenancy", () => {
     expect((await listProducts(ORG, { status: "all" })).map((product) => product.id)).toEqual([
       productA.id,
     ]);
-    expect((await listProducts(second.id, { status: "all" })).map((product) => product.id)).toEqual([
-      productB.id,
-    ]);
+    expect((await listProducts(second.id, { status: "all" })).map((product) => product.id)).toEqual(
+      [productB.id],
+    );
 
     await createMovement(ORG, {
       type: "receive",
@@ -85,9 +85,7 @@ describe("tenancy", () => {
       idempotencyKey: "shared-key",
     });
 
-    expect((await listMovements(ORG)).map((movement) => movement.productId)).toEqual([
-      productA.id,
-    ]);
+    expect((await listMovements(ORG)).map((movement) => movement.productId)).toEqual([productA.id]);
     expect((await listMovements(second.id)).map((movement) => movement.productId)).toEqual([
       productB.id,
     ]);
@@ -203,11 +201,10 @@ describe("platform authority", () => {
     });
     expect((await listAudit(ORG)).map((entry) => entry.action)).toEqual(["test.one"]);
     expect((await listAudit(second.id)).map((entry) => entry.action)).toEqual(["test.two"]);
-    expect(
-      (await listAudit(null))
-        .map((entry) => entry.action)
-        .sort(),
-    ).toEqual(["test.one", "test.two"]);
+    expect((await listAudit(null)).map((entry) => entry.action).sort()).toEqual([
+      "test.one",
+      "test.two",
+    ]);
   });
 });
 

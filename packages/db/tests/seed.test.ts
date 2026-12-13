@@ -134,9 +134,7 @@ describe("two-organization fixture", () => {
     expect(jaroReport.wasteByReason).toEqual([
       { reason: "spoilage", quantityMilli: 500, valueCentavos: 1000 },
     ]);
-    expect(jaroReport.valueByCategory).toEqual([
-      { category: "Leafy greens", valueCentavos: 5000 },
-    ]);
+    expect(jaroReport.valueByCategory).toEqual([{ category: "Leafy greens", valueCentavos: 5000 }]);
     expect(jaroReport.topWasteProducts).toEqual([
       { productId: kangkong.id, name: "Kangkong", quantityMilli: 500, valueCentavos: 1000 },
     ]);

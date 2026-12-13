@@ -1,4 +1,3 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   addMember,
   closeDatabase,
@@ -8,7 +7,12 @@ import {
   DEFAULT_ORG_ID,
   setPlatformAdmin,
 } from "@vis/db";
-import { closeTestDb, insertAuthUser, resetDb } from "../../../../packages/db/tests/helpers/test-db";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  closeTestDb,
+  insertAuthUser,
+  resetDb,
+} from "../../../../packages/db/tests/helpers/test-db";
 
 const authState = vi.hoisted(() => ({
   userId: null as string | null,
@@ -21,9 +25,7 @@ vi.mock("../../lib/supabase/session", async (importOriginal) => {
   return {
     ...actual,
     getAuthenticatedUser: async () =>
-      authState.userId
-        ? { userId: authState.userId, email: authState.email }
-        : null,
+      authState.userId ? { userId: authState.userId, email: authState.email } : null,
     readActiveOrgCookie: async () => authState.orgId,
   };
 });
@@ -45,14 +47,15 @@ const { PATCH: memberPermissionsPatch } = await import(
 );
 const { GET: membersGet, PATCH: membersPatch } = await import("../../app/api/org/members/route");
 const { GET: platformAuditGet } = await import("../../app/api/platform/audit/route");
-const {
-  DELETE: platformMembershipDelete,
-  POST: platformMembershipPost,
-} = await import("../../app/api/platform/memberships/route");
-const { GET: platformOverviewGet } = await import("../../app/api/platform/overview/route");
-const { GET: platformOrgsGet, PATCH: platformOrgsPatch, POST: platformOrgsPost } = await import(
-  "../../app/api/platform/orgs/route"
+const { DELETE: platformMembershipDelete, POST: platformMembershipPost } = await import(
+  "../../app/api/platform/memberships/route"
 );
+const { GET: platformOverviewGet } = await import("../../app/api/platform/overview/route");
+const {
+  GET: platformOrgsGet,
+  PATCH: platformOrgsPatch,
+  POST: platformOrgsPost,
+} = await import("../../app/api/platform/orgs/route");
 const { GET: platformUsersGet } = await import("../../app/api/platform/users/route");
 const { GET: productGet, PATCH: productPatch } = await import("../../app/api/products/[id]/route");
 const { GET: productsGet, POST: productsPost } = await import("../../app/api/products/route");
@@ -323,10 +326,7 @@ describe("inventory routes", () => {
     );
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body.results.map((row: { status: string }) => row.status)).toEqual([
-      "synced",
-      "error",
-    ]);
+    expect(body.results.map((row: { status: string }) => row.status)).toEqual(["synced", "error"]);
   });
 
   it("serves dashboard, catalog, reports and health", async () => {
@@ -351,15 +351,17 @@ describe("settings, suppliers and audit", () => {
     const before = await settingsGet(get("/api/settings"));
     expect(before.status).toBe(200);
 
-    const updated = await settingsPut(put("/api/settings", { settings: { storeName: "Route Stall" } }));
+    const updated = await settingsPut(
+      put("/api/settings", { settings: { storeName: "Route Stall" } }),
+    );
     expect(updated.status).toBe(200);
     expect((await updated.json()).settings.storeName).toBe("Route Stall");
 
     const audit = await orgAuditGet(get("/api/org/audit?page=1&pageSize=25"));
     expect(audit.status).toBe(200);
-    expect(
-      (await audit.json()).entries.map((entry: { action: string }) => entry.action),
-    ).toContain("settings.update");
+    expect((await audit.json()).entries.map((entry: { action: string }) => entry.action)).toContain(
+      "settings.update",
+    );
   });
 
   it("creates and lists suppliers", async () => {
@@ -379,11 +381,13 @@ describe("members and permissions", () => {
     asUser(ownerId, ORG);
     const list = await membersGet(get("/api/org/members"));
     expect(list.status).toBe(200);
-    expect(
-      (await list.json()).members.map((member: { userId: string }) => member.userId),
-    ).toEqual(expect.arrayContaining([ownerId, viewerId, staffId]));
+    expect((await list.json()).members.map((member: { userId: string }) => member.userId)).toEqual(
+      expect.arrayContaining([ownerId, viewerId, staffId]),
+    );
 
-    const changed = await membersPatch(patch("/api/org/members", { userId: staffId, role: "manager" }));
+    const changed = await membersPatch(
+      patch("/api/org/members", { userId: staffId, role: "manager" }),
+    );
     expect(changed.status).toBe(200);
     expect((await changed.json()).member.role).toBe("manager");
   });
@@ -432,9 +436,13 @@ describe("platform routes", () => {
     asUser(platformId);
     const overview = await platformOverviewGet(get("/api/platform/overview"));
     expect(overview.status).toBe(200);
-    expect((await platformUsersGet(get("/api/platform/users?page=1&pageSize=25"))).status).toBe(200);
+    expect((await platformUsersGet(get("/api/platform/users?page=1&pageSize=25"))).status).toBe(
+      200,
+    );
     expect((await platformOrgsGet(get("/api/platform/orgs"))).status).toBe(200);
-    expect((await platformAuditGet(get("/api/platform/audit?page=1&pageSize=25"))).status).toBe(200);
+    expect((await platformAuditGet(get("/api/platform/audit?page=1&pageSize=25"))).status).toBe(
+      200,
+    );
   });
 
   it("creates and updates an organization", async () => {

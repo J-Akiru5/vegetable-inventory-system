@@ -133,12 +133,12 @@ Vercel CLI into a gitignored file. Do not paste values into logs, issues or chat
 
 ## Build and install (pnpm + Turbo)
 
-| Step    | Command (from the stated directory)                                  |
-| ------- | ------------------------------------------------------------------- |
+| Step    | Command (from the stated directory)                                                                   |
+| ------- | ----------------------------------------------------------------------------------------------------- |
 | Install | `pnpm install --frozen-lockfile` at the workspace (`apps/web` is fine; pnpm finds the workspace root) |
-| Build   | `node ../../scripts/check-env.mjs && pnpm build` from `apps/web`    |
-| Local   | `pnpm build` (Turbo) or `pnpm turbo build --filter=@vis/web...`     |
-| Gate    | `pnpm check` (lint, typecheck, test, release check)                 |
+| Build   | `node ../../scripts/check-env.mjs && pnpm build` from `apps/web`                                      |
+| Local   | `pnpm build` (Turbo) or `pnpm turbo build --filter=@vis/web...`                                       |
+| Gate    | `pnpm check` (lint, typecheck, test, release check)                                                   |
 
 Versions come from the root `package.json`: pnpm `10.33.3`, Node.js `>=24.0.0`.
 
