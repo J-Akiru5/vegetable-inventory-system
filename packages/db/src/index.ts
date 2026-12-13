@@ -42,6 +42,7 @@ import {
 
 export * from "./ai";
 export * from "./core";
+export * from "./documents";
 export * from "./pagination";
 export * from "./pg";
 export * from "./tenant";

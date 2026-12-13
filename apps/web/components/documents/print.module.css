@@ -1,0 +1,419 @@
+/* Dedicated print styles. The @page rule is injected by the print page for the
+   selected format so only one @page rule exists in the document.
+   Pure black on white: no gray fills, no theme colors, no shadows on paper. */
+
+.screen {
+  min-height: 100vh;
+  background: #e9e5d8;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.sheet {
+  background: #ffffff;
+  color: #000000;
+  margin: 0 auto 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* --- A4 ------------------------------------------------------------------ */
+
+.a4 {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 16mm;
+  font-family: var(--font-sans), Arial, sans-serif;
+  font-size: 10pt;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8mm;
+  border-bottom: 0.5mm solid #000;
+  padding-bottom: 3mm;
+}
+
+.orgName {
+  margin: 0;
+  font-size: 16pt;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.orgAddress {
+  margin: 1mm 0 0;
+  max-width: 80mm;
+  font-size: 8.5pt;
+}
+
+.docBlock {
+  text-align: right;
+}
+
+.docTitle {
+  margin: 0;
+  font-size: 13pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.docNumber {
+  margin: 1mm 0 0;
+  font-family: var(--font-mono), "Courier New", monospace;
+  font-size: 10pt;
+}
+
+.docMeta {
+  margin: 0.5mm 0 0;
+  font-size: 8pt;
+}
+
+.copyNotice {
+  margin: 1mm 0 0;
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.voidMark {
+  margin: 3mm 0 0;
+  border: 0.8mm solid #000;
+  padding: 1mm;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1mm 8mm;
+  margin: 4mm 0;
+  font-size: 9pt;
+}
+
+.metaRow {
+  display: flex;
+  gap: 2mm;
+  min-width: 0;
+}
+
+.metaLabel {
+  min-width: 22mm;
+  font-weight: 700;
+}
+
+.metaValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  margin: 0 0 3mm;
+  font-size: 9pt;
+}
+
+.noteLine {
+  margin: 0 0 1mm;
+}
+
+.noteLabel {
+  font-weight: 700;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+}
+
+.table th {
+  border-bottom: 0.5mm solid #000;
+  padding: 1.5mm;
+  text-align: left;
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.table td {
+  border-bottom: 0.2mm solid #000;
+  padding: 1.8mm 1.5mm;
+  vertical-align: top;
+}
+
+.table .numeric {
+  text-align: right;
+  white-space: nowrap;
+  font-family: var(--font-mono), "Courier New", monospace;
+}
+
+.subLine {
+  display: block;
+  font-size: 7.5pt;
+}
+
+.totals {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4mm;
+}
+
+.totalsBox {
+  min-width: 64mm;
+}
+
+.totalRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 1mm 0;
+  font-size: 9.5pt;
+}
+
+.totalRowGrand {
+  margin-top: 1mm;
+  border-top: 0.5mm solid #000;
+  padding-top: 2mm;
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+.signatures {
+  display: flex;
+  gap: 12mm;
+  margin-top: 12mm;
+  font-size: 8.5pt;
+}
+
+.signature {
+  flex: 1;
+  border-top: 0.3mm solid #000;
+  padding-top: 1.5mm;
+}
+
+.signatureRole {
+  display: block;
+  font-size: 7.5pt;
+}
+
+.disclaimer {
+  margin-top: 6mm;
+  border-top: 0.3mm solid #000;
+  padding-top: 2mm;
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.disclaimerSub {
+  display: block;
+  margin-top: 1mm;
+  font-size: 7.5pt;
+  font-weight: 400;
+}
+
+.pageFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-top: auto;
+  padding-top: 4mm;
+  font-size: 7.5pt;
+}
+
+/* --- 80 mm receipt ------------------------------------------------------- */
+
+.receipt {
+  width: 80mm;
+  min-height: 150mm;
+  padding: 2mm 4mm;
+  font-family: var(--font-mono), "Courier New", monospace;
+  font-size: 9pt;
+  line-height: 1.25;
+  display: flex;
+  flex-direction: column;
+}
+
+.receiptBody {
+  width: 72mm;
+}
+
+.receiptHeader {
+  text-align: center;
+}
+
+.receiptOrg {
+  margin: 0;
+  font-size: 9.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.receiptAddress {
+  margin: 0.5mm 0 0;
+  font-size: 7pt;
+}
+
+.receiptTitle {
+  margin: 2mm 0 0;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.receiptNumber {
+  margin: 0.5mm 0 0;
+  font-size: 8.5pt;
+}
+
+.receiptMetaLine {
+  margin: 0.5mm 0 0;
+  font-size: 7.5pt;
+}
+
+.copyNoticeReceipt {
+  margin: 1mm 0 0;
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.voidMarkReceipt {
+  margin: 1mm 0 0;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.rule {
+  margin: 1.5mm 0;
+  border-top: 0.3mm solid #000;
+}
+
+.ruleDashed {
+  margin: 1.5mm 0;
+  border-top: 0.3mm dashed #000;
+}
+
+.item {
+  margin: 0 0 1.5mm;
+}
+
+.itemDescription {
+  margin: 0;
+  font-size: 8.5pt;
+  font-weight: 500;
+}
+
+.itemSub {
+  margin: 0;
+  font-size: 7pt;
+}
+
+.itemRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+  font-size: 8.5pt;
+}
+
+.receiptTotalQty {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+  font-size: 8pt;
+  font-weight: 700;
+}
+
+.receiptTotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+  font-size: 9pt;
+  font-weight: 700;
+}
+
+.receiptNotes {
+  font-size: 7pt;
+}
+
+.receiptNotes p {
+  margin: 0 0 0.5mm;
+}
+
+.receiptSignatures {
+  display: flex;
+  gap: 4mm;
+  margin-top: 6mm;
+}
+
+.receiptSignatures > div {
+  flex: 1;
+  border-top: 0.3mm solid #000;
+  padding-top: 1mm;
+  text-align: center;
+  font-size: 6.5pt;
+}
+
+.receiptDisclaimer {
+  margin: 3mm 0 0;
+  text-align: center;
+  font-size: 7pt;
+  font-weight: 700;
+}
+
+.receiptFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+  margin-top: auto;
+  padding-top: 3mm;
+  font-size: 6.5pt;
+}
+
+/* --- print --------------------------------------------------------------- */
+
+@media print {
+  .screen {
+    min-height: 0;
+    padding: 0;
+    background: #ffffff;
+  }
+
+  .sheet {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+  }
+
+  .sheet:last-child {
+    break-after: auto;
+  }
+
+  .a4,
+  .receipt {
+    width: auto;
+    min-height: 0;
+  }
+
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tr,
+  .totals,
+  .signatures,
+  .disclaimer,
+  .receiptTotal,
+  .receiptSignatures {
+    break-inside: avoid;
+  }
+
+  .noPrint {
+    display: none !important;
+  }
+}
