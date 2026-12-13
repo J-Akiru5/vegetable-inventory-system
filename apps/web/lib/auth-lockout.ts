@@ -1,7 +1,7 @@
 /**
- * In-memory login throttling for the single-process local server. It protects
- * the PIN path from trivial enumeration without adding a database dependency.
- * A restart clears the counters; that is acceptable for this local app.
+ * In-memory login throttling in front of Supabase Auth. Supabase also rate
+ * limits sign-in attempts; this local counter keeps the API response fast and
+ * consistent for the same client/account pair. A restart clears it.
  */
 
 const WINDOW_MS = 5 * 60_000;
@@ -17,7 +17,7 @@ const attempts = new Map<string, Attempt>();
 export function loginKey(request: Request, login?: string): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const ip = forwarded || request.headers.get("x-real-ip") || "local";
-  return login ? `user:${ip}:${login.trim().toLowerCase()}` : `pin:${ip}`;
+  return login ? `user:${ip}:${login.trim().toLowerCase()}` : `ip:${ip}`;
 }
 
 export function lockoutRemaining(key: string): number {

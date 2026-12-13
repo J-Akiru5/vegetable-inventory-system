@@ -1,37 +1,25 @@
 import {
-  getSessionContext,
   listUserMemberships,
   type MemberRole,
   type Organization,
   type Permission,
   type SessionContext,
 } from "@vis/db";
-import { SESSION_COOKIE, verifySessionToken } from "../auth";
+import {
+  getAuthenticatedUser,
+  loadSessionContext,
+  readActiveOrgCookie,
+  resolveActiveOrg,
+} from "../supabase/session";
 import { errorResponse, unauthorizedError } from "./errors";
-
-export function readCookie(request: Request, name: string): string | null {
-  const header = request.headers.get("cookie");
-  if (!header) return null;
-  for (const part of header.split(";")) {
-    const separator = part.indexOf("=");
-    if (separator === -1) continue;
-    const key = part.slice(0, separator).trim();
-    if (key !== name) continue;
-    const raw = part.slice(separator + 1).trim();
-    try {
-      return decodeURIComponent(raw);
-    } catch {
-      return raw;
-    }
-  }
-  return null;
-}
 
 export interface AuthContext {
   userId: string;
   userName: string;
   username: string;
   email: string | null;
+  /** Email used to sign in with Supabase Auth, if it differs from the profile. */
+  authEmail: string | null;
   orgId: string | null;
   orgName: string | null;
   orgSlug: string | null;
@@ -44,12 +32,16 @@ export interface AuthContext {
 
 export type AuthResult = { ok: true; context: AuthContext } | { ok: false; response: Response };
 
-function toAuthContext(context: SessionContext): AuthContext {
+export function toAuthContext(
+  context: SessionContext,
+  authEmail: string | null = context.user.email,
+): AuthContext {
   return {
     userId: context.user.id,
     userName: context.user.name,
     username: context.user.username,
     email: context.user.email,
+    authEmail,
     orgId: context.org?.id ?? null,
     orgName: context.org?.name ?? null,
     orgSlug: context.org?.slug ?? null,
@@ -61,18 +53,26 @@ function toAuthContext(context: SessionContext): AuthContext {
   };
 }
 
-export async function getAuthContext(request: Request): Promise<AuthContext | null> {
-  const payload = await verifySessionToken(readCookie(request, SESSION_COOKIE));
-  if (!payload) return null;
-  const context = getSessionContext(payload.sub, payload.org || null);
+/**
+ * Resolve the caller from the Supabase Auth session, then re-read the profile,
+ * active membership and platform grant from the database. A valid auth session
+ * without an active profile or organization has no app identity.
+ *
+ * The request argument is kept for route-handler call-site compatibility; the
+ * cookie-bound Supabase client reads and refreshes cookies through Next's store.
+ */
+export async function getAuthContext(_request?: Request): Promise<AuthContext | null> {
+  const user = await getAuthenticatedUser();
+  if (!user) return null;
+
+  const requestedOrg = await readActiveOrgCookie();
+  const orgId = await resolveActiveOrg(user.userId, requestedOrg);
+  const context = await loadSessionContext(user.userId, orgId);
   if (!context) return null;
-  // A PIN change increments the session generation, invalidating every token
-  // issued before it, including tokens held on another device.
-  if (payload.ver !== context.sessionVersion) return null;
-  // A valid signature is not enough: a revoked membership with no platform
-  // authority has no active identity in this app.
+  // A valid Supabase session is not enough: a removed membership with no
+  // platform authority has no active identity in this app.
   if (!context.org && !context.platformAdmin) return null;
-  return toAuthContext(context);
+  return toAuthContext(context, user.email);
 }
 
 export async function isAuthenticated(request: Request): Promise<boolean> {
@@ -125,7 +125,12 @@ function contextHasPermissionFromContext(context: AuthContext, permission: Permi
   return context.permissions.includes(permission);
 }
 
-export function sessionSummary(context: AuthContext) {
+/**
+ * The client-facing session shape is unchanged from the custom-session era:
+ * `{ authenticated, user, org, memberships, permissions, platformAdmin }`.
+ */
+export async function sessionSummary(context: AuthContext) {
+  const memberships = await listUserMemberships(context.userId);
   return {
     authenticated: true as const,
     user: {
@@ -144,7 +149,7 @@ export function sessionSummary(context: AuthContext) {
           role: context.role,
         }
       : null,
-    memberships: listUserMemberships(context.userId).map((membership) => ({
+    memberships: memberships.map((membership) => ({
       orgId: membership.orgId,
       orgName: membership.orgName,
       orgSlug: membership.orgSlug,

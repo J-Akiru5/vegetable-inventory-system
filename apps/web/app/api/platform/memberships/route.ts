@@ -1,4 +1,4 @@
-import { addMember, revokeMember, writeAudit } from "@vis/db";
+import { addMember, revokeMember } from "@vis/db";
 import {
   errorResponse,
   jsonError,
@@ -7,6 +7,7 @@ import {
   requirePlatformAdmin,
   validationError,
 } from "../../../../lib/http";
+import { audit } from "../../../../lib/supabase/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return validationError(parsed.error);
   try {
     const member = await addMember(parsed.data.orgId, parsed.data.userId, parsed.data.role);
-    await writeAudit({
+    await audit({
       orgId: parsed.data.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -45,7 +46,7 @@ export async function DELETE(request: Request) {
   }
   try {
     await revokeMember(orgId, userId);
-    await writeAudit({
+    await audit({
       orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,

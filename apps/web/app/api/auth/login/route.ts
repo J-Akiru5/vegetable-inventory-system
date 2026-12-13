@@ -1,13 +1,7 @@
-import {
-  authenticateByPin,
-  authenticateUser,
-  getSessionContext,
-  listUserMemberships,
-  recordLogin,
-  writeAudit,
-} from "@vis/db";
+import { getSessionContext, listUserMemberships, recordLogin } from "@vis/db";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "../../../../lib/auth";
+import { ACTIVE_ORG_COOKIE, LEGACY_SESSION_COOKIE } from "../../../../lib/auth";
 import {
   clearLoginFailures,
   lockoutRemaining,
@@ -20,9 +14,15 @@ import {
   loginSchema,
   readJson,
   sessionSummary,
+  toAuthContext,
   unauthorizedError,
   validationError,
 } from "../../../../lib/http";
+import { audit } from "../../../../lib/supabase/audit";
+import {
+  activeOrgCookieOptions,
+  createSupabaseServerClient,
+} from "../../../../lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,8 @@ export async function POST(request: Request) {
   try {
     const parsed = loginSchema.safeParse(await readJson(request));
     if (!parsed.success) return validationError(parsed.error);
-    const { username, pin, orgSlug } = parsed.data;
-    const throttleKey = loginKey(request, username);
+    const { email, password, orgSlug } = parsed.data;
+    const throttleKey = loginKey(request, email);
     const lockedFor = lockoutRemaining(throttleKey);
     if (lockedFor > 0) {
       return errorResponse(
@@ -42,45 +42,32 @@ export async function POST(request: Request) {
       );
     }
 
-    const failed = (message: string, status = 401) => {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.user) {
       recordLoginFailure(throttleKey);
-      writeAudit({
+      await audit({
         orgId: null,
-        actor: username?.trim() || "PIN login",
+        actor: email,
         action: "auth.login_failed",
         entity: "user",
-        detail: { reason: message },
+        detail: { reason: error?.code ?? "invalid_credentials" },
       });
-      if (status === 403) return errorResponse("forbidden", message, 403);
-      return unauthorizedError(message);
-    };
-
-    let userId: string;
-    if (username) {
-      const result = authenticateUser(username, pin);
-      if ("error" in result) {
-        if (result.error === "inactive") {
-          return failed("This account is disabled", 403);
-        }
-        return failed("Name or PIN is incorrect");
+      if (error?.code === "email_not_confirmed") {
+        return errorResponse("forbidden", "Confirm this email address before signing in", 403);
       }
-      userId = result.user.id;
-    } else {
-      const matches = authenticateByPin(pin);
-      if (matches.length === 0) return failed("That PIN does not match");
-      if (matches.length > 1) {
-        recordLoginFailure(throttleKey);
+      if (error?.status === 429) {
         return errorResponse(
-          "ambiguous_login",
-          "This PIN belongs to more than one account. Enter your username too.",
-          409,
+          "too_many_attempts",
+          "Too many login attempts. Wait a few minutes and try again.",
+          429,
         );
       }
-      userId = matches[0].id;
-      recordLogin(userId);
+      return unauthorizedError("Email or password is incorrect");
     }
 
-    const memberships = listUserMemberships(userId).filter(
+    const userId = data.user.id;
+    const memberships = (await listUserMemberships(userId)).filter(
       (membership) => membership.orgStatus === "active",
     );
     const membership = orgSlug
@@ -89,10 +76,40 @@ export async function POST(request: Request) {
             entry.orgSlug === orgSlug || entry.orgName.toLowerCase() === orgSlug.toLowerCase(),
         )
       : memberships[0];
-    const orgId = membership?.orgId ?? "";
-    const context = getSessionContext(userId, orgId || null);
-    if (!context) return unauthorizedError("The account could not be loaded");
+    const context = await getSessionContext(userId, membership?.orgId ?? null);
+
+    if (!context) {
+      await supabase.auth.signOut().catch((signOutError) => {
+        console.error("Could not sign out an account without a profile", signOutError);
+      });
+      await audit({
+        orgId: null,
+        actorId: userId,
+        actor: data.user.email ?? email,
+        action: "auth.login_failed",
+        entity: "user",
+        entityId: userId,
+        detail: { reason: "missing_or_inactive_profile" },
+      });
+      return errorResponse(
+        "forbidden",
+        "This account has no active staff profile. Ask an administrator to create it.",
+        403,
+      );
+    }
     if (!context.org && !context.platformAdmin) {
+      await supabase.auth.signOut().catch((signOutError) => {
+        console.error("Could not sign out an account without an organization", signOutError);
+      });
+      await audit({
+        orgId: null,
+        actorId: userId,
+        actor: context.user.name,
+        action: "auth.login_failed",
+        entity: "user",
+        entityId: userId,
+        detail: { reason: "no_active_membership" },
+      });
       return errorResponse(
         "forbidden",
         "This account has no active organization. Ask a platform administrator to restore access.",
@@ -101,47 +118,34 @@ export async function POST(request: Request) {
     }
 
     clearLoginFailures(throttleKey);
-    const token = await createSessionToken({
-      userId,
-      orgId,
-      sessionVersion: context.sessionVersion,
-      platformAdmin: context.platformAdmin,
-    });
-    writeAudit({
+    const cookieStore = await cookies();
+    cookieStore.delete(LEGACY_SESSION_COOKIE);
+    if (context.org) {
+      cookieStore.set(ACTIVE_ORG_COOKIE, context.org.id, activeOrgCookieOptions());
+    } else {
+      cookieStore.delete(ACTIVE_ORG_COOKIE);
+    }
+
+    try {
+      await recordLogin(userId);
+    } catch (recordError) {
+      console.error("Could not record the login timestamp", recordError);
+    }
+    await audit({
       orgId: context.org?.id ?? null,
       actorId: userId,
       actor: context.user.name,
       action: "auth.login",
       entity: "user",
       entityId: userId,
-      detail: { orgId: context.org?.id ?? null },
+      detail: { orgId: context.org?.id ?? null, method: "password" },
     });
 
-    const response = NextResponse.json({
+    return NextResponse.json({
       ok: true,
-      session: sessionSummary({
-        userId: context.user.id,
-        userName: context.user.name,
-        username: context.user.username,
-        email: context.user.email,
-        orgId: context.org?.id ?? null,
-        orgName: context.org?.name ?? null,
-        orgSlug: context.org?.slug ?? null,
-        org: context.org,
-        role: context.membership?.role ?? null,
-        membershipId: context.membership?.id ?? null,
-        permissions: context.permissions,
-        platformAdmin: context.platformAdmin,
-      }),
+      session: await sessionSummary(toAuthContext(context, data.user.email ?? null)),
       redirectTo: context.org ? "/" : "/superadmin",
     });
-    response.cookies.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: SESSION_MAX_AGE_SECONDS,
-      path: "/",
-    });
-    return response;
   } catch (error) {
     return jsonError(error);
   }

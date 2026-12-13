@@ -1,6 +1,7 @@
-import { getSessionContext, listUserMemberships, writeAudit } from "@vis/db";
+import { getSessionContext, listUserMemberships } from "@vis/db";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "../../../../lib/auth";
+import { ACTIVE_ORG_COOKIE } from "../../../../lib/auth";
 import {
   errorResponse,
   jsonError,
@@ -8,8 +9,11 @@ import {
   readJson,
   requireAuth,
   sessionSummary,
+  toAuthContext,
   validationError,
 } from "../../../../lib/http";
+import { audit } from "../../../../lib/supabase/audit";
+import { activeOrgCookieOptions } from "../../../../lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,23 +25,21 @@ export async function POST(request: Request) {
   if (!parsed.success) return validationError(parsed.error);
 
   try {
-    const membership = listUserMemberships(auth.context.userId).find(
+    const membership = (await listUserMemberships(auth.context.userId)).find(
       (entry) => entry.orgId === parsed.data.orgId && entry.orgStatus === "active",
     );
     if (!membership) {
       return errorResponse("forbidden", "You are not a member of that organization", 403);
     }
-    const context = getSessionContext(auth.context.userId, membership.orgId);
+    const context = await getSessionContext(auth.context.userId, membership.orgId);
     if (!context?.org) {
       return errorResponse("forbidden", "That organization is not available", 403);
     }
-    const token = await createSessionToken({
-      userId: auth.context.userId,
-      orgId: membership.orgId,
-      sessionVersion: context.sessionVersion,
-      platformAdmin: auth.context.platformAdmin,
-    });
-    writeAudit({
+
+    const cookieStore = await cookies();
+    cookieStore.set(ACTIVE_ORG_COOKIE, membership.orgId, activeOrgCookieOptions());
+
+    await audit({
       orgId: membership.orgId,
       actorId: auth.context.userId,
       actor: auth.context.userName,
@@ -45,30 +47,11 @@ export async function POST(request: Request) {
       entity: "organization",
       entityId: membership.orgId,
     });
-    const response = NextResponse.json({
+
+    return NextResponse.json({
       ok: true,
-      session: sessionSummary({
-        userId: context.user.id,
-        userName: context.user.name,
-        username: context.user.username,
-        email: context.user.email,
-        orgId: context.org.id,
-        orgName: context.org.name,
-        orgSlug: context.org.slug,
-        org: context.org,
-        role: context.membership?.role ?? membership.role,
-        membershipId: context.membership?.id ?? membership.id,
-        permissions: context.permissions,
-        platformAdmin: context.platformAdmin,
-      }),
+      session: await sessionSummary(toAuthContext(context, auth.context.authEmail)),
     });
-    response.cookies.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: SESSION_MAX_AGE_SECONDS,
-      path: "/",
-    });
-    return response;
   } catch (error) {
     return jsonError(error);
   }

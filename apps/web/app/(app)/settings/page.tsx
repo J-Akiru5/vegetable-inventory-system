@@ -56,12 +56,12 @@ export default function SettingsPage() {
   const [exporting, setExporting] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const [logoutBusy, setLogoutBusy] = useState(false);
-  const [currentPin, setCurrentPin] = useState("");
-  const [newPin, setNewPin] = useState("");
-  const [confirmPin, setConfirmPin] = useState("");
-  const [pinBusy, setPinBusy] = useState(false);
-  const [pinMessage, setPinMessage] = useState("");
-  const [pinError, setPinError] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordError, setPasswordError] = useState("");
 
   useEffect(() => {
     if (!resource.data || initialized) return;
@@ -151,29 +151,29 @@ export default function SettingsPage() {
     setExportMessage(t("settings.cacheCleared"));
   }
 
-  async function changePin(event: React.FormEvent) {
+  async function changePassword(event: React.FormEvent) {
     event.preventDefault();
-    setPinMessage("");
-    setPinError("");
-    if (!/^\d{4,8}$/.test(currentPin) || !/^\d{4,8}$/.test(newPin)) {
-      setPinError(t("settings.pinHint"));
+    setPasswordMessage("");
+    setPasswordError("");
+    if (!currentPassword || newPassword.length < 8) {
+      setPasswordError(t("settings.passwordHint"));
       return;
     }
-    if (newPin !== confirmPin) {
-      setPinError(t("settings.pinMismatch"));
+    if (newPassword !== confirmPassword) {
+      setPasswordError(t("settings.passwordMismatch"));
       return;
     }
-    setPinBusy(true);
+    setPasswordBusy(true);
     try {
-      await api.changePin(currentPin, newPin);
-      setCurrentPin("");
-      setNewPin("");
-      setConfirmPin("");
-      setPinMessage(t("settings.pinSaved"));
+      await api.changePassword({ currentPassword, newPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMessage(t("settings.passwordSaved"));
     } catch (caught) {
-      setPinError(describeError(caught));
+      setPasswordError(describeError(caught));
     } finally {
-      setPinBusy(false);
+      setPasswordBusy(false);
     }
   }
 
@@ -458,67 +458,55 @@ export default function SettingsPage() {
             </div>
           </Section>
 
-          <Section eyebrow={t("settings.account")} title={t("settings.changePin")}>
-            <form onSubmit={changePin} className="space-y-4">
+          <Section eyebrow={t("settings.account")} title={t("settings.changePassword")}>
+            <form onSubmit={changePassword} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <Label htmlFor="current-pin">{t("settings.currentPin")}</Label>
+                  <Label htmlFor="current-password">{t("settings.currentPassword")}</Label>
                   <Input
-                    id="current-pin"
+                    id="current-password"
                     type="password"
-                    inputMode="numeric"
                     autoComplete="current-password"
-                    value={currentPin}
-                    onChange={(event) =>
-                      setCurrentPin(event.target.value.replace(/\D/g, "").slice(0, 8))
-                    }
-                    className="num"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="new-pin">{t("settings.newPin")}</Label>
+                  <Label htmlFor="new-password">{t("settings.newPassword")}</Label>
                   <Input
-                    id="new-pin"
+                    id="new-password"
                     type="password"
-                    inputMode="numeric"
                     autoComplete="new-password"
-                    value={newPin}
-                    onChange={(event) =>
-                      setNewPin(event.target.value.replace(/\D/g, "").slice(0, 8))
-                    }
-                    className="num"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="confirm-pin">{t("settings.confirmPin")}</Label>
+                  <Label htmlFor="confirm-password">{t("settings.confirmPassword")}</Label>
                   <Input
-                    id="confirm-pin"
+                    id="confirm-password"
                     type="password"
-                    inputMode="numeric"
                     autoComplete="new-password"
-                    value={confirmPin}
-                    onChange={(event) =>
-                      setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 8))
-                    }
-                    className="num"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
                   />
                 </div>
               </div>
-              {pinError ? (
+              {passwordError ? (
                 <p role="alert" className="text-[14.5px] text-beet">
-                  {pinError}
+                  {passwordError}
                 </p>
               ) : null}
-              {pinMessage ? (
+              {passwordMessage ? (
                 <p role="status" className="text-[14.5px] text-leaf">
-                  {pinMessage}
+                  {passwordMessage}
                 </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={pinBusy || !sync.online}>
-                  {pinBusy ? t("common.saving") : t("settings.changePin")}
+                <Button type="submit" disabled={passwordBusy || !sync.online}>
+                  {passwordBusy ? t("common.saving") : t("settings.changePassword")}
                 </Button>
-                <p className="text-[13px] text-ink-soft">{t("settings.pinHint")}</p>
+                <p className="text-[13px] text-ink-soft">{t("settings.passwordHint")}</p>
               </div>
             </form>
           </Section>

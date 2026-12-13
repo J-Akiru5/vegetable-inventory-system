@@ -6,9 +6,23 @@ export const movementTypeSchema = z.enum(["receive", "issue", "waste", "adjust",
 
 export const stockStatusSchema = z.enum(["all", "ok", "low", "out"]);
 
+export const emailSchema = z.email("A valid email address is required");
+
+export const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(72, "Password must be at most 72 characters");
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(32)
+  .regex(/^[a-z0-9][a-z0-9._-]{2,31}$/i, "Use 3–32 letters, digits, dot, dash or underscore");
+
 export const loginSchema = z.object({
-  username: z.string().trim().max(120).optional(),
-  pin: z.string().min(1, "PIN is required"),
+  email: emailSchema,
+  password: z.string().min(1, "Password is required").max(72),
   orgSlug: z.string().trim().max(48).optional(),
 });
 
@@ -16,16 +30,29 @@ export const orgSwitchSchema = z.object({
   orgId: z.string().trim().min(1, "Organization is required"),
 });
 
-export const profileSchema = z.object({
-  currentPin: z.string().regex(/^\d{4,8}$/, "Current PIN must be 4–8 digits"),
-  newPin: z.string().regex(/^\d{4,8}$/, "New PIN must be 4–8 digits"),
-});
+/**
+ * Current-password verification is an app-level defense in depth. Supabase Auth
+ * does not require it when a session already exists, so it stays optional here;
+ * email changes require it in the route.
+ */
+export const profileSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(72).optional(),
+    newPassword: passwordSchema.optional(),
+    name: z.string().trim().min(1).max(80).optional(),
+    email: emailSchema.optional(),
+  })
+  .refine(
+    (value) =>
+      value.newPassword !== undefined || value.name !== undefined || value.email !== undefined,
+    { message: "Provide a new password, name or email", path: ["newPassword"] },
+  );
 
 export const memberCreateSchema = z.object({
-  username: z.string().trim().min(3).max(32),
+  username: usernameSchema,
   name: z.string().trim().min(1).max(80),
-  email: z.email().optional(),
-  pin: z.string().regex(/^\d{4,8}$/, "PIN must be 4–8 digits"),
+  email: emailSchema,
+  password: passwordSchema,
   role: z.enum(["owner", "admin", "manager", "staff", "viewer"]),
 });
 
@@ -54,9 +81,9 @@ export const memberPermissionSchema = z.object({
   state: z.enum(["default", "grant", "revoke"]),
 });
 
-export const memberPinResetSchema = z.object({
+export const memberPasswordResetSchema = z.object({
   userId: z.string().trim().min(1),
-  pin: z.string().regex(/^\d{4,8}$/, "PIN must be 4–8 digits"),
+  password: passwordSchema,
 });
 
 export const orgCreateSchema = z.object({
@@ -77,10 +104,10 @@ export const platformOrgPatchSchema = orgPatchSchema.extend({
 });
 
 export const platformUserCreateSchema = z.object({
-  username: z.string().trim().min(3).max(32),
+  username: usernameSchema,
   name: z.string().trim().min(1).max(80),
-  email: z.email().optional(),
-  pin: z.string().regex(/^\d{4,8}$/, "PIN must be 4–8 digits"),
+  email: emailSchema,
+  password: passwordSchema,
   orgId: z.string().trim().optional(),
   role: z.enum(["owner", "admin", "manager", "staff", "viewer"]).optional(),
   platformAdmin: z.boolean().optional(),
@@ -95,11 +122,8 @@ export const platformMembershipSchema = z.object({
 export const platformUserPatchSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1).max(80).optional(),
-  email: z.email().nullable().optional(),
-  pin: z
-    .string()
-    .regex(/^\d{4,8}$/)
-    .optional(),
+  email: emailSchema.nullable().optional(),
+  password: passwordSchema.optional(),
   isActive: z.boolean().optional(),
   platformAdmin: z.boolean().optional(),
 });

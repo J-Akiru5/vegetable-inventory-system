@@ -3,34 +3,22 @@
 import { ArrowLeft, ChevronsUpDown, Globe2, Leaf, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/language-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { ApiError, api } from "@/lib/client/api";
 import { isSafeNextPath } from "@/lib/public-paths";
 
-const DEMO_ACCOUNTS = [
-  { labelKey: "login.demoOwner", username: "admin", pin: "2468" },
-  { labelKey: "login.demoSuper", username: "superadmin", pin: "9999" },
-  { labelKey: "login.demoOther", username: "manager", pin: "7531" },
-] as const;
-
 export default function LoginPage() {
-  const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
   const router = useRouter();
   const { adoptSession } = useAuth();
   const { t, locale, setLocale, labels, locales } = useI18n();
   const { resolved, setTheme } = useTheme();
-  const pinRef = useRef<HTMLInputElement>(null);
-  const [username, setUsername] = useState("");
-  const [pin, setPin] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    pinRef.current?.focus();
-  }, []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -38,8 +26,8 @@ export default function LoginPage() {
     setError("");
     try {
       const response = await api.login({
-        username: username.trim() || undefined,
-        pin,
+        email: email.trim(),
+        password,
       });
       adoptSession(response.session);
       const next = new URLSearchParams(window.location.search).get("next");
@@ -49,20 +37,14 @@ export default function LoginPage() {
     } catch (caught) {
       if (caught instanceof ApiError) {
         if (caught.status === 0) setError(t("login.serverError"));
-        else if (caught.code === "ambiguous_login") setError(t("login.ambiguous"));
+        else if (caught.code === "too_many_attempts") setError(t("login.tooMany"));
+        else if (caught.status === 403) setError(caught.message);
         else setError(t("login.error"));
       } else {
         setError(t("login.serverError"));
       }
       setBusy(false);
     }
-  }
-
-  function fillDemo(account: (typeof DEMO_ACCOUNTS)[number]) {
-    setUsername(account.username);
-    setPin(account.pin);
-    setError("");
-    pinRef.current?.focus();
   }
 
   return (
@@ -165,39 +147,39 @@ export default function LoginPage() {
           <form onSubmit={submit} className="mt-7 space-y-4">
             <div>
               <label
-                htmlFor="username"
+                htmlFor="email"
                 className="mb-1.5 block font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft"
               >
-                {t("login.username")}
+                {t("login.email")}
               </label>
               <input
-                id="username"
-                name="username"
-                autoComplete="username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
-                placeholder={t("login.usernamePlaceholder")}
+                placeholder={t("login.emailPlaceholder")}
               />
             </div>
             <div>
               <label
-                htmlFor="pin"
+                htmlFor="password"
                 className="mb-1.5 block font-mono text-[12px] uppercase tracking-[0.16em] text-ink-soft"
               >
-                {t("login.pin")}
+                {t("login.password")}
               </label>
               <input
-                ref={pinRef}
-                id="pin"
-                name="pin"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={8}
-                value={pin}
-                onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
-                className="h-14 w-full rounded border border-line-strong bg-raised px-4 font-mono text-2xl tracking-[0.35em] text-ink shadow-sm outline-none transition focus:border-leaf"
-                placeholder="••••"
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                maxLength={72}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="h-11 w-full rounded border border-line-strong bg-raised px-3 text-sm text-ink outline-none transition focus:border-leaf"
+                placeholder="••••••••"
               />
             </div>
             {error ? (
@@ -207,7 +189,7 @@ export default function LoginPage() {
             ) : null}
             <button
               type="submit"
-              disabled={busy || pin.length < 4}
+              disabled={busy || !email.trim() || !password}
               className="flex h-12 w-full items-center justify-center rounded bg-leaf px-4 text-sm font-semibold text-[color:var(--btn-primary-text)] transition hover:bg-[color:var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? t("login.busy") : t("login.submit")}
@@ -215,33 +197,9 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-7 border-t border-line pt-4">
-            {demoMode ? (
-              <>
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                  {t("login.demo")}
-                </p>
-                <div className="mt-2 grid grid-cols-3 gap-1.5">
-                  {DEMO_ACCOUNTS.map((account) => (
-                    <button
-                      key={account.username}
-                      type="button"
-                      onClick={() => fillDemo(account)}
-                      className="rounded border border-line bg-raised px-2 py-2 text-left text-[12.5px] leading-tight text-ink-soft transition hover:border-leaf/40 hover:text-ink"
-                    >
-                      <span className="block font-semibold text-ink">{t(account.labelKey)}</span>
-                      <span className="mt-0.5 block font-mono text-[11.5px] text-muted">
-                        {account.username} · {account.pin}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <p className="border border-line bg-raised px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
-                Demo credentials are disabled. Use the account and PIN configured for this
-                installation.
-              </p>
-            )}
+            <p className="border border-line bg-raised px-3 py-2 text-[13px] leading-relaxed text-ink-soft">
+              {t("login.passwordNote")}
+            </p>
             <p className="mt-3 font-mono text-[11.5px] leading-relaxed text-muted">
               {t("login.offlineNote")}
             </p>
