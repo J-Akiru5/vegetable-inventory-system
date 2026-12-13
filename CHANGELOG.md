@@ -10,7 +10,10 @@ this project adheres to Semantic Versioning.
 - CSV import for products, suppliers, opening stock and movements with a full dry-run against the ledger,
   row-level errors, transactional apply, per-job idempotency and an import audit trail. CSV and XLSX
   exports for products, suppliers, movements and the inventory snapshot, plus a checksummed JSON backup,
-  under Settings → Data.
+  under Settings > Data.
+- Internal operational documents: numbered goods-received, issue, waste, adjustment and return
+  slips generated from movements, with immutable snapshots, COPY/REPRINT marking, void with reason,
+  A4 and 80 mm print routes, server PDFs, audit events and org-scoped RLS.
 - `pnpm qa:accessibility` captures the dashboard in light, dark, wide and mobile viewports and reports
   computed contrast, type sizes, card gaps and horizontal overflow.
 - Server-side pagination for the movements ledger, inventory, organization audit, platform users and
