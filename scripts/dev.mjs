@@ -22,6 +22,17 @@ for (const file of candidates) {
   }
 }
 
+// Postgres + Supabase Auth replaced the SQLite/PIN path. Warn early instead of
+// letting the first login or data request fail with a generic server error.
+const required = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_DB_URL"];
+const missing = required.filter((name) => !process.env[name]?.trim());
+if (missing.length > 0) {
+  console.warn(
+    `Missing ${missing.join(", ")}. Fill apps/web/.env.local (see .env.example), ` +
+      "or set them in the shell, before signing in or loading data.",
+  );
+}
+
 const args = ["exec", "turbo", "dev", "--filter=@vis/web"];
 const pnpmCli = process.env.npm_execpath;
 // On Windows, spawning pnpm.cmd directly can fail with EINVAL. Prefer the

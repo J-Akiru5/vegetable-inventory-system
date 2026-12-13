@@ -10,6 +10,26 @@ jobs:
   quality:
     name: Quality
     runs-on: ubuntu-latest
+    env:
+      # The db and web suites share one disposable database. Test files run
+      # serially, so the CI job does not need separate databases.
+      TEST_DATABASE_URL: postgres://vis_ci:vis_ci_test@127.0.0.1:5432/vis_ci_test
+      SUPABASE_DB_URL: postgres://vis_ci:vis_ci_test@127.0.0.1:5432/vis_ci_test
+      WEB_TEST_DATABASE_URL: postgres://vis_ci:vis_ci_test@127.0.0.1:5432/vis_ci_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vis_ci
+          POSTGRES_PASSWORD: vis_ci_test
+          POSTGRES_DB: vis_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vis_ci -d vis_ci_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
 
@@ -25,8 +45,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Migrate and seed
-        run: pnpm db:reset
+      - name: Set up test database
+        run: pnpm db:test:setup
 
       - name: Lint and format check
         run: pnpm lint
@@ -35,7 +55,9 @@ jobs:
         run: pnpm typecheck
 
       - name: Tests
-        run: pnpm test
+        # Both packages share the one service database, so run their test
+        # tasks one at a time instead of in parallel.
+        run: pnpm exec turbo run test --concurrency=1
 
       - name: Release check
         run: pnpm release:check

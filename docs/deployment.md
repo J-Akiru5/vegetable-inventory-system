@@ -1,9 +1,9 @@
 # Deployment — Vercel + Supabase
 
-Status: **configuration prepared and statically verified; nothing has been deployed.**
-The application still reads SQLite until the Supabase repository/auth refactor lands, so a hosted
-deployment is not useful yet. This document describes the target path and the checks that must pass
-first.
+Status: **application code now targets Supabase Postgres and Auth; no Vercel deployment has been
+created.** Local verification uses a disposable Postgres database. Hosted smoke tests still need to
+run after the owner creates the Vercel project and supplies the Supabase values. This document
+describes the target path and the checks that must pass first.
 
 ## Topology
 
@@ -11,7 +11,7 @@ first.
 | -------- | ---------------------------------------------------------------------- |
 | App      | Next.js 16 (`apps/web`) on Vercel                                      |
 | Database | Supabase Postgres, RLS on every public table                           |
-| Auth     | Supabase Auth (email + password); legacy PIN login is transitional     |
+| Auth     | Supabase Auth (email + password); PIN login is retired                  |
 | Offline  | Dexie cache + outbox stays in the browser                              |
 | Deploys  | One Vercel project, GitHub integration only; no CLI/API deploy pathway |
 
@@ -98,8 +98,9 @@ Rules:
 - `SUPABASE_DB_URL` is the Supabase **pooler** URL (Connect panel). Prefer the transaction pooler on
   port 6543 for serverless functions and keep `sslmode=require`. Do not use the direct database host
   in a serverless deployment.
-- `DATABASE_PATH`, `APP_PIN` and `SUPERADMIN_PIN` are local/legacy settings. Do not add them to the
-  hosted project; the check warns if they are present.
+- `DATABASE_PATH`, `APP_PIN` and `SUPERADMIN_PIN` are retired SQLite/PIN settings. The current app
+  does not read them; do not add them to the hosted project, and remove them if an old local file
+  still has them. The check warns if they are present.
 - Changing a Vercel environment variable requires a new deployment to take effect.
 - The local `apps/web/.env.local` is gitignored and must stay that way.
 
@@ -138,13 +139,36 @@ Vercel CLI into a gitignored file. Do not paste values into logs, issues or chat
 | Install | `pnpm install --frozen-lockfile` at the workspace (`apps/web` is fine; pnpm finds the workspace root) |
 | Build   | `node ../../scripts/check-env.mjs && pnpm build` from `apps/web`    |
 | Local   | `pnpm build` (Turbo) or `pnpm turbo build --filter=@vis/web...`     |
-| Gate    | `pnpm check` (lint, typecheck, test, release check)                 |
+| Gate    | `pnpm check` (lint, typecheck, test, release check; needs a test DB) |
 
 Versions come from the root `package.json`: pnpm `10.33.3`, Node.js `>=24.0.0`.
 
 `apps/web/next.config.ts` keeps the workspace packages transpiled, externalizes `pg` (Next.js
-already does this by default), and excludes local SQLite files from output tracing. `data/*.db` is
-gitignored, so no database file can be shipped from a clean checkout.
+already does this by default), and excludes leftover local SQLite files from output tracing. The app
+no longer opens a SQLite database; `data/*.db` stays gitignored so no local file can be shipped from
+a clean checkout.
+
+## Test database (local and CI)
+
+`supabase/migrations/0001_initial.sql` is the schema baseline. A disposable plain-Postgres database
+needs the Supabase auth stub before the migration can run, so use the repo script instead of raw
+`psql`. Create the empty database first with your local Postgres tooling, then:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgres://postgres:vis_test@127.0.0.1:5433/vis_ci_test"
+$env:WEB_TEST_DATABASE_URL = $env:TEST_DATABASE_URL
+pnpm db:test:setup
+pnpm exec turbo run test --concurrency=1
+```
+
+`scripts/setup-test-db.mjs` reads `TEST_DATABASE_URL` (falling back to `SUPABASE_DB_URL`),
+applies `packages/db/tests/fixtures/supabase-auth-stub.sql` and then the migration in one
+transaction, is safe to re-run, and never prints the connection string. Use a throwaway database
+only — never the shared Supabase development project.
+
+CI runs the same command against a `postgres:17-alpine` service container with a dedicated `vis_ci`
+user and `vis_ci_test` database. The workflow sets `TEST_DATABASE_URL`, `SUPABASE_DB_URL` and
+`WEB_TEST_DATABASE_URL` to that database; the db and web suites run serially and share it.
 
 ## Supabase migration
 
@@ -154,13 +178,16 @@ The schema baseline is `supabase/migrations/0001_initial.sql`; the verified deve
 - Apply migrations to the **development** Supabase project with the Supabase CLI
   (`supabase link` then `supabase db push`) or the SQL editor, then re-run the row-count and RLS
   checks.
+- For local/CI verification, use `pnpm db:test:setup` against a disposable database. The auth stub
+  reproduces only the schema/role surface the migration needs; it is not a substitute for checking
+  RLS against the real Supabase project.
 - A production database migration is a separate owner decision. It is not implied by a `main`
   deployment and must not be run as part of a Vercel build.
 - In Supabase Auth settings, set the Site URL to the production origin and add redirect URLs for the
   `develop` preview and production domains.
 - Rotate the pooler password that was exposed during migration work before sharing any hosted URL.
 
-## First deployment sequence (after the refactor is verified)
+## First deployment sequence (after the cutover is locally verified)
 
 1. Integrator merges this configuration into `develop`; confirm `origin/develop` contains
    `apps/web/vercel.json`.
@@ -195,8 +222,15 @@ production-impacting and needs explicit owner authorization. Never force-push `d
   Supabase Auth URLs are owner dashboard actions.
 - **Branch coverage:** existing `feat/*` branches do not contain `apps/web/vercel.json`; rebase or
   merge them before pushing to a connected project.
-- **Refactor dependency:** the app still uses SQLite and PIN sessions. Deploy only after the
-  Supabase data/auth path passes local verification.
+- **Hosted smoke test pending:** the application code now uses Supabase Postgres and Auth, but no
+  Preview deployment has run. Verify login, RLS tenant isolation, ledger writes and offline sync
+  against the hosted URL before promoting `main`.
+- **Test harness parity:** local/CI checks apply `0001_initial.sql` to plain Postgres with stubbed
+  `auth` objects. They do not reproduce every Supabase-managed role or extension, so RLS and Auth
+  behavior still needs the smoke checklist on the real project.
+- **Legacy commands:** SQLite `db:migrate`, `db:seed`, `db:reset` and `db:backup` were removed from
+  the root scripts. Older branches or notes that still call them must use `supabase/migrations/` and
+  `pnpm db:test:setup` instead.
 - **Environment scope:** missing Preview values fail `develop` builds by design.
 - **Build setting:** the dashboard must allow files outside the Root Directory, or the env-check
   path (`../../scripts/check-env.mjs`) is inaccessible.
