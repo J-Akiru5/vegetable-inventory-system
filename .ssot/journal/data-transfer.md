@@ -31,8 +31,8 @@
 
 - `pnpm --filter @vis/web typecheck` — **passes**.
 - `pnpm --filter @vis/db typecheck` — **passes**.
-- `pnpm --filter @vis/web test` — **117/117 pass** (12 files), including 28 pure CSV/planning/XLSX tests
-  and 10 import/export route tests against the disposable Postgres on `127.0.0.1:5433`.
+- `pnpm --filter @vis/web test` — **118/118 pass** (12 files), including 28 pure CSV/planning/XLSX tests
+  and 11 import/export route tests against the disposable Postgres on `127.0.0.1:5433`.
 - `pnpm --filter @vis/db test` — **33/33 pass**.
 - `pnpm --filter @vis/web build` — **passes** (Next 16.5.1/Turbopack).
 - Impeccable detector on the new UI (`detect --json --changed` from `apps/web`) — **`[]`**, no findings.
